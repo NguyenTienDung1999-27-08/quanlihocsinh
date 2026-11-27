@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795781380" />
+  <link rel="manifest" href="./manifest.json?v=1795782298" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -26,7 +26,8 @@
       to { transform: translateX(0); opacity: 1; }
     }
   </style>
-</head>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script></head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
   <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
@@ -202,10 +203,8 @@ import {
   createAssignment,
   updateAssignment,
   saveSubmission,
-  saveAttendance,
-  uploadMaterialFile,
-  uploadStudentAudio
-} from './firebase-service.js?v=1795781380';
+  saveAttendance
+} from './firebase-service.js?v=1795782298';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -316,6 +315,32 @@ function syncContactUI() {
   if (el1) el1.textContent = p;
   if (el2) el2.textContent = p;
   if (el3) el3.textContent = p;
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function extractDocxText(file) {
+  if (!file) return { name: '', contentText: '' };
+  const lower = (file.name || '').toLowerCase();
+  let text = '';
+  try {
+    if (lower.endsWith('.docx') && window.mammoth) {
+      const buf = await file.arrayBuffer();
+      const res = await window.mammoth.extractRawText({ arrayBuffer: buf });
+      text = (res && res.value ? res.value : '').trim();
+    } else if (lower.endsWith('.txt')) {
+      text = (await file.text()).trim();
+    }
+  } catch (err) {
+    console.warn('extractDocxText warning:', err);
+  }
+  const MAX_CHARS = 180000;
+  if (text.length > MAX_CHARS) {
+    text = text.slice(0, MAX_CHARS) + '\n... (Nội dung đã được rút gọn dưới 200KB)';
+  }
+  return { name: file.name, contentText: text };
 }
 
 function getQuestionsForAssignment(a) {
@@ -1371,6 +1396,12 @@ function renderTeacher() {
           </div>
         </div>
         <div class="space-y-4">
+          ${a.contentText ? `
+            <div class="p-4 rounded-md border border-blue-200 bg-blue-50/40">
+              <div class="text-xs font-semibold text-blue-800 mb-2">Nội dung file Word (${escapeHtml(a.wordFile || 'tài liệu')})</div>
+              <pre class="whitespace-pre-wrap text-xs text-slate-700 font-sans max-h-72 overflow-y-auto">${escapeHtml(a.contentText)}</pre>
+            </div>
+          ` : ''}
           ${questions.map((q, idx) => `
             <div class="p-4 rounded-md border border-slate-200">
               <div class="flex items-start gap-3">
@@ -2051,23 +2082,18 @@ async function toggleRecordLine(lineId) {
       stream.getTracks().forEach(t => t.stop());
       isRecordingLineId = null;
       const blob = new Blob(recordingChunks, { type: 'audio/webm' });
+      const localUrl = URL.createObjectURL(blob);
+      state.shadowAudioUrls[lineId] = localUrl;
+
       const stu = state.currentStudent;
       const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-      showToast('Đang tải bản ghi âm lên...');
       try {
-        const uploaded = await uploadStudentAudio(
-          blob,
-          stu ? stu.id : 'guest',
-          assign ? assign.id : 'shadow',
-          lineId
-        );
-        state.shadowAudioUrls[lineId] = uploaded.url;
         if (stu) {
           const lines = getShadowingLinesForAssignment(assign);
           const subId = `${stu.id}_${assign ? assign.id : 'shadow'}`;
           const existing = SUBMISSIONS.find(x => String(x.id) === subId);
-          const audioUrls = { ...(existing?.audioUrls || {}), [lineId]: uploaded.url };
-          const lineScores = lines.map((ln, idx) => (existing?.lineScores || [])[idx] || (audioUrls[ln.id] ? 95 : 0));
+          const completedLines = { ...(existing?.completedLines || {}), [lineId]: true };
+          const lineScores = lines.map((ln, idx) => (existing?.lineScores || [])[idx] || (completedLines[ln.id] ? 95 : 0));
           const doneLines = lineScores.filter(v => v > 0);
           const avgLine = doneLines.length ? Number((doneLines.reduce((a, b) => a + b, 0) / doneLines.length / 10).toFixed(1)) : 9.0;
           const subDoc = {
@@ -2080,9 +2106,8 @@ async function toggleRecordLine(lineId) {
             title: assign ? assign.title : 'Listening & Shadowing',
             score: `${avgLine.toFixed(1)}/10`,
             scoreNum: avgLine,
-            audioSavedDaysLeft: TEACHER_CONTACT.autoDeleteAudioDays || 7,
-            lineScores,
-            audioUrls
+            completedLines,
+            lineScores
           };
           await saveSubmission(subDoc);
           const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
@@ -2090,9 +2115,9 @@ async function toggleRecordLine(lineId) {
           else SUBMISSIONS.push(subDoc);
           recomputeDerivedStats();
         }
-        showToast('Đã lưu bản ghi âm câu ' + (state.shadowIdx + 1) + '!');
+        showToast('Đã lưu kết quả luyện tập câu ' + (state.shadowIdx + 1) + '!');
       } catch (err) {
-        showToast('Lỗi upload ghi âm: ' + err.message);
+        showToast('Lỗi lưu kết quả: ' + err.message);
       }
       renderStudent();
     };
@@ -2212,20 +2237,15 @@ async function confirmSingleClassPush(clsId) {
   const wordInput = document.getElementById('spWordInput')?.files?.[0];
   const audioInput = document.getElementById('spAudioInput')?.files?.[0];
 
-  showToast('Đang lưu & tải tài liệu...');
+  showToast('Đang đọc file & lưu bài tập...');
   try {
-    let wordUrl = '';
-    let audioFile = '';
-    let audioUrl = '';
+    let wordUrl = f.startsWith('http') ? f : '';
+    let contentText = '';
+    let audioFile = audioInput ? audioInput.name : '';
     if (wordInput) {
-      const upW = await uploadMaterialFile(wordInput);
-      f = upW.name;
-      wordUrl = upW.url;
-    }
-    if (audioInput) {
-      const upA = await uploadMaterialFile(audioInput);
-      audioFile = upA.name;
-      audioUrl = upA.url;
+      const parsed = await extractDocxText(wordInput);
+      f = parsed.name;
+      contentText = parsed.contentText;
     }
     const newAssign = {
       id: String(Date.now()),
@@ -2235,8 +2255,9 @@ async function confirmSingleClassPush(clsId) {
       title: t,
       wordFile: f || (tp === 'Trắc nghiệm' ? 'De-bai.docx' : ''),
       wordUrl,
+      contentText,
       audioFile,
-      audioUrl,
+      audioUrl: '',
       due: '30/11 · 21:00',
       open: true,
       questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
@@ -2283,14 +2304,11 @@ async function confirmMultiPush() {
 
   showToast('Đang giao bài...');
   try {
-    let wordFile = 'De-bai.docx', wordUrl = '', audioFile = '', audioUrl = '';
+    let wordFile = 'De-bai.docx', contentText = '', audioFile = audioInput ? audioInput.name : '';
     if (wordInput) {
-      const upW = await uploadMaterialFile(wordInput);
-      wordFile = upW.name; wordUrl = upW.url;
-    }
-    if (audioInput) {
-      const upA = await uploadMaterialFile(audioInput);
-      audioFile = upA.name; audioUrl = upA.url;
+      const parsed = await extractDocxText(wordInput);
+      wordFile = parsed.name;
+      contentText = parsed.contentText;
     }
     const newAssign = {
       id: String(Date.now()),
@@ -2299,9 +2317,10 @@ async function confirmMultiPush() {
       type: tp,
       title: t,
       wordFile,
-      wordUrl,
+      wordUrl: '',
+      contentText,
       audioFile,
-      audioUrl,
+      audioUrl: '',
       due: '30/11 · 21:00',
       open: true,
       questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
@@ -2539,7 +2558,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795781380').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795782298').catch(() => {});
 }
 </script>
 </body>

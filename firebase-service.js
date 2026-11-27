@@ -24,12 +24,6 @@ import {
   onSnapshot,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import {
-  getStorage,
-  ref,
-  uploadBytes,
-  getDownloadURL
-} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCOs1LSaQK4KhTXy4l7kNVxbbAzFuKB5-k",
@@ -43,7 +37,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -362,21 +355,4 @@ export async function saveAttendance(classId, date, records) {
     records,
     updatedAt: serverTimestamp()
   }, { merge: true });
-}
-
-export async function uploadMaterialFile(file) {
-  const safeName = file.name.replace(/[^\w.\-() ]+/g, '_');
-  const path = `materials/${Date.now()}_${safeName}`;
-  const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, file);
-  const url = await getDownloadURL(storageRef);
-  return { name: file.name, path, url };
-}
-
-export async function uploadStudentAudio(blob, studentId, assignmentId, lineId) {
-  const path = `student_audio/${studentId}/${assignmentId}/line_${lineId}_${Date.now()}.webm`;
-  const storageRef = ref(storage, path);
-  await uploadBytes(storageRef, blob, { contentType: blob.type || 'audio/webm' });
-  const url = await getDownloadURL(storageRef);
-  return { path, url };
 }
