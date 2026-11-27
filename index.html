@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795775614" />
+  <link rel="manifest" href="./manifest.json?v=1795776136" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -176,7 +176,7 @@ import {
   saveAttendance,
   uploadMaterialFile,
   uploadStudentAudio
-} from './firebase-service.js?v=1795775614';
+} from './firebase-service.js?v=1795776136';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -2041,29 +2041,26 @@ async function kickStudent(id) {
 }
 
 async function approvePending(pid) {
-  if (CLASSES.length === 0) {
-    showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
+  if (!CLASSES || CLASSES.length === 0) {
+    showToast('Chưa có lớp học nào! Hãy tạo lớp trước.');
     return;
   }
   const sel = document.getElementById('sel-' + pid);
   const clsId = sel ? sel.value : '';
   const clsExists = CLASSES.find(c => c.id === clsId);
   if (!clsExists) {
-    showToast('Lớp đã chọn không tồn tại! Vui lòng tạo lớp trước.');
+    showToast('Chưa có lớp học nào! Hãy tạo lớp trước.');
     return;
   }
   const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
   if (idx < 0) return;
   const p = PENDING_STUDENTS[idx];
+  const cleanEmail = (p.email || String(pid)).trim().toLowerCase();
   try {
-    const stuObj = { classId: clsId, name: p.name, email: (p.email || '').toLowerCase(), phone: p.phone || '', totalSessions: 15 };
-    const newId = await addStudent(stuObj);
+    const stuObj = { classId: clsId, name: p.name, email: cleanEmail, phone: p.phone || '', totalSessions: 15 };
+    await addStudent(stuObj);
     await deletePendingStudent(pid);
-    PENDING_STUDENTS.splice(idx, 1);
-    STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
-    recomputeDerivedStats();
     showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
-    renderTeacher();
   } catch (e) {
     showToast('Lỗi duyệt học viên: ' + e.message);
   }
@@ -2313,16 +2310,18 @@ async function handleStudentRegister() {
     }
   }
   try {
-    if (pw) {
-      await registerStudentAccount(e, pw);
-    }
+    await registerStudentAccount(e, pw);
     await addPendingStudent({ name: n, email: e, phone: p, targetClass: document.getElementById('regStuClass').value });
     const box = document.getElementById('regSuccessBox');
     box.textContent = 'Đã tạo tài khoản & gửi đăng ký! Cô giáo sẽ duyệt cho ' + n + ' vào lớp.';
     box.classList.remove('hidden');
   } catch (err) {
-    if (errBox) { errBox.textContent = 'Lỗi đăng ký: ' + (err.message || err.code); errBox.classList.remove('hidden'); }
-    else showToast('Lỗi gửi đăng ký: ' + err.message);
+    let msg = 'Lỗi đăng ký: ' + (err.message || err.code);
+    if (err && err.code === 'auth/email-already-in-use') {
+      msg = 'Gmail này đã có tài khoản, hãy bấm Đăng nhập';
+    }
+    if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+    else showToast(msg);
   }
 }
 
@@ -2427,7 +2426,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795775614').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795776136').catch(() => {});
 }
 </script>
 </body>

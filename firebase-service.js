@@ -57,16 +57,9 @@ export function loginWithEmail(email, password) {
   return signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
 }
 
-export async function registerStudentAccount(email, password) {
+export function registerStudentAccount(email, password) {
   const cleanEmail = (email || '').trim().toLowerCase();
-  try {
-    return await createUserWithEmailAndPassword(auth, cleanEmail, password);
-  } catch (err) {
-    if (err && err.code === 'auth/email-already-in-use') {
-      return null;
-    }
-    throw err;
-  }
+  return createUserWithEmailAndPassword(auth, cleanEmail, password);
 }
 
 export function sendResetPassword(email) {
