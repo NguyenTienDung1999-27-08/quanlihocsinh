@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795776136" />
+  <link rel="manifest" href="./manifest.json?v=1795779671" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +29,9 @@
 </head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
-  <div id="loginView" class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+  <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
+
+  <div id="loginView" class="hidden min-h-screen bg-slate-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-lg border border-slate-200 max-w-[400px] w-full p-8">
       <div class="mb-6">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
@@ -176,7 +178,7 @@ import {
   saveAttendance,
   uploadMaterialFile,
   uploadStudentAudio
-} from './firebase-service.js?v=1795776136';
+} from './firebase-service.js?v=1795779671';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -454,12 +456,14 @@ function cleanupRealtimeListeners() {
 async function resolveUserSession(user) {
   cleanupRealtimeListeners();
   currentAuthUser = user || null;
+  const splash = document.getElementById('authSplash');
 
   if (!user) {
     clearInterval(state.examTimerRef);
     state.userRole = null;
     state.currentStudent = null;
     state.previewStudent = false;
+    splash?.classList.add('hidden');
     document.getElementById('appShell').classList.add('hidden');
     document.getElementById('floatingContact').classList.add('hidden');
     document.getElementById('btnPreviewStudent')?.classList.add('hidden');
@@ -506,6 +510,7 @@ async function resolveUserSession(user) {
       state.selectedLevelId = LEVELS[0]?.id || '';
       state.classSection = null;
 
+      splash?.classList.add('hidden');
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('headerUserBadge').textContent = state.userName;
@@ -571,6 +576,7 @@ async function resolveUserSession(user) {
       state.stuPageMode = 'home';
       state.stuTab = 'tasks';
 
+      splash?.classList.add('hidden');
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('headerUserBadge').textContent = state.userName;
@@ -585,9 +591,23 @@ async function resolveUserSession(user) {
       return;
     }
 
-    // Not in staff_permissions and not yet assigned in students/{email} -> #pendingWaitView + onSnapshot
+    // Not in staff_permissions and not yet assigned in students/{email} -> auto-create pending_students/{email} if missing, then #pendingWaitView + onSnapshot
+    try {
+      const existingPending = await getPendingByEmail(email);
+      if (!existingPending) {
+        await addPendingStudent({
+          name: user.displayName || email.split('@')[0],
+          email,
+          phone: '',
+          targetClass: '',
+          createdAt: Date.now()
+        });
+      }
+    } catch (_) {}
+
     const waitView = document.getElementById('pendingWaitView');
     if (waitView) {
+      splash?.classList.add('hidden');
       document.getElementById('loginView').classList.add('hidden');
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('headerUserBadge').textContent = user.displayName || email;
@@ -610,6 +630,8 @@ async function resolveUserSession(user) {
     }
   } catch (e) {
     console.error(e);
+    splash?.classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
     const err = document.getElementById('loginError');
     err.textContent = 'Lỗi tải dữ liệu phân quyền: ' + (e.message || e.code);
     err.classList.remove('hidden');
@@ -1439,8 +1461,16 @@ async function addManualStudent() {
   const rawClass = document.getElementById('manClass').value.trim();
   if (!name || !phone || !email || !rawClass) { showToast('Vui lòng điền đủ Tên, SĐT, Gmail và Lớp!'); return; }
 
+  const normClass = (s) => (s || '').trim().toLowerCase().replace(/^lớp\s+/, '');
+  const rawLower = rawClass.toLowerCase();
+  const rawNorm = normClass(rawClass);
+
   try {
-    let cls = CLASSES.find(c => c.name.toLowerCase() === rawClass.toLowerCase() || c.id.toLowerCase() === rawClass.toLowerCase());
+    let cls = CLASSES.find(c =>
+      (c.id || '').toLowerCase() === rawLower ||
+      (c.name || '').toLowerCase() === rawLower ||
+      normClass(c.name) === rawNorm
+    );
     if (!cls) {
       if (LEVELS.length === 0) {
         const lv = { id: 'LV1', name: 'LV1 · Tiếng Anh Nền tảng' };
@@ -1454,7 +1484,13 @@ async function addManualStudent() {
     }
     const stuObj = { classId: cls.id, name, email, phone, totalSessions: 15 };
     const newDocId = await addStudent(stuObj);
-    STUDENTS.unshift({ id: newDocId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+    try { await deletePendingStudent(email); } catch (_) {}
+
+    const exIdx = STUDENTS.findIndex(s => String(s.id) === String(newDocId) || (s.email || '').toLowerCase() === email);
+    const mergedStu = { id: newDocId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] };
+    if (exIdx >= 0) STUDENTS[exIdx] = { ...STUDENTS[exIdx], ...mergedStu };
+    else STUDENTS.unshift(mergedStu);
+
     recomputeDerivedStats();
     showToast('Đã thêm ' + name + ' vào ' + cls.name + '!');
     document.getElementById('manName').value = '';
@@ -1462,8 +1498,9 @@ async function addManualStudent() {
     document.getElementById('manEmail').value = '';
     document.getElementById('manClass').value = '';
     renderTeacher();
-  } catch (e) {
-    showToast('Lỗi thêm học viên: ' + e.message);
+  } catch (err) {
+    console.error(err);
+    showToast('Lỗi: ' + (err.message || err.code || err));
   }
 }
 
@@ -2426,7 +2463,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795776136').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795779671').catch(() => {});
 }
 </script>
 </body>
