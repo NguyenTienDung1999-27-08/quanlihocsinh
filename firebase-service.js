@@ -4,6 +4,8 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
@@ -14,11 +16,11 @@ import {
   getDoc,
   getDocs,
   setDoc,
-  addDoc,
   updateDoc,
   deleteDoc,
   query,
   where,
+  onSnapshot,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import {
@@ -45,12 +47,30 @@ export const storage = getStorage(app);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+const SUPER_ADMIN_EMAIL = 'nguyendungtien24@gmail.com';
+
 export function loginWithGoogle() {
   return signInWithPopup(auth, googleProvider);
 }
 
 export function loginWithEmail(email, password) {
   return signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+}
+
+export async function registerStudentAccount(email, password) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  try {
+    return await createUserWithEmailAndPassword(auth, cleanEmail, password);
+  } catch (err) {
+    if (err && err.code === 'auth/email-already-in-use') {
+      return null;
+    }
+    throw err;
+  }
+}
+
+export function sendResetPassword(email) {
+  return sendPasswordResetEmail(auth, (email || '').trim().toLowerCase());
 }
 
 export function logoutUser() {
@@ -60,8 +80,6 @@ export function logoutUser() {
 export function onAuthChange(callback) {
   return onAuthStateChanged(auth, callback);
 }
-
-const SUPER_ADMIN_EMAIL = 'nguyendungtien24@gmail.com';
 
 export async function getStaffPermission(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
@@ -83,21 +101,67 @@ export async function getStaffPermission(email) {
 export async function getStudentByEmail(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail) return null;
-  const q = query(collection(db, 'students'), where('email', '==', cleanEmail));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { id: d.id, ...d.data() };
+  const snap = await getDoc(doc(db, 'students', cleanEmail));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() };
 }
 
 export async function getPendingByEmail(email) {
   const cleanEmail = (email || '').trim().toLowerCase();
   if (!cleanEmail) return null;
-  const q = query(collection(db, 'pending_students'), where('email', '==', cleanEmail));
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { id: d.id, ...d.data() };
+  const snap = await getDoc(doc(db, 'pending_students', cleanEmail));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() };
+}
+
+export function subscribeToStudentDoc(email, callback) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) return () => {};
+  return onSnapshot(
+    doc(db, 'students', cleanEmail),
+    (snap) => {
+      callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+    },
+    (err) => {
+      console.warn('subscribeToStudentDoc error:', err);
+    }
+  );
+}
+
+export function subscribeTeacherCollections({
+  onPending,
+  onClasses,
+  onStudents,
+  onAssignments,
+  onSubmissions
+}) {
+  const unsubs = [];
+  if (onPending) {
+    unsubs.push(onSnapshot(collection(db, 'pending_students'), (snap) => {
+      onPending(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  if (onClasses) {
+    unsubs.push(onSnapshot(collection(db, 'classes'), (snap) => {
+      onClasses(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  if (onStudents) {
+    unsubs.push(onSnapshot(collection(db, 'students'), (snap) => {
+      onStudents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  if (onAssignments) {
+    unsubs.push(onSnapshot(collection(db, 'assignments'), (snap) => {
+      onAssignments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  if (onSubmissions) {
+    unsubs.push(onSnapshot(collection(db, 'submissions'), (snap) => {
+      onSubmissions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
 }
 
 export async function loadPublicBootstrap() {
@@ -218,12 +282,15 @@ export async function deleteClass(clsId) {
 }
 
 export async function addStudent(student) {
-  const docRef = await addDoc(collection(db, 'students'), {
+  const cleanEmail = (student.email || '').trim().toLowerCase();
+  const docId = cleanEmail || String(Date.now());
+  await setDoc(doc(db, 'students', docId), {
     ...student,
-    email: (student.email || '').trim().toLowerCase(),
+    id: docId,
+    email: cleanEmail,
     createdAt: serverTimestamp()
-  });
-  return docRef.id;
+  }, { merge: true });
+  return docId;
 }
 
 export async function deleteStudent(studentId) {
@@ -231,12 +298,15 @@ export async function deleteStudent(studentId) {
 }
 
 export async function addPendingStudent(pending) {
-  const docRef = await addDoc(collection(db, 'pending_students'), {
+  const cleanEmail = (pending.email || '').trim().toLowerCase();
+  const docId = cleanEmail || ('p' + Date.now());
+  await setDoc(doc(db, 'pending_students', docId), {
     ...pending,
-    email: (pending.email || '').trim().toLowerCase(),
-    createdAt: serverTimestamp()
-  });
-  return docRef.id;
+    id: docId,
+    email: cleanEmail,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+  return docId;
 }
 
 export async function deletePendingStudent(pid) {

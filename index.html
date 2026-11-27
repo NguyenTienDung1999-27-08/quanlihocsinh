@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795772576" />
+  <link rel="manifest" href="./manifest.json?v=1795775614" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -52,6 +52,9 @@
           <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
         <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
+        <div class="flex justify-end">
+          <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Quên mật khẩu?</button>
+        </div>
         <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
@@ -60,28 +63,16 @@
         <input id="regStuName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
         <input id="regStuEmail" type="email" placeholder="Gmail *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
         <input id="regStuPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuPass" type="password" placeholder="Tạo mật khẩu (tối thiểu 6 ký tự) *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuPass2" type="password" placeholder="Nhập lại mật khẩu *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
         <select id="regStuClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
           <option value="A1">Xin vào Lớp 10A1 (LV1)</option>
           <option value="A2">Xin vào Lớp 10A2 (LV1)</option>
           <option value="A3">Xin vào Lớp 11A3 (LV2)</option>
         </select>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Gửi đăng ký</button>
+        <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Tạo tài khoản & Gửi đăng ký</button>
         <p id="regSuccessBox" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></p>
-      </div>
-
-            <div id="pendingApprovalView" class="hidden space-y-3.5">
-        <div class="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
-          <div class="font-semibold">Tài khoản chưa được xếp lớp</div>
-          <div>Gmail <strong id="pendingUserEmail"></strong> hiện chưa có trong danh sách lớp học.</div>
-          <div id="pendingStatusText" class="text-amber-700"></div>
-        </div>
-        <div id="pendingFormFields" class="space-y-2.5">
-          <input id="pendName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="pendPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <select id="pendClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
-          <button type="button" onclick="submitPendingAfterAuth()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Gửi yêu cầu chờ Admin duyệt</button>
-        </div>
-        <button type="button" onclick="logout()" class="w-full py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">Đăng xuất / Đổi tài khoản</button>
       </div>
 
       <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
@@ -113,7 +104,8 @@
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
       <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
         <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
-        <div class="flex items-center gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-2.5 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">Xem giao diện Học viên</button>
           <span id="headerUserBadge" class="text-xs font-medium text-slate-600"></span>
           <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
         </div>
@@ -121,6 +113,14 @@
 
       <main id="teacherView" class="hidden flex-1 p-6"></main>
       <main id="studentView" class="hidden flex-1 p-6"></main>
+      <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
+        <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 text-center space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-amber-600">Đang chờ duyệt</div>
+          <h2 class="text-lg font-semibold text-slate-900">Tài khoản đang chờ cô giáo xếp lớp</h2>
+          <p class="text-xs text-slate-500">Gmail <strong id="pendingWaitEmail" class="text-slate-800"></strong> đã gửi yêu cầu thành công. Hệ thống sẽ tự động mở lớp ngay khi cô bấm Duyệt.</p>
+          <button type="button" onclick="logout()" class="px-4 py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Đăng xuất</button>
+        </div>
+      </main>
     </div>
   </div>
 
@@ -148,11 +148,15 @@
 import {
   loginWithGoogle,
   loginWithEmail,
+  registerStudentAccount,
+  sendResetPassword,
   logoutUser,
   onAuthChange,
   getStaffPermission,
   getStudentByEmail,
   getPendingByEmail,
+  subscribeToStudentDoc,
+  subscribeTeacherCollections,
   loadPublicBootstrap,
   loadTeacherPortalData,
   loadStudentPortalData,
@@ -172,7 +176,7 @@ import {
   saveAttendance,
   uploadMaterialFile,
   uploadStudentAudio
-} from './firebase-service.js?v=1795772576';
+} from './firebase-service.js?v=1795775614';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -230,9 +234,13 @@ let ATTENDANCE_DOCS = [];
 let mediaRecorder = null;
 let recordingChunks = [];
 let isRecordingLineId = null;
+let unsubscribeStudentDoc = null;
+let unsubscribeTeacherAll = null;
+let currentAuthUser = null;
 
 let state = {
   userRole: null, userName: '', userEmail: '',
+  previewStudent: false,
   allowedClasses: [],
   currentStudent: null,
   sidebarCollapsed: false,
@@ -407,18 +415,60 @@ async function handleLogin() {
   }
 }
 
+async function handleForgotPassword() {
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  if (!email) {
+    showToast('Nhập Gmail của bạn vào ô trên trước rồi bấm Quên mật khẩu!');
+    return;
+  }
+  try {
+    await sendResetPassword(email);
+    showToast('Đã gửi link đặt lại mật khẩu tới ' + email);
+  } catch (e) {
+    showToast('Lỗi gửi email đặt lại mật khẩu: ' + (e.message || e.code));
+  }
+}
+
+function toggleStudentPreview() {
+  state.previewStudent = !state.previewStudent;
+  const btn = document.getElementById('btnPreviewStudent');
+  if (state.previewStudent) {
+    btn.textContent = 'Quay lại Quản lý';
+    document.getElementById('teacherView').classList.add('hidden');
+    document.getElementById('studentView').classList.remove('hidden');
+    state.stuPageMode = 'home'; state.stuTab = 'tasks';
+    renderStudent();
+  } else {
+    btn.textContent = 'Xem giao diện Học viên';
+    document.getElementById('studentView').classList.add('hidden');
+    document.getElementById('teacherView').classList.remove('hidden');
+    renderTeacher();
+  }
+}
+
+function cleanupRealtimeListeners() {
+  if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
+  if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
+}
+
 async function resolveUserSession(user) {
+  cleanupRealtimeListeners();
+  currentAuthUser = user || null;
+
   if (!user) {
     clearInterval(state.examTimerRef);
     state.userRole = null;
     state.currentStudent = null;
+    state.previewStudent = false;
     document.getElementById('appShell').classList.add('hidden');
     document.getElementById('floatingContact').classList.add('hidden');
+    document.getElementById('btnPreviewStudent')?.classList.add('hidden');
+    document.getElementById('pendingWaitView')?.classList.add('hidden');
     document.getElementById('loginView').classList.remove('hidden');
-    document.getElementById('authTabsBox').classList.remove('hidden');
+    document.getElementById('authTabsBox')?.classList.remove('hidden');
     document.getElementById('formAuthLogin').classList.remove('hidden');
     document.getElementById('formAuthReg').classList.add('hidden');
-    document.getElementById('pendingApprovalView').classList.add('hidden');
+    document.getElementById('pendingApprovalView')?.classList.add('hidden');
     return;
   }
 
@@ -431,6 +481,7 @@ async function resolveUserSession(user) {
       state.userRole = staff.role === 'Admin' ? 'admin' : 'coteacher';
       state.userName = (staff.name || user.displayName || email) + ' (' + staff.role + ')';
       state.allowedClasses = Array.isArray(staff.allowedClasses) ? staff.allowedClasses : [];
+      state.previewStudent = false;
 
       const data = await loadTeacherPortalData();
       LEVELS = data.levels;
@@ -459,10 +510,43 @@ async function resolveUserSession(user) {
       document.getElementById('appShell').classList.remove('hidden');
       document.getElementById('headerUserBadge').textContent = state.userName;
       document.getElementById('sidebarSubRole').textContent = state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ';
+      document.getElementById('pendingWaitView')?.classList.add('hidden');
       document.getElementById('studentView').classList.add('hidden');
       document.getElementById('floatingContact').classList.add('hidden');
+      const prevBtn = document.getElementById('btnPreviewStudent');
+      if (prevBtn) {
+        prevBtn.textContent = 'Xem giao diện Học viên';
+        prevBtn.classList.remove('hidden');
+      }
       document.getElementById('teacherView').classList.remove('hidden');
       renderTeacher();
+
+      unsubscribeTeacherAll = subscribeTeacherCollections({
+        onPending: (list) => {
+          PENDING_STUDENTS = list;
+          if (!state.previewStudent) renderTeacher();
+        },
+        onClasses: (list) => {
+          CLASSES = list;
+          recomputeDerivedStats();
+          if (!state.previewStudent) renderTeacher();
+        },
+        onStudents: (list) => {
+          STUDENTS = list;
+          recomputeDerivedStats();
+          if (!state.previewStudent) renderTeacher();
+        },
+        onAssignments: (list) => {
+          ASSIGNMENTS = list;
+          recomputeDerivedStats();
+          if (!state.previewStudent) renderTeacher();
+        },
+        onSubmissions: (list) => {
+          SUBMISSIONS = list;
+          recomputeDerivedStats();
+          if (!state.previewStudent) renderTeacher();
+        }
+      });
       return;
     }
 
@@ -492,6 +576,8 @@ async function resolveUserSession(user) {
       document.getElementById('headerUserBadge').textContent = state.userName;
       const clsName = sData.cls ? sData.cls.name : stu.classId;
       document.getElementById('sidebarSubRole').textContent = 'Học viên · ' + clsName;
+      document.getElementById('btnPreviewStudent')?.classList.add('hidden');
+      document.getElementById('pendingWaitView')?.classList.add('hidden');
       document.getElementById('teacherView').classList.add('hidden');
       document.getElementById('studentView').classList.remove('hidden');
       document.getElementById('floatingContact').classList.remove('hidden');
@@ -499,33 +585,28 @@ async function resolveUserSession(user) {
       return;
     }
 
-    // Not in staff_permissions and not assigned to any class in students
-    const pending = await getPendingByEmail(email);
-    const boot = await loadPublicBootstrap();
-    populateRegClassDropdowns(boot.classes);
-    if (boot.settings?.phone) {
-      TEACHER_CONTACT.phone = boot.settings.phone;
-      syncContactUI();
-    }
+    // Not in staff_permissions and not yet assigned in students/{email} -> #pendingWaitView + onSnapshot
+    const waitView = document.getElementById('pendingWaitView');
+    if (waitView) {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('headerUserBadge').textContent = user.displayName || email;
+      document.getElementById('sidebarSubRole').textContent = 'Chờ duyệt vào lớp';
+      document.getElementById('btnPreviewStudent')?.classList.add('hidden');
+      document.getElementById('teacherView').classList.add('hidden');
+      document.getElementById('studentView').classList.add('hidden');
+      document.getElementById('floatingContact').classList.add('hidden');
+      waitView.classList.remove('hidden');
+      const waitEmailEl = document.getElementById('pendingWaitEmail');
+      if (waitEmailEl) waitEmailEl.textContent = email;
 
-    document.getElementById('appShell').classList.add('hidden');
-    document.getElementById('floatingContact').classList.add('hidden');
-    document.getElementById('loginView').classList.remove('hidden');
-    document.getElementById('authTabsBox').classList.add('hidden');
-    document.getElementById('formAuthLogin').classList.add('hidden');
-    document.getElementById('formAuthReg').classList.add('hidden');
-    document.getElementById('pendingApprovalView').classList.remove('hidden');
-    document.getElementById('pendingUserEmail').textContent = email;
-
-    const statusEl = document.getElementById('pendingStatusText');
-    const formFields = document.getElementById('pendingFormFields');
-    if (pending) {
-      statusEl.textContent = 'Bạn đã gửi yêu cầu đăng ký. Vui lòng chờ Cô Vân / Admin duyệt vào lớp.';
-      formFields.classList.add('hidden');
-    } else {
-      statusEl.textContent = 'Vui lòng gửi thông tin để Admin duyệt vào lớp.';
-      formFields.classList.remove('hidden');
-      document.getElementById('pendName').value = user.displayName || '';
+      unsubscribeStudentDoc = subscribeToStudentDoc(email, (stuDoc) => {
+        if (stuDoc && stuDoc.classId && currentAuthUser) {
+          showToast('Cô giáo đã duyệt bạn vào lớp!');
+          resolveUserSession(currentAuthUser);
+        }
+      });
+      return;
     }
   } catch (e) {
     console.error(e);
@@ -536,6 +617,7 @@ async function resolveUserSession(user) {
 }
 
 async function logout() {
+  cleanupRealtimeListeners();
   clearInterval(state.examTimerRef);
   await logoutUser();
 }
@@ -1959,10 +2041,20 @@ async function kickStudent(id) {
 }
 
 async function approvePending(pid) {
+  if (CLASSES.length === 0) {
+    showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
+    return;
+  }
+  const sel = document.getElementById('sel-' + pid);
+  const clsId = sel ? sel.value : '';
+  const clsExists = CLASSES.find(c => c.id === clsId);
+  if (!clsExists) {
+    showToast('Lớp đã chọn không tồn tại! Vui lòng tạo lớp trước.');
+    return;
+  }
   const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
   if (idx < 0) return;
   const p = PENDING_STUDENTS[idx];
-  const clsId = document.getElementById('sel-' + pid).value;
   try {
     const stuObj = { classId: clsId, name: p.name, email: (p.email || '').toLowerCase(), phone: p.phone || '', totalSessions: 15 };
     const newId = await addStudent(stuObj);
@@ -1970,7 +2062,7 @@ async function approvePending(pid) {
     PENDING_STUDENTS.splice(idx, 1);
     STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
     recomputeDerivedStats();
-    showToast('Đã duyệt ' + p.name + ' vào Lớp ' + clsId + '!');
+    showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
     renderTeacher();
   } catch (e) {
     showToast('Lỗi duyệt học viên: ' + e.message);
@@ -2198,14 +2290,39 @@ async function handleStudentRegister() {
   const n = document.getElementById('regStuName').value.trim();
   const e = document.getElementById('regStuEmail').value.trim().toLowerCase();
   const p = document.getElementById('regStuPhone').value.trim();
-  if (!n || !e || !p) { showToast('Điền đủ Họ tên, Gmail và SĐT!'); return; }
+  const pw = document.getElementById('regStuPass')?.value || '';
+  const pw2 = document.getElementById('regStuPass2')?.value || '';
+  const errBox = document.getElementById('regErrorBox');
+  if (errBox) errBox.classList.add('hidden');
+
+  if (!n || !e || !p || (document.getElementById('regStuPass') && !pw)) {
+    if (errBox) { errBox.textContent = 'Điền đủ Họ tên, Gmail, SĐT và Mật khẩu!'; errBox.classList.remove('hidden'); }
+    else showToast('Điền đủ Họ tên, Gmail và SĐT!');
+    return;
+  }
+  if (document.getElementById('regStuPass')) {
+    if (pw.length < 6) {
+      errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!';
+      errBox.classList.remove('hidden');
+      return;
+    }
+    if (pw !== pw2) {
+      errBox.textContent = 'Mật khẩu nhập lại không khớp!';
+      errBox.classList.remove('hidden');
+      return;
+    }
+  }
   try {
+    if (pw) {
+      await registerStudentAccount(e, pw);
+    }
     await addPendingStudent({ name: n, email: e, phone: p, targetClass: document.getElementById('regStuClass').value });
     const box = document.getElementById('regSuccessBox');
-    box.textContent = 'Đã gửi đăng ký! Cô Vân sẽ duyệt cho ' + n + ' vào lớp.';
+    box.textContent = 'Đã tạo tài khoản & gửi đăng ký! Cô giáo sẽ duyệt cho ' + n + ' vào lớp.';
     box.classList.remove('hidden');
   } catch (err) {
-    showToast('Lỗi gửi đăng ký: ' + err.message);
+    if (errBox) { errBox.textContent = 'Lỗi đăng ký: ' + (err.message || err.code); errBox.classList.remove('hidden'); }
+    else showToast('Lỗi gửi đăng ký: ' + err.message);
   }
 }
 
@@ -2248,6 +2365,8 @@ Object.assign(window, {
   showToast,
   handleGoogleLogin,
   handleLogin,
+  handleForgotPassword,
+  toggleStudentPreview,
   logout,
   goHome,
   toggleSidebar,
@@ -2308,7 +2427,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795772576').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795775614').catch(() => {});
 }
 </script>
 </body>
