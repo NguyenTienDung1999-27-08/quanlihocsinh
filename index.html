@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795779671" />
+  <link rel="manifest" href="./manifest.json?v=1795780668" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
 
       <div id="authTabsBox" class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-md mb-5">
         <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
-        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Đăng ký học viên</button>
+        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Tạo tài khoản</button>
       </div>
 
       <div id="formAuthLogin" class="space-y-3.5">
@@ -61,20 +61,29 @@
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
 
-      <div id="formAuthReg" class="hidden space-y-3">
-        <input id="regStuName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuEmail" type="email" placeholder="Gmail *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuPass" type="password" placeholder="Tạo mật khẩu (tối thiểu 6 ký tự) *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuPass2" type="password" placeholder="Nhập lại mật khẩu *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <select id="regStuClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="A1">Xin vào Lớp 10A1 (LV1)</option>
-          <option value="A2">Xin vào Lớp 10A2 (LV1)</option>
-          <option value="A3">Xin vào Lớp 11A3 (LV2)</option>
-        </select>
+      <div id="formAuthReg" class="hidden space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+          <input id="regStuName" type="text" placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Email (Gmail) *</label>
+          <input id="regStuEmail" type="email" placeholder="tenban@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (&ge;6 ký tự) *</label>
+            <input id="regStuPass" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Nhập lại mật khẩu *</label>
+            <input id="regStuPass2" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+          </div>
+        </div>
         <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Tạo tài khoản & Gửi đăng ký</button>
-        <p id="regSuccessBox" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></p>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
+        <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
+        <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
       </div>
 
       <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
@@ -116,11 +125,28 @@
       <main id="teacherView" class="hidden flex-1 p-6"></main>
       <main id="studentView" class="hidden flex-1 p-6"></main>
       <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
-        <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 text-center space-y-3">
-          <div class="text-xs font-semibold uppercase tracking-wider text-amber-600">Đang chờ duyệt</div>
-          <h2 class="text-lg font-semibold text-slate-900">Tài khoản đang chờ cô giáo xếp lớp</h2>
-          <p class="text-xs text-slate-500">Gmail <strong id="pendingWaitEmail" class="text-slate-800"></strong> đã gửi yêu cầu thành công. Hệ thống sẽ tự động mở lớp ngay khi cô bấm Duyệt.</p>
-          <button type="button" onclick="logout()" class="px-4 py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Đăng xuất</button>
+        <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 space-y-4">
+          <div>
+            <div id="pendingStatusBadge" class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Chưa vào lớp học</div>
+            <h2 class="text-lg font-semibold text-slate-900">Gửi yêu cầu xin vào lớp</h2>
+            <p class="text-xs text-slate-500 mt-1">Tài khoản: <strong id="pendingWaitEmail" class="text-slate-800"></strong></p>
+          </div>
+          <div id="joinClassForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+              <input id="joinName" type="text" placeholder="Nhập họ tên của bạn" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo *</label>
+              <input id="joinPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Chọn lớp muốn xin vào</label>
+              <select id="joinClassSelect" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
+            </div>
+            <button type="button" onclick="submitJoinClassRequest()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Gửi yêu cầu vào lớp</button>
+          </div>
+          <p id="joinSentNotice" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">Đã gửi yêu cầu thành công! Màn hình sẽ tự động mở lớp ngay khi cô giáo bấm Duyệt.</p>
         </div>
       </main>
     </div>
@@ -160,6 +186,7 @@ import {
   subscribeToStudentDoc,
   subscribeTeacherCollections,
   loadPublicBootstrap,
+  loadClassesList,
   loadTeacherPortalData,
   loadStudentPortalData,
   saveSettings,
@@ -178,7 +205,7 @@ import {
   saveAttendance,
   uploadMaterialFile,
   uploadStudentAudio
-} from './firebase-service.js?v=1795779671';
+} from './firebase-service.js?v=1795780668';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -412,7 +439,11 @@ async function handleLogin() {
   try {
     await loginWithEmail(email, pwd);
   } catch (e) {
-    err.textContent = 'Email hoặc mật khẩu không đúng.';
+    if (e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found')) {
+      err.textContent = "Email hoặc mật khẩu không đúng (nếu trước đó bạn đăng nhập bằng Google, hãy bấm 'Quên mật khẩu?' để đặt mật khẩu hoặc dùng nút Google).";
+    } else {
+      err.textContent = 'Đăng nhập thất bại: ' + (e.message || e.code);
+    }
     err.classList.remove('hidden');
   }
 }
@@ -591,20 +622,7 @@ async function resolveUserSession(user) {
       return;
     }
 
-    // Not in staff_permissions and not yet assigned in students/{email} -> auto-create pending_students/{email} if missing, then #pendingWaitView + onSnapshot
-    try {
-      const existingPending = await getPendingByEmail(email);
-      if (!existingPending) {
-        await addPendingStudent({
-          name: user.displayName || email.split('@')[0],
-          email,
-          phone: '',
-          targetClass: '',
-          createdAt: Date.now()
-        });
-      }
-    } catch (_) {}
-
+    // Not in staff_permissions and not yet assigned in students/{email} -> #pendingWaitView + #joinClassSelect + onSnapshot
     const waitView = document.getElementById('pendingWaitView');
     if (waitView) {
       splash?.classList.add('hidden');
@@ -617,8 +635,39 @@ async function resolveUserSession(user) {
       document.getElementById('studentView').classList.add('hidden');
       document.getElementById('floatingContact').classList.add('hidden');
       waitView.classList.remove('hidden');
+
       const waitEmailEl = document.getElementById('pendingWaitEmail');
       if (waitEmailEl) waitEmailEl.textContent = email;
+
+      const joinNameEl = document.getElementById('joinName');
+      if (joinNameEl) joinNameEl.value = user.displayName || email.split('@')[0];
+
+      const joinSelect = document.getElementById('joinClassSelect');
+      if (joinSelect) {
+        try {
+          const clsList = await loadClassesList();
+          if (clsList.length > 0) {
+            joinSelect.innerHTML = clsList.map(c => `<option value="${c.id}">${c.name}${c.levelId ? ' (' + c.levelId + ')' : ''}</option>`).join('');
+          } else {
+            joinSelect.innerHTML = '<option value="">Chưa có lớp học nào</option>';
+          }
+        } catch (_) {
+          joinSelect.innerHTML = '<option value="">Chưa có lớp học nào</option>';
+        }
+      }
+
+      try {
+        const existingPending = await getPendingByEmail(email);
+        if (existingPending) {
+          if (joinNameEl && existingPending.name) joinNameEl.value = existingPending.name;
+          const joinPhoneEl = document.getElementById('joinPhone');
+          if (joinPhoneEl && existingPending.phone) joinPhoneEl.value = existingPending.phone;
+          if (joinSelect && existingPending.targetClass) joinSelect.value = existingPending.targetClass;
+          document.getElementById('joinSentNotice')?.classList.remove('hidden');
+        } else {
+          document.getElementById('joinSentNotice')?.classList.add('hidden');
+        }
+      } catch (_) {}
 
       unsubscribeStudentDoc = subscribeToStudentDoc(email, (stuDoc) => {
         if (stuDoc && stuDoc.classId && currentAuthUser) {
@@ -2323,35 +2372,27 @@ async function confirmDeleteClass(clsId) {
 async function handleStudentRegister() {
   const n = document.getElementById('regStuName').value.trim();
   const e = document.getElementById('regStuEmail').value.trim().toLowerCase();
-  const p = document.getElementById('regStuPhone').value.trim();
   const pw = document.getElementById('regStuPass')?.value || '';
   const pw2 = document.getElementById('regStuPass2')?.value || '';
   const errBox = document.getElementById('regErrorBox');
   if (errBox) errBox.classList.add('hidden');
 
-  if (!n || !e || !p || (document.getElementById('regStuPass') && !pw)) {
-    if (errBox) { errBox.textContent = 'Điền đủ Họ tên, Gmail, SĐT và Mật khẩu!'; errBox.classList.remove('hidden'); }
-    else showToast('Điền đủ Họ tên, Gmail và SĐT!');
+  if (!n || !e || !pw) {
+    if (errBox) { errBox.textContent = 'Vui lòng điền đủ Họ tên, Email và Mật khẩu!'; errBox.classList.remove('hidden'); }
+    else showToast('Vui lòng điền đủ Họ tên, Email và Mật khẩu!');
     return;
   }
-  if (document.getElementById('regStuPass')) {
-    if (pw.length < 6) {
-      errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!';
-      errBox.classList.remove('hidden');
-      return;
-    }
-    if (pw !== pw2) {
-      errBox.textContent = 'Mật khẩu nhập lại không khớp!';
-      errBox.classList.remove('hidden');
-      return;
-    }
+  if (pw.length < 6) {
+    if (errBox) { errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!'; errBox.classList.remove('hidden'); }
+    return;
+  }
+  if (pw !== pw2) {
+    if (errBox) { errBox.textContent = 'Mật khẩu nhập lại không khớp!'; errBox.classList.remove('hidden'); }
+    return;
   }
   try {
-    await registerStudentAccount(e, pw);
-    await addPendingStudent({ name: n, email: e, phone: p, targetClass: document.getElementById('regStuClass').value });
-    const box = document.getElementById('regSuccessBox');
-    box.textContent = 'Đã tạo tài khoản & gửi đăng ký! Cô giáo sẽ duyệt cho ' + n + ' vào lớp.';
-    box.classList.remove('hidden');
+    await registerStudentAccount(e, pw, n);
+    showToast('Tạo tài khoản thành công!');
   } catch (err) {
     let msg = 'Lỗi đăng ký: ' + (err.message || err.code);
     if (err && err.code === 'auth/email-already-in-use') {
@@ -2359,6 +2400,29 @@ async function handleStudentRegister() {
     }
     if (errBox) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
     else showToast(msg);
+  }
+}
+
+async function submitJoinClassRequest() {
+  const n = (document.getElementById('joinName')?.value || '').trim();
+  const p = (document.getElementById('joinPhone')?.value || '').trim();
+  const targetClass = document.getElementById('joinClassSelect')?.value || '';
+  if (!n || !p) {
+    showToast('Vui lòng nhập đầy đủ Họ tên và Số điện thoại / Zalo!');
+    return;
+  }
+  try {
+    await addPendingStudent({
+      name: n,
+      email: state.userEmail,
+      phone: p,
+      targetClass,
+      createdAt: Date.now()
+    });
+    document.getElementById('joinSentNotice')?.classList.remove('hidden');
+    showToast('Đã gửi yêu cầu xin vào lớp!');
+  } catch (err) {
+    showToast('Lỗi gửi yêu cầu: ' + (err.message || err.code));
   }
 }
 
@@ -2438,6 +2502,7 @@ Object.assign(window, {
   openDeleteClassModal,
   confirmDeleteClass,
   handleStudentRegister,
+  submitJoinClassRequest,
   submitPendingAfterAuth,
   openModal,
   closeModal,
@@ -2463,7 +2528,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795779671').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795780668').catch(() => {});
 }
 </script>
 </body>

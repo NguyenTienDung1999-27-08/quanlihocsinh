@@ -5,6 +5,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  updateProfile,
   sendPasswordResetEmail,
   signOut,
   onAuthStateChanged
@@ -57,9 +58,13 @@ export function loginWithEmail(email, password) {
   return signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
 }
 
-export function registerStudentAccount(email, password) {
+export async function registerStudentAccount(email, password, displayName) {
   const cleanEmail = (email || '').trim().toLowerCase();
-  return createUserWithEmailAndPassword(auth, cleanEmail, password);
+  const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+  if (displayName && cred.user) {
+    await updateProfile(cred.user, { displayName: displayName.trim() });
+  }
+  return cred;
 }
 
 export function sendResetPassword(email) {
@@ -155,6 +160,11 @@ export function subscribeTeacherCollections({
     }));
   }
   return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
+}
+
+export async function loadClassesList() {
+  const snap = await getDocs(collection(db, 'classes'));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 export async function loadPublicBootstrap() {
