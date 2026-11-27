@@ -229,6 +229,17 @@ export async function loadTeacherPortalData() {
 
 export async function loadStudentPortalData(student) {
   const classId = student.classId;
+  const cleanEmail = (student.email || student.id || '').trim().toLowerCase();
+
+  const safeRun = async (label, promise, fallback) => {
+    try {
+      return await promise;
+    } catch (err) {
+      console.warn(`loadStudentPortalData [${label}] warning:`, err?.code || err?.message || err);
+      return fallback;
+    }
+  };
+
   const [
     classSnap,
     classmatesSnap,
@@ -236,19 +247,19 @@ export async function loadStudentPortalData(student) {
     submissionsSnap,
     settingsSnap
   ] = await Promise.all([
-    getDoc(doc(db, 'classes', classId)),
-    getDocs(query(collection(db, 'students'), where('classId', '==', classId))),
-    getDocs(query(collection(db, 'assignments'), where('classIds', 'array-contains', classId))),
-    getDocs(query(collection(db, 'submissions'), where('classId', '==', classId))),
-    getDoc(doc(db, 'settings', 'general'))
+    classId ? safeRun('class', getDoc(doc(db, 'classes', classId)), null) : Promise.resolve(null),
+    classId ? safeRun('classmates', getDocs(query(collection(db, 'students'), where('classId', '==', classId))), null) : Promise.resolve(null),
+    classId ? safeRun('assignments', getDocs(query(collection(db, 'assignments'), where('classIds', 'array-contains', classId))), null) : Promise.resolve(null),
+    cleanEmail ? safeRun('submissions', getDocs(query(collection(db, 'submissions'), where('studentEmail', '==', cleanEmail))), null) : Promise.resolve(null),
+    safeRun('settings', getDoc(doc(db, 'settings', 'general')), null)
   ]);
 
   return {
-    cls: classSnap.exists() ? { id: classSnap.id, ...classSnap.data() } : null,
-    classmates: classmatesSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-    assignments: assignmentsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-    submissions: submissionsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-    settings: settingsSnap.exists() ? settingsSnap.data() : null
+    cls: classSnap && classSnap.exists() ? { id: classSnap.id, ...classSnap.data() } : null,
+    classmates: classmatesSnap ? classmatesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [student],
+    assignments: assignmentsSnap ? assignmentsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+    submissions: submissionsSnap ? submissionsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+    settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : null
   };
 }
 
