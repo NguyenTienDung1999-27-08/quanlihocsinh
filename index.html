@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
+  <meta name="theme-color" content="#0B162C" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json?v=1795772576" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-size: 14px;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .panel-enter { animation: fadeSlide 0.15s ease-out; }
+    @keyframes fadeSlide {
+      from { transform: translateX(8px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <div id="loginView" class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg border border-slate-200 max-w-[400px] w-full p-8">
+      <div class="mb-6">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
+        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
+      </div>
+
+      <div id="authTabsBox" class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-md mb-5">
+        <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
+        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Đăng ký học viên</button>
+      </div>
+
+      <div id="formAuthLogin" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Gmail tài khoản</label>
+          <input id="loginEmail" type="email" placeholder="name@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu</label>
+          <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
+        <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
+      </div>
+
+      <div id="formAuthReg" class="hidden space-y-3">
+        <input id="regStuName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuEmail" type="email" placeholder="Gmail *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <select id="regStuClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+          <option value="A1">Xin vào Lớp 10A1 (LV1)</option>
+          <option value="A2">Xin vào Lớp 10A2 (LV1)</option>
+          <option value="A3">Xin vào Lớp 11A3 (LV2)</option>
+        </select>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Gửi đăng ký</button>
+        <p id="regSuccessBox" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></p>
+      </div>
+
+            <div id="pendingApprovalView" class="hidden space-y-3.5">
+        <div class="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+          <div class="font-semibold">Tài khoản chưa được xếp lớp</div>
+          <div>Gmail <strong id="pendingUserEmail"></strong> hiện chưa có trong danh sách lớp học.</div>
+          <div id="pendingStatusText" class="text-amber-700"></div>
+        </div>
+        <div id="pendingFormFields" class="space-y-2.5">
+          <input id="pendName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+          <input id="pendPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+          <select id="pendClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
+          <button type="button" onclick="submitPendingAfterAuth()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Gửi yêu cầu chờ Admin duyệt</button>
+        </div>
+        <button type="button" onclick="logout()" class="w-full py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">Đăng xuất / Đổi tài khoản</button>
+      </div>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
+        Hỗ trợ: <span id="loginTeacherPhone" class="font-medium text-slate-700">0912.888.999</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="appShell" class="hidden min-h-screen flex w-full bg-slate-50">
+    <aside id="appSidebar" class="w-60 shrink-0 bg-[#0B162C] text-slate-300 flex flex-col relative transition-all duration-200 select-none">
+      <div class="px-4 h-14 border-b border-slate-800/80 flex items-center justify-between">
+        <div id="sidebarBrand" class="min-w-0">
+          <div class="text-sm font-semibold text-white truncate">Tiếng Anh cô Vân</div>
+          <div id="sidebarSubRole" class="text-[11px] text-slate-400 truncate">Admin Portal</div>
+        </div>
+        <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs transition shrink-0">
+          <span id="sidebarToggleIcon">‹</span>
+        </button>
+      </div>
+      <nav id="sidebarNav" class="flex-1 p-2.5 space-y-5 overflow-y-auto"></nav>
+      <div class="p-3 border-t border-slate-800/80">
+        <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+          <span class="sidebar-label">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+      <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="headerUserBadge" class="text-xs font-medium text-slate-600"></span>
+          <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
+        </div>
+      </header>
+
+      <main id="teacherView" class="hidden flex-1 p-6"></main>
+      <main id="studentView" class="hidden flex-1 p-6"></main>
+    </div>
+  </div>
+
+  <div id="floatingContact" class="hidden fixed bottom-4 right-4 z-40 flex flex-col gap-1.5">
+    <button type="button" onclick="showToast('Đang mở Fanpage: Tiếng Anh cô Vân')" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
+      <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+      <span>Fanpage: Tiếng Anh cô Vân</span>
+    </button>
+    <button type="button" onclick="showToast('Đang mở Zalo cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
+      <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+      <span>Zalo: <strong id="floatZaloPhone" class="text-slate-900">0912.888.999</strong></span>
+    </button>
+    <button type="button" onclick="showToast('Đang gọi cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md px-3 py-1.5 text-xs font-medium transition">
+      <span>Hotline: <strong id="floatHotline">0912.888.999</strong></span>
+    </button>
+  </div>
+
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200"></div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
+
+<script type="module">
+import {
+  loginWithGoogle,
+  loginWithEmail,
+  logoutUser,
+  onAuthChange,
+  getStaffPermission,
+  getStudentByEmail,
+  getPendingByEmail,
+  loadPublicBootstrap,
+  loadTeacherPortalData,
+  loadStudentPortalData,
+  saveSettings,
+  upsertStaffPermission,
+  deleteStaffPermission,
+  createLevel,
+  createClass,
+  deleteClass,
+  addStudent,
+  deleteStudent,
+  addPendingStudent,
+  deletePendingStudent,
+  createAssignment,
+  updateAssignment,
+  saveSubmission,
+  saveAttendance,
+  uploadMaterialFile,
+  uploadStudentAudio
+} from './firebase-service.js?v=1795772576';
+
+const TODAY = new Date();
+const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const TODAY_CODE = DAY_NAMES[TODAY.getDay()];
+const TODAY_STR = TODAY.toISOString().slice(0, 10);
+
+let ADMIN_PASSWORD = '1111';
+let TEACHER_CONTACT = { phone: '0912.888.999', autoDeleteAudioDays: 7 };
+
+const NAV_ICONS = {
+  layers: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>',
+  grid: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>',
+  users: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>',
+  folder: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z"/></svg>',
+  sliders: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>',
+  book: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>',
+  chart: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>',
+  award: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0"/></svg>'
+};
+
+const DEFAULT_EXAM_QUESTIONS = [
+  { id: 1, prompt: 'Look! That car has lost ______ front bumper.', type: 'fill', ans: 'its', explain: 'Đứng trước danh từ "front bumper" nên dùng TTSH "its".' },
+  { id: 2, prompt: 'Is this ______ notebook, or is it ______?', type: 'mc', opts: ['A. your / my', 'B. yours / mine', 'C. your / mine', 'D. yours / my'], ans: 'C', explain: 'Trước danh từ "notebook" dùng "your"; đứng một mình dùng "mine".' },
+  { id: 3, prompt: 'Mary and John forgot to bring ______ tickets to the concert.', type: 'fill', ans: 'their', explain: 'Chủ ngữ số nhiều → TTSH "their".' },
+  { id: 4, prompt: 'Our team finished the project on time, while ______ is still working on it.', type: 'mc', opts: ['A. they', 'B. their', 'C. theirs', 'D. them'], ans: 'C', explain: '"theirs" = their team.' },
+  { id: 5, prompt: 'The cat is licking ______ paws after dinner.', type: 'fill', ans: 'its', explain: 'Con vật đi với danh từ → dùng TTSH "its".' },
+  { id: 6, prompt: 'Could you lend ______ your umbrella? Mine is broken.', type: 'mc', opts: ['A. my', 'B. mine', 'C. me', 'D. I'], ans: 'C', explain: 'Sau động từ "lend" cần đại từ tân ngữ "me".' },
+  { id: 7, prompt: 'This seat is ______. Yours is over there by the window.', type: 'fill', ans: 'mine', explain: 'Đứng cuối câu thay cho "my seat" → "mine".' },
+  { id: 8, prompt: 'My sister always keeps ______ room very tidy.', type: 'mc', opts: ['A. she', 'B. her', 'C. hers', 'D. herself'], ans: 'B', explain: 'Trước danh từ "room" dùng TTSH "her".' },
+  { id: 9, prompt: 'We are proud of ______ students for winning first prize.', type: 'fill', ans: 'our', explain: 'Chủ ngữ "We" → dùng TTSH "our".' },
+  { id: 10, prompt: 'Whose phone is ringing? I think it is ______.', type: 'mc', opts: ['A. him', 'B. he', 'C. his', 'D. himself'], ans: 'C', explain: 'ĐTSH "his" đứng một mình cuối câu.' }
+];
+
+const DEFAULT_SHADOWING_LINES = [
+  { id: 1, en: "Closing the toilet lid before flushing helps stop germs from spreading.", vi: "Đậy nắp bồn cầu trước khi xả nước giúp ngăn vi khuẩn phát tán." },
+  { id: 2, en: "I'll show you how to deal with your clogged toilet.", vi: "Tôi sẽ chỉ bạn cách xử lý bồn cầu bị tắc." },
+  { id: 3, en: "First, don't keep flushing because the water might overflow.", vi: "Đầu tiên, đừng xả nước liên tục vì nước có thể tràn ra ngoài." },
+  { id: 4, en: "Put on a pair of rubber gloves to protect your hands.", vi: "Hãy đeo một đôi găng tay cao su để bảo vệ tay bạn." },
+  { id: 5, en: "Next, place the plunger firmly over the drain opening.", vi: "Tiếp theo, đặt pittông thật khít lên miệng lỗ thoát nước." },
+  { id: 6, en: "Push down and pull up several times with steady pressure.", vi: "Ấn xuống và kéo lên vài lần với lực đều." },
+  { id: 7, en: "You can also pour hot water and dish soap into the bowl.", vi: "Bạn cũng có thể đổ nước nóng và nước rửa chén vào bồn cầu." },
+  { id: 8, en: "Finally, flush once to make sure the water drains smoothly.", vi: "Cuối cùng, xả nước một lần để chắc chắn nước rút trơn tru." }
+];
+
+let LEVELS = [];
+let CLASSES = [];
+let STAFF_PERMISSIONS = [];
+let PENDING_STUDENTS = [];
+let WEEKS_LIST = ['Tuần 5 (Đang diễn ra)', 'Tuần 4 (Đã đóng)'];
+let ASSIGNMENTS = [];
+let STUDENTS = [];
+let SUBMISSIONS = [];
+let ATTENDANCE_DOCS = [];
+
+let mediaRecorder = null;
+let recordingChunks = [];
+let isRecordingLineId = null;
+
+let state = {
+  userRole: null, userName: '', userEmail: '',
+  allowedClasses: [],
+  currentStudent: null,
+  sidebarCollapsed: false,
+  topTab: 'overview',
+  selectedLevelId: '',
+  levelPage: 1, levelsPerPage: 6,
+  classGridPage: 1, classesPerPage: 6,
+  page: 'overview',
+  classId: '',
+  classSection: null,
+  expandedWeeks: {},
+  stuSearch: '', stuPage: 1, stuPerPage: 5,
+  attDate: TODAY_STR,
+  tierFilter: null,
+  selectedStudentId: null,
+  assignId: '', assignEditMode: false,
+  selectedSubId: '',
+
+  stuTab: 'tasks', stuPageMode: 'home',
+  currentAssignId: '',
+  examAnswers: {}, examSubmitted: false, examFilter: 'all', examSeconds: 0, examTimerRef: null,
+  shadowTab: 'dictation',
+  shadowIdx: 0,
+  shadowRate: 1.0,
+  shadowAutoScroll: true,
+  dictationInputs: {},
+  dictationChecked: {},
+  shadowAudioUrls: {}
+};
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(() => t.classList.add('hidden'), 2800);
+}
+
+function syncContactUI() {
+  const p = TEACHER_CONTACT.phone || '0912.888.999';
+  const el1 = document.getElementById('loginTeacherPhone');
+  const el2 = document.getElementById('floatZaloPhone');
+  const el3 = document.getElementById('floatHotline');
+  if (el1) el1.textContent = p;
+  if (el2) el2.textContent = p;
+  if (el3) el3.textContent = p;
+}
+
+function getQuestionsForAssignment(a) {
+  if (a && Array.isArray(a.questions) && a.questions.length > 0) return a.questions;
+  return DEFAULT_EXAM_QUESTIONS;
+}
+
+function getShadowingLinesForAssignment(a) {
+  if (a && Array.isArray(a.shadowingLines) && a.shadowingLines.length > 0) return a.shadowingLines;
+  return DEFAULT_SHADOWING_LINES;
+}
+
+function recomputeDerivedStats() {
+  const attByClassDate = {};
+  const classSessions = {};
+  ATTENDANCE_DOCS.forEach(docItem => {
+    const key = `${docItem.classId}_${docItem.date}`;
+    attByClassDate[key] = docItem.records || {};
+    if (!classSessions[docItem.classId]) classSessions[docItem.classId] = [];
+    classSessions[docItem.classId].push(docItem);
+  });
+
+  STUDENTS.forEach(s => {
+    const clsAssigns = ASSIGNMENTS.filter(a => (a.classIds || []).includes(s.classId));
+    const stuSubs = SUBMISSIONS.filter(sub =>
+      String(sub.studentId) === String(s.id) ||
+      (sub.studentEmail && sub.studentEmail.toLowerCase() === (s.email || '').toLowerCase())
+    );
+    s.subs = stuSubs;
+    const totalAssigns = clsAssigns.length;
+    s.done = `${stuSubs.length}/${totalAssigns}`;
+
+    const scoredSubs = stuSubs.filter(sb => typeof sb.scoreNum === 'number' && !isNaN(sb.scoreNum));
+    s.avg = scoredSubs.length > 0
+      ? Number((scoredSubs.reduce((acc, cur) => acc + cur.scoreNum, 0) / scoredSubs.length).toFixed(1))
+      : 0;
+
+    const flaggedSub = stuSubs.find(sb => sb.flag && sb.flag.trim() !== '');
+    s.flagNote = flaggedSub ? 'Nghi làm bừa' : '';
+
+    if (stuSubs.length === 0) {
+      s.tier = 'chualam';
+    } else if (s.flagNote || s.avg < 6.5) {
+      s.tier = 'yeu';
+    } else if (s.avg < 8.5) {
+      s.tier = 'kha';
+    } else {
+      s.tier = 'gioi';
+    }
+
+    const sessions = classSessions[s.classId] || [];
+    let presentCnt = 0;
+    let absentCnt = 0;
+    sessions.forEach(sess => {
+      const rec = (sess.records || {})[s.id];
+      if (rec === 'absent') absentCnt++;
+      else if (rec === 'present' || rec === 'late') presentCnt++;
+    });
+    s.totalSessions = Math.max(sessions.length, s.totalSessions || 0);
+    s.present = presentCnt;
+    s.absent = absentCnt;
+    const todayRec = attByClassDate[`${s.classId}_${state.attDate}`] || {};
+    s.todayAtt = todayRec[s.id] || 'present';
+  });
+
+  ASSIGNMENTS.forEach(a => {
+    const targetStudents = STUDENTS.filter(s => (a.classIds || []).includes(s.classId));
+    const subCount = targetStudents.filter(s =>
+      s.subs.some(sb => String(sb.assignmentId) === String(a.id))
+    ).length;
+    a.done = `${subCount}/${targetStudents.length} HS`;
+  });
+
+  CLASSES.forEach(c => {
+    const clsStudents = STUDENTS.filter(s => s.classId === c.id);
+    c.students = clsStudents.length;
+    const submittedCount = clsStudents.filter(s => s.subs.length > 0).length;
+    c.submitted = c.students > 0 ? Math.round((submittedCount / c.students) * 100) : 0;
+    c.unsubmitted = c.students - submittedCount;
+    c.flagged = clsStudents.filter(s => !!s.flagNote).length;
+    const withAvg = clsStudents.filter(s => s.avg > 0);
+    c.avg = withAvg.length > 0
+      ? Number((withAvg.reduce((acc, cur) => acc + cur.avg, 0) / withAvg.length).toFixed(1))
+      : 0;
+  });
+}
+
+function populateRegClassDropdowns(classes) {
+  const sel1 = document.getElementById('regStuClass');
+  const sel2 = document.getElementById('pendClass');
+  if (classes && classes.length > 0) {
+    const opts = classes.map(c => `<option value="${c.id}">Xin vào ${c.name} (${c.levelId || ''})</option>`).join('');
+    if (sel1) sel1.innerHTML = opts;
+    if (sel2) sel2.innerHTML = opts;
+  } else if (sel2 && sel1) {
+    sel2.innerHTML = sel1.innerHTML;
+  }
+}
+
+async function handleGoogleLogin() {
+  const err = document.getElementById('loginError');
+  err.classList.add('hidden');
+  try {
+    await loginWithGoogle();
+  } catch (e) {
+    err.textContent = 'Đăng nhập Google thất bại: ' + (e.message || e.code);
+    err.classList.remove('hidden');
+  }
+}
+
+async function handleLogin() {
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const pwd = document.getElementById('loginPassword').value.trim();
+  const err = document.getElementById('loginError');
+  err.classList.add('hidden');
+  if (!email || !pwd) {
+    err.textContent = 'Vui lòng nhập đầy đủ Gmail và mật khẩu.';
+    err.classList.remove('hidden');
+    return;
+  }
+  try {
+    await loginWithEmail(email, pwd);
+  } catch (e) {
+    err.textContent = 'Email hoặc mật khẩu không đúng.';
+    err.classList.remove('hidden');
+  }
+}
+
+async function resolveUserSession(user) {
+  if (!user) {
+    clearInterval(state.examTimerRef);
+    state.userRole = null;
+    state.currentStudent = null;
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('floatingContact').classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
+    document.getElementById('authTabsBox').classList.remove('hidden');
+    document.getElementById('formAuthLogin').classList.remove('hidden');
+    document.getElementById('formAuthReg').classList.add('hidden');
+    document.getElementById('pendingApprovalView').classList.add('hidden');
+    return;
+  }
+
+  const email = (user.email || '').trim().toLowerCase();
+  state.userEmail = email;
+
+  try {
+    const staff = await getStaffPermission(email);
+    if (staff) {
+      state.userRole = staff.role === 'Admin' ? 'admin' : 'coteacher';
+      state.userName = (staff.name || user.displayName || email) + ' (' + staff.role + ')';
+      state.allowedClasses = Array.isArray(staff.allowedClasses) ? staff.allowedClasses : [];
+
+      const data = await loadTeacherPortalData();
+      LEVELS = data.levels;
+      CLASSES = data.classes;
+      STUDENTS = data.students;
+      ASSIGNMENTS = data.assignments;
+      SUBMISSIONS = data.submissions;
+      ATTENDANCE_DOCS = data.attendance;
+      PENDING_STUDENTS = data.pendingStudents;
+      STAFF_PERMISSIONS = data.staffPermissions;
+      if (data.settings) {
+        if (data.settings.phone) TEACHER_CONTACT.phone = data.settings.phone;
+        if (data.settings.autoDeleteAudioDays) TEACHER_CONTACT.autoDeleteAudioDays = data.settings.autoDeleteAudioDays;
+        if (Array.isArray(data.settings.weeksList) && data.settings.weeksList.length > 0) WEEKS_LIST = data.settings.weeksList;
+        if (data.settings.adminPassword) ADMIN_PASSWORD = data.settings.adminPassword;
+      }
+      syncContactUI();
+      recomputeDerivedStats();
+
+      state.page = 'overview';
+      state.topTab = 'overview';
+      state.selectedLevelId = LEVELS[0]?.id || '';
+      state.classSection = null;
+
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('headerUserBadge').textContent = state.userName;
+      document.getElementById('sidebarSubRole').textContent = state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ';
+      document.getElementById('studentView').classList.add('hidden');
+      document.getElementById('floatingContact').classList.add('hidden');
+      document.getElementById('teacherView').classList.remove('hidden');
+      renderTeacher();
+      return;
+    }
+
+    const stu = await getStudentByEmail(email);
+    if (stu && stu.classId) {
+      state.userRole = 'student';
+      state.currentStudent = stu;
+      state.userName = stu.name || user.displayName || email;
+
+      const sData = await loadStudentPortalData(stu);
+      CLASSES = sData.cls ? [sData.cls] : [];
+      STUDENTS = sData.classmates;
+      ASSIGNMENTS = sData.assignments;
+      SUBMISSIONS = sData.submissions;
+      if (sData.settings) {
+        if (sData.settings.phone) TEACHER_CONTACT.phone = sData.settings.phone;
+      }
+      syncContactUI();
+      recomputeDerivedStats();
+      state.currentStudent = STUDENTS.find(x => String(x.id) === String(stu.id)) || stu;
+
+      state.stuPageMode = 'home';
+      state.stuTab = 'tasks';
+
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('headerUserBadge').textContent = state.userName;
+      const clsName = sData.cls ? sData.cls.name : stu.classId;
+      document.getElementById('sidebarSubRole').textContent = 'Học viên · ' + clsName;
+      document.getElementById('teacherView').classList.add('hidden');
+      document.getElementById('studentView').classList.remove('hidden');
+      document.getElementById('floatingContact').classList.remove('hidden');
+      renderStudent();
+      return;
+    }
+
+    // Not in staff_permissions and not assigned to any class in students
+    const pending = await getPendingByEmail(email);
+    const boot = await loadPublicBootstrap();
+    populateRegClassDropdowns(boot.classes);
+    if (boot.settings?.phone) {
+      TEACHER_CONTACT.phone = boot.settings.phone;
+      syncContactUI();
+    }
+
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('floatingContact').classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
+    document.getElementById('authTabsBox').classList.add('hidden');
+    document.getElementById('formAuthLogin').classList.add('hidden');
+    document.getElementById('formAuthReg').classList.add('hidden');
+    document.getElementById('pendingApprovalView').classList.remove('hidden');
+    document.getElementById('pendingUserEmail').textContent = email;
+
+    const statusEl = document.getElementById('pendingStatusText');
+    const formFields = document.getElementById('pendingFormFields');
+    if (pending) {
+      statusEl.textContent = 'Bạn đã gửi yêu cầu đăng ký. Vui lòng chờ Cô Vân / Admin duyệt vào lớp.';
+      formFields.classList.add('hidden');
+    } else {
+      statusEl.textContent = 'Vui lòng gửi thông tin để Admin duyệt vào lớp.';
+      formFields.classList.remove('hidden');
+      document.getElementById('pendName').value = user.displayName || '';
+    }
+  } catch (e) {
+    console.error(e);
+    const err = document.getElementById('loginError');
+    err.textContent = 'Lỗi tải dữ liệu phân quyền: ' + (e.message || e.code);
+    err.classList.remove('hidden');
+  }
+}
+
+async function logout() {
+  clearInterval(state.examTimerRef);
+  await logoutUser();
+}
+
+function goHome() {
+  if (state.userRole === 'student') {
+    state.stuPageMode = 'home'; state.stuTab = 'tasks'; renderStudent();
+  } else {
+    state.page = 'overview'; state.topTab = 'overview'; state.selectedLevelId = LEVELS[0]?.id || ''; renderTeacher();
+  }
+}
+
+function toggleSidebar() {
+  state.sidebarCollapsed = !state.sidebarCollapsed;
+  const aside = document.getElementById('appSidebar');
+  const brand = document.getElementById('sidebarBrand');
+  const icon = document.getElementById('sidebarToggleIcon');
+  if (state.sidebarCollapsed) {
+    aside.classList.remove('w-60'); aside.classList.add('w-14');
+    brand.classList.add('hidden');
+    icon.textContent = '›';
+    document.querySelectorAll('.sidebar-label').forEach(el => el.classList.add('hidden'));
+  } else {
+    aside.classList.remove('w-14'); aside.classList.add('w-60');
+    brand.classList.remove('hidden');
+    icon.textContent = '‹';
+    document.querySelectorAll('.sidebar-label').forEach(el => el.classList.remove('hidden'));
+  }
+}
+
+function computeStatus(c) {
+  if (!c.startDate || !c.endDate) return 'active';
+  const s = new Date(c.startDate), e = new Date(c.endDate);
+  if (TODAY < s) return 'upcoming';
+  if (TODAY > e) return 'ended';
+  return 'active';
+}
+
+function getVisibleClasses() {
+  if (state.userRole === 'admin') return CLASSES;
+  if (state.allowedClasses.includes('ALL')) return CLASSES;
+  return CLASSES.filter(c => state.allowedClasses.includes(c.id));
+}
+
+function renderSidebarNav(groups, activeId, onClickFnName) {
+  const nav = document.getElementById('sidebarNav');
+  nav.innerHTML = groups.map(g => `
+    <div>
+      <div class="sidebar-label px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">${g.group}</div>
+      <div class="space-y-0.5">
+        ${g.items.map(it => {
+          const active = activeId === it.id;
+          return `
+            <button type="button" onclick="${onClickFnName}('${it.id}')" title="${it.label}" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition ${active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'}">
+              <span class="flex items-center gap-2.5 min-w-0">
+                ${it.icon}
+                <span class="sidebar-label truncate">${it.label}</span>
+              </span>
+              ${it.badge ? `<span class="sidebar-label px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-300">${it.badge}</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+  if (state.sidebarCollapsed) {
+    document.querySelectorAll('.sidebar-label').forEach(el => el.classList.add('hidden'));
+  }
+}
+
+function setTeacherNav(tabId) {
+  state.page = 'overview';
+  state.topTab = tabId;
+  renderTeacher();
+}
+
+function setStudentNav(tabId) {
+  state.stuPageMode = 'home';
+  state.stuTab = tabId;
+  renderStudent();
+}
+
+function renderTeacher() {
+  const root = document.getElementById('teacherView');
+  const isAdm = state.userRole === 'admin';
+  const vis = getVisibleClasses();
+
+  const navGroups = [
+    {
+      group: 'Quản lý',
+      items: [
+        { id: 'overview', label: 'Level & Lớp học', icon: NAV_ICONS.layers },
+        { id: 'monitor', label: 'Giám sát các lớp', icon: NAV_ICONS.grid },
+        ...(isAdm ? [{ id: 'pending', label: 'Học viên & Duyệt lớp', icon: NAV_ICONS.users, badge: PENDING_STUDENTS.length }] : []),
+        { id: 'library', label: 'Kho bài tập mẫu', icon: NAV_ICONS.folder }
+      ]
+    },
+    ...(isAdm ? [{
+      group: 'Hệ thống',
+      items: [{ id: 'settings', label: 'Phân quyền Gmail', icon: NAV_ICONS.sliders }]
+    }] : [])
+  ];
+  renderSidebarNav(navGroups, state.page === 'overview' ? state.topTab : 'overview', 'setTeacherNav');
+
+  const bc = document.getElementById('topBreadcrumb');
+  if (state.page === 'overview') {
+    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập mẫu', settings: 'Phân quyền Gmail' };
+    bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.topTab] || 'Tổng quan'}</span>`;
+  }
+
+  if (state.page === 'overview' && state.topTab === 'monitor') {
+    root.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Giám sát các lớp</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Phát hiện nhanh lớp nộp ít, bỏ bài hoặc nghi làm bừa</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Ổn (&ge;85%)</span>
+          <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Cần nhắc (60–84%)</span>
+          <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Báo động (&lt;60%)</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        ${vis.length === 0 ? '<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">Chưa có lớp học nào.</div>' : vis.map(c => {
+          const st = computeStatus(c);
+          let bar = 'border-t-emerald-500', pill = 'bg-emerald-50 text-emerald-700', label = 'Ổn định';
+          if (st === 'upcoming') { bar = 'border-t-slate-300'; pill = 'bg-slate-100 text-slate-600'; label = 'Sắp mở'; }
+          else if (c.submitted < 60) { bar = 'border-t-rose-500'; pill = 'bg-rose-50 text-rose-700'; label = 'Báo động'; }
+          else if (c.submitted < 85) { bar = 'border-t-amber-500'; pill = 'bg-amber-50 text-amber-700'; label = 'Cần nhắc'; }
+          return `
+            <div onclick="openClassFromMonitor('${c.id}')" class="cursor-pointer bg-white rounded-lg border border-slate-200 border-t-[3px] ${bar} p-4 hover:border-slate-300 transition">
+              <div class="flex items-center justify-between mb-3">
+                <span class="font-semibold text-sm text-slate-900">${c.name}</span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-medium ${pill}">${label}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
+                <div>
+                  <div class="text-[11px] text-slate-400">Nộp bài</div>
+                  <div class="text-sm font-semibold text-slate-900 tabular-nums mt-0.5">${c.submitted}%</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-slate-400">Chưa nộp</div>
+                  <div class="text-sm font-semibold ${c.unsubmitted >= 10 ? 'text-rose-600' : 'text-slate-900'} tabular-nums mt-0.5">${c.unsubmitted} HS</div>
+                </div>
+                <div>
+                  <div class="text-[11px] text-slate-400">Nghi bừa</div>
+                  <div class="text-sm font-semibold ${c.flagged > 0 ? 'text-amber-600' : 'text-slate-400'} tabular-nums mt-0.5">${c.flagged}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'overview' && state.topTab === 'pending') {
+    root.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Học viên &amp; Duyệt vào lớp</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Thêm học viên trực tiếp (Tên, SĐT, Gmail, Lớp), Import Excel hoặc duyệt đơn tự đăng ký</p>
+        </div>
+        <button type="button" onclick="openExcelImportModal('${CLASSES[0]?.id || 'A1'}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Import từ Excel / CSV</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Thêm học viên bằng tay</div>
+          <input id="manName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+          <input id="manPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+          <input id="manEmail" type="email" placeholder="Gmail học viên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+          <input id="manClass" type="text" list="classSuggest" placeholder="Chọn lớp có sẵn hoặc gõ tên lớp mới..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white" />
+          <datalist id="classSuggest">${CLASSES.map(c => `<option value="${c.name}">`).join('')}</datalist>
+          <button type="button" onclick="addManualStudent()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Thêm &amp; Đẩy vào lớp</button>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-200 text-xs font-semibold text-slate-700">Danh sách tự đăng ký chờ duyệt (${PENDING_STUDENTS.length})</div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+              <tr><th class="px-5 py-2.5">Họ tên</th><th class="px-5 py-2.5">Gmail</th><th class="px-5 py-2.5">SĐT</th><th class="px-5 py-2.5">Xếp lớp</th><th class="px-5 py-2.5 text-right">Thao tác</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="5" class="p-8 text-center text-slate-400">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-5 py-3 font-medium text-slate-900">${p.name}</td>
+                  <td class="px-5 py-3 text-slate-600">${p.email}</td>
+                  <td class="px-5 py-3 text-slate-600 tabular-nums">${p.phone}</td>
+                  <td class="px-5 py-3"><select id="sel-${p.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs bg-white">${CLASSES.map(c => `<option value="${c.id}" ${c.id===p.targetClass?'selected':''}>${c.name}</option>`).join('')}</select></td>
+                  <td class="px-5 py-3 text-right space-x-1.5"><button type="button" onclick="approvePending('${p.id}')" class="px-3 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-medium">Duyệt</button><button type="button" onclick="rejectPending('${p.id}')" class="px-2.5 py-1 rounded border border-slate-300 hover:border-rose-300 text-rose-600 font-medium">Xóa</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'overview' && state.topTab === 'library') {
+    root.innerHTML = `
+      <div class="flex items-center justify-between mb-5">
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Kho bài tập mẫu</h1>
+        ${isAdm ? `<button type="button" onclick="openMultiPushModal()" class="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">+ Giao cho lớp</button>` : ''}
+      </div>
+      <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+            <tr><th class="px-5 py-3">Tên tài liệu</th><th class="px-5 py-3">File đính kèm</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${ASSIGNMENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Chưa có bài tập nào trong kho.</td></tr>' : ASSIGNMENTS.map(a => `
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3 font-medium text-slate-900">${a.title}</td>
+                <td class="px-5 py-3 text-blue-600">
+                  ${a.wordUrl ? `<a href="${a.wordUrl}" target="_blank" class="hover:underline">${a.wordFile || 'Tài liệu'}</a>` : (a.wordFile || '—')}
+                  ${a.audioUrl ? ` · <a href="${a.audioUrl}" target="_blank" class="text-violet-600 hover:underline">${a.audioFile || 'Audio'}</a>` : (a.audioFile ? ' · ' + a.audioFile : '')}
+                </td>
+                <td class="px-5 py-3 text-slate-600">${a.type || 'Trắc nghiệm'}</td>
+                <td class="px-5 py-3 text-right"><button type="button" onclick="openMultiPushModal()" class="font-medium text-blue-600 hover:underline">Giao bài</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'overview' && state.topTab === 'settings') {
+    root.innerHTML = `
+      <div class="mb-5">
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Phân quyền theo Gmail &amp; Hệ thống</h1>
+        <p class="text-xs text-slate-500 mt-0.5">Thêm Gmail giáo viên phụ / trợ giảng và gán lớp được phép quản lý</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cấp quyền Gmail mới</div>
+          <input id="permName" type="text" placeholder="Tên hiển thị (VD: Cô Mai)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+          <input id="permEmail" type="email" placeholder="Gmail (VD: comai@gmail.com)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+          <select id="permRole" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
+            <option value="Giáo viên phụ">Giáo viên phụ</option>
+            <option value="Trợ giảng">Trợ giảng (Chấm bài &amp; Điểm danh)</option>
+            <option value="Admin">Admin (Toàn quyền)</option>
+          </select>
+          <div>
+            <div class="text-[11px] font-medium text-slate-600 mb-1.5">Lớp được phép truy cập:</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${CLASSES.map(c => `<label class="flex items-center gap-1.5 text-xs text-slate-700"><input type="checkbox" class="perm-cls accent-blue-600" value="${c.id}" /><span>${c.name}</span></label>`).join('')}
+            </div>
+          </div>
+          <button type="button" onclick="addStaffPermission()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Cấp quyền cho Gmail này</button>
+
+          <div class="pt-4 mt-4 border-t border-slate-100 space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cấu hình chung</div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1">SĐT &amp; Zalo hỗ trợ học viên</label>
+              <div class="flex gap-2">
+                <input id="cfgPhone" type="text" value="${TEACHER_CONTACT.phone}" class="flex-1 px-3 py-1.5 rounded border border-slate-300 text-xs" />
+                <button type="button" onclick="saveTeacherPhone()" class="px-3 py-1.5 rounded bg-slate-900 text-white text-xs font-medium">Lưu</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1">
+              <span class="text-slate-600">Tự xóa file ghi âm sau</span>
+              <span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-800">${TEACHER_CONTACT.autoDeleteAudioDays} ngày</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-200 text-xs font-semibold text-slate-700">Danh sách tài khoản được cấp quyền (${STAFF_PERMISSIONS.length})</div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+              <tr><th class="px-5 py-2.5">Nhân sự</th><th class="px-5 py-2.5">Gmail</th><th class="px-5 py-2.5">Vai trò</th><th class="px-5 py-2.5">Lớp phụ trách</th><th class="px-5 py-2.5 text-right">Thao tác</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${STAFF_PERMISSIONS.map((st) => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-5 py-3 font-medium text-slate-900">${st.name || ''}</td>
+                  <td class="px-5 py-3 text-slate-600">${st.email}</td>
+                  <td class="px-5 py-3"><span class="px-2 py-0.5 rounded ${st.role==='Admin'?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-700'} font-medium">${st.role}</span></td>
+                  <td class="px-5 py-3 text-slate-600">${(st.allowedClasses || []).includes('ALL') ? 'Tất cả lớp' : (st.allowedClasses || []).join(', ')}</td>
+                  <td class="px-5 py-3 text-right">
+                    ${(st.email || '').toLowerCase() === 'nguyendungtien24@gmail.com'
+                      ? '<span class="text-slate-400">Super Admin</span>'
+                      : ((st.email || '').toLowerCase() === state.userEmail
+                        ? '<span class="text-slate-400">Đang đăng nhập</span>'
+                        : `<button type="button" onclick="removeStaffPermission('${st.email}')" class="text-rose-600 hover:underline font-medium">Thu hồi</button>`)}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'overview') {
+    const todayClasses = vis.filter(c => c.pinned || (computeStatus(c) === 'active' && (c.days || []).includes(TODAY_CODE)));
+    const selectedLv = LEVELS.find(l => l.id === state.selectedLevelId) || LEVELS[0] || { id: '', name: 'Chưa có Level' };
+    const lvClassesAll = selectedLv.id ? vis.filter(c => c.levelId === selectedLv.id) : [];
+
+    const lvTotalPages = Math.max(1, Math.ceil(LEVELS.length / state.levelsPerPage));
+    const lvStart = (state.levelPage - 1) * state.levelsPerPage;
+    const pagedLevels = LEVELS.slice(lvStart, lvStart + state.levelsPerPage);
+
+    const clsTotalPages = Math.max(1, Math.ceil(lvClassesAll.length / state.classesPerPage));
+    const clsStart = (state.classGridPage - 1) * state.classesPerPage;
+    const pagedClasses = lvClassesAll.slice(clsStart, clsStart + state.classesPerPage);
+
+    root.innerHTML = `
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-6">
+        <div class="flex-1 bg-white rounded-lg border border-slate-200 px-4 py-2.5 flex flex-wrap items-center gap-3">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Lịch hôm nay (${TODAY_CODE})</span>
+          <span class="h-3.5 w-px bg-slate-200"></span>
+          ${todayClasses.length === 0 ? '<span class="text-xs text-slate-400">Không có lịch dạy hôm nay</span>' : todayClasses.map(c => `
+            <button type="button" onclick="openClassPage('${c.id}')" class="px-2.5 py-1 rounded bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-xs font-medium text-slate-800 transition">
+              ${c.name} <span class="text-slate-400">· ${c.time || ''}</span>
+            </button>
+          `).join('')}
+        </div>
+        ${isAdm ? `
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="openMultiPushModal()" class="px-3.5 py-2 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 transition">+ Giao bài</button>
+            <button type="button" onclick="openCreateClassModal()" class="px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">+ Thêm lớp mới</button>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-6 items-start">
+        <div class="w-full lg:w-72 shrink-0">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Danh sách Level</div>
+          <div class="space-y-2">
+            ${pagedLevels.length === 0 ? '<div class="bg-white rounded-lg border border-slate-200 p-4 text-xs text-slate-400">Chưa có Level nào.</div>' : pagedLevels.map(lv => {
+              const cnt = vis.filter(c => c.levelId === lv.id).length;
+              const active = selectedLv.id === lv.id;
+              return `
+                <button type="button" onclick="state.selectedLevelId='${lv.id}';state.classGridPage=1;renderTeacher();" class="w-full text-left bg-white rounded-lg border px-4 py-3.5 transition ${active ? 'border-blue-600 ring-1 ring-blue-600/20' : 'border-slate-200 hover:border-slate-300'}">
+                  <div class="flex items-center justify-between">
+                    <span class="font-semibold text-sm text-slate-900">${lv.name}</span>
+                    <span class="text-xs font-medium text-slate-500 tabular-nums">${cnt} lớp</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          ${lvTotalPages > 1 ? `
+            <div class="mt-3 flex items-center justify-center gap-1">
+              ${Array.from({length: lvTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.levelPage=${p};renderTeacher();" class="w-7 h-7 rounded text-xs font-medium ${p===state.levelPage?'bg-slate-900 text-white':'bg-white border border-slate-200 text-slate-600'}">${p}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="flex-1 min-w-0 w-full">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Các lớp trong ${selectedLv.id || 'Level'} (${lvClassesAll.length})</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${pagedClasses.length === 0 ? '<div class="col-span-3 bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
+              const st = computeStatus(c);
+              const pill = st === 'active' ? 'bg-emerald-50 text-emerald-700' : st === 'upcoming' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
+              const label = st === 'active' ? 'Đang dạy' : st === 'upcoming' ? 'Sắp mở' : 'Đã đóng';
+              return `
+                <div onclick="openClassPage('${c.id}')" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-4 hover:border-blue-500 transition">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="font-semibold text-sm text-slate-900">${c.name}</span>
+                    <span class="px-2 py-0.5 rounded text-[11px] font-medium ${pill}">${label}</span>
+                  </div>
+                  <div class="text-xs text-slate-500">${(c.days || []).join(', ')} · ${c.time || ''} · ${c.students} HS</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${clsTotalPages > 1 ? `
+            <div class="mt-4 flex items-center justify-center gap-1">
+              ${Array.from({length: clsTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.classGridPage=${p};renderTeacher();" class="w-7 h-7 rounded text-xs font-medium ${p===state.classGridPage?'bg-slate-900 text-white':'bg-white border border-slate-200 text-slate-600'}">${p}</button>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'class') {
+    const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
+    if (!cls) { state.page = 'overview'; renderTeacher(); return; }
+    const lv = LEVELS.find(l => l.id === cls.levelId) || { id: cls.levelId, name: cls.levelId };
+    const clsAssigns = ASSIGNMENTS.filter(a => (a.classIds || []).includes(cls.id));
+    const clsStudents = STUDENTS.filter(s => s.classId === cls.id);
+
+    bc.innerHTML = `
+      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level &amp; Lớp học</button>
+      <span>/</span>
+      <button type="button" onclick="state.page='overview';state.selectedLevelId='${cls.levelId}';renderTeacher();" class="hover:text-slate-900">${lv.id}</button>
+      <span>/</span>
+      <span class="font-medium text-slate-900">${cls.name}</span>
+    `;
+
+    let rightPaneHtml = `
+      <div class="bg-white rounded-lg border border-slate-200 p-12 text-center text-xs text-slate-400">
+        Chọn một mục ở cột bên trái để xem chi tiết
+      </div>
+    `;
+
+    if (state.classSection === 'assignments') {
+      rightPaneHtml = `
+        <div class="panel-enter space-y-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-semibold text-slate-900">Bài tập đã giao</h2>
+            <button type="button" onclick="openCreateWeekModal()" class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">+ Tạo tuần mới</button>
+          </div>
+          ${WEEKS_LIST.map(w => {
+            const items = clsAssigns.filter(a => a.week === w);
+            const open = !!state.expandedWeeks[w];
+            return `
+              <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                <div class="px-4 py-2.5 flex items-center justify-between bg-slate-50/70">
+                  <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span>${open ? '▾' : '▸'}</span>
+                    <span>${w}</span>
+                    <span class="text-slate-400 font-normal">(${items.length})</span>
+                  </button>
+                  <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}')" class="text-xs font-medium text-blue-600 hover:underline">+ Thêm bài</button>
+                </div>
+                ${open ? `
+                  <table class="w-full text-left text-xs border-t border-slate-200">
+                    <tbody class="divide-y divide-slate-100">
+                      ${items.length === 0 ? '<tr><td class="px-4 py-3 text-slate-400">Chưa có bài tập.</td></tr>' : items.map(a => `
+                        <tr class="hover:bg-slate-50">
+                          <td class="px-4 py-2.5 font-medium text-slate-900">${a.title}</td>
+                          <td class="px-4 py-2.5 text-blue-600">
+                            ${a.wordFile ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="hover:underline mr-2">${a.wordFile}</button>` : ''}
+                            ${a.audioFile ? `<span class="text-violet-600">${a.audioFile}</span>` : ''}
+                          </td>
+                          <td class="px-4 py-2.5 text-slate-500 tabular-nums">${a.done || '0 HS'}</td>
+                          <td class="px-4 py-2.5 text-right">
+                            <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-slate-700 hover:text-blue-600">Xem / Sửa đề</button>
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else if (state.classSection === 'students') {
+      const filtered = clsStudents.filter(s => !state.stuSearch || (s.name || '').toLowerCase().includes(state.stuSearch.toLowerCase()) || (s.email || '').toLowerCase().includes(state.stuSearch.toLowerCase()));
+      const totalPages = Math.max(1, Math.ceil(filtered.length / state.stuPerPage));
+      const start = (state.stuPage - 1) * state.stuPerPage;
+      const paged = filtered.slice(start, start + state.stuPerPage);
+
+      rightPaneHtml = `
+        <div class="panel-enter bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <input type="text" value="${state.stuSearch}" oninput="state.stuSearch=this.value;state.stuPage=1;renderTeacher();" placeholder="Tìm tên hoặc Gmail..." class="px-3 py-1.5 rounded border border-slate-300 text-xs w-60 focus:outline-none focus:border-blue-600" />
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="openExcelImportModal('${cls.id}')" class="px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Import Excel</button>
+              <button type="button" onclick="state.page='overview';state.topTab='pending';renderTeacher();" class="px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">+ Thêm học viên</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                <tr><th class="px-4 py-2.5">Học viên</th><th class="px-4 py-2.5">Gmail</th><th class="px-4 py-2.5">SĐT</th><th class="px-4 py-2.5">Tiến độ</th><th class="px-4 py-2.5">Điểm TB</th><th class="px-4 py-2.5 text-right">Thao tác</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${paged.length === 0 ? '<tr><td colspan="6" class="p-6 text-center text-slate-400">Chưa có học viên nào trong lớp.</td></tr>' : paged.map(s => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2.5 font-medium text-slate-900">${s.name}</td>
+                    <td class="px-4 py-2.5 text-slate-600">${s.email}</td>
+                    <td class="px-4 py-2.5 text-slate-500 tabular-nums">${s.phone || '—'}</td>
+                    <td class="px-4 py-2.5 text-slate-600 tabular-nums">${s.done}</td>
+                    <td class="px-4 py-2.5 font-semibold text-slate-900 tabular-nums">${s.avg > 0 ? s.avg : '—'}</td>
+                    <td class="px-4 py-2.5 text-right space-x-3">
+                      <button type="button" onclick="state.classSection='analytics';state.tierFilter='${s.tier}';state.selectedStudentId='${s.id}';renderTeacher();" class="text-blue-600 hover:underline font-medium">Xem bài</button>
+                      <button type="button" onclick="kickStudent('${s.id}')" class="text-rose-600 hover:underline">Kích</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 border-t border-slate-100 flex justify-between items-center">
+            <span class="text-xs text-slate-400 tabular-nums">Tổng ${filtered.length} học viên</span>
+            <div class="flex gap-1">
+              ${Array.from({length: totalPages}, (_, i) => i + 1).map(p => `
+                <button type="button" onclick="state.stuPage=${p};renderTeacher();" class="w-6 h-6 rounded text-xs font-medium ${p === state.stuPage ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}">${p}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (state.classSection === 'attendance') {
+      rightPaneHtml = `
+        <div class="panel-enter bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-semibold text-slate-900">Điểm danh buổi học</span>
+              <input type="date" value="${state.attDate}" onchange="state.attDate=this.value;recomputeDerivedStats();renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 text-xs" />
+            </div>
+            <button type="button" onclick="saveCurrentAttendance('${cls.id}')" class="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Lưu điểm danh</button>
+          </div>
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+              <tr><th class="px-4 py-2.5">Học viên</th><th class="px-4 py-2.5">Chuyên cần tích lũy</th><th class="px-4 py-2.5 text-right">Trạng thái hôm nay</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${clsStudents.length === 0 ? '<tr><td colspan="3" class="p-6 text-center text-slate-400">Chưa có học viên.</td></tr>' : clsStudents.map(s => `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-2.5 font-medium text-slate-900">${s.name}</td>
+                  <td class="px-4 py-2.5 tabular-nums">
+                    <span class="text-slate-700 font-medium">${s.present}/${s.totalSessions} buổi</span>
+                    ${s.absent > 0 ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px]">Vắng ${s.absent}</span>` : '<span class="ml-2 text-emerald-600 text-[11px]">Đầy đủ</span>'}
+                  </td>
+                  <td class="px-4 py-2.5 text-right space-x-1">
+                    <button type="button" onclick="setAtt('${s.id}', 'present')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='present'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Có mặt</button>
+                    <button type="button" onclick="setAtt('${s.id}', 'late')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='late'?'bg-amber-500 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Muộn</button>
+                    <button type="button" onclick="setAtt('${s.id}', 'absent')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='absent'?'bg-rose-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Vắng</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (state.classSection === 'analytics') {
+      const tiers = [
+        { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: clsStudents.filter(s => s.tier === 'gioi').length, dot: 'bg-blue-600' },
+        { id: 'kha', label: 'Khá (6.5–8.4đ)', count: clsStudents.filter(s => s.tier === 'kha').length, dot: 'bg-emerald-500' },
+        { id: 'yeu', label: 'Cần hỗ trợ / Làm bừa', count: clsStudents.filter(s => s.tier === 'yeu').length, dot: 'bg-amber-500' },
+        { id: 'chualam', label: 'Chưa làm bài', count: clsStudents.filter(s => s.tier === 'chualam').length, dot: 'bg-rose-500' }
+      ];
+      const filteredStu = state.tierFilter ? clsStudents.filter(s => s.tier === state.tierFilter) : [];
+      const stu = state.selectedStudentId ? clsStudents.find(s => String(s.id) === String(state.selectedStudentId)) : null;
+
+      rightPaneHtml = `
+        <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-4 items-start">
+          <div class="w-full sm:w-60 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
+            <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Nhóm học lực</div>
+            ${tiers.map(t => {
+              const active = state.tierFilter === t.id;
+              return `
+                <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left flex items-center justify-between text-xs transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'}">
+                  <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
+                  <span class="font-semibold tabular-nums">${t.count}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${state.tierFilter ? `
+            <div class="panel-enter w-full sm:w-64 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
+              <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Học viên (${filteredStu.length})</div>
+              ${filteredStu.length === 0 ? '<div class="px-2 py-3 text-xs text-slate-400">Không có học viên.</div>' : filteredStu.map(s => {
+                const active = stu && String(stu.id) === String(s.id);
+                return `
+                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left transition ${active ? 'border-blue-600 bg-blue-50/50 text-slate-900' : 'border-slate-200 hover:bg-slate-50 text-slate-800'}">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-medium">${s.name}</span>
+                      <span class="font-semibold tabular-nums ${s.avg > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.avg > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                    </div>
+                    ${s.flagNote ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-semibold">${s.flagNote}</div>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${stu ? `
+            <div class="panel-enter flex-1 min-w-[260px] bg-white rounded-lg border border-slate-200 p-4 space-y-3">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <span class="font-semibold text-sm text-slate-900">${stu.name}</span>
+                  <div class="text-[11px] text-slate-400">${stu.email}</div>
+                </div>
+                <span class="text-xs font-semibold text-blue-600 tabular-nums">${stu.avg > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+              </div>
+              <div class="space-y-2">
+                ${stu.subs.length === 0 ? '<div class="text-xs text-rose-600">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
+                  <button type="button" onclick="openFullSubmissionPage('${stu.id}', '${sb.id}')" class="w-full text-left p-3 rounded border border-slate-200 hover:border-blue-500 text-xs transition">
+                    <div class="flex justify-between font-medium text-slate-900"><span>${sb.title}</span><span class="text-blue-600 tabular-nums">${sb.score}</span></div>
+                    ${sb.flag ? `<div class="mt-1.5 text-[11px] font-medium text-rose-600">⚠ ${sb.flag}</div>` : ''}
+                    ${sb.type === 'shadow' ? `<div class="mt-1 text-[11px] text-slate-500">Có file ghi âm (còn ${sb.audioSavedDaysLeft || TEACHER_CONTACT.autoDeleteAudioDays} ngày trước khi tự xóa)</div>` : ''}
+                    <div class="mt-1.5 text-[11px] font-medium text-blue-600">Mở xem toàn bộ bài đã làm →</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
+          <p class="text-xs text-slate-500 mt-0.5">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</p>
+        </div>
+        <div class="flex gap-2">
+          ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-xs font-medium text-rose-600 transition">Xóa lớp</button>` : ''}
+          <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${WEEKS_LIST[0]}')" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">+ Giao bài</button>
+        </div>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-6 items-start">
+        <div class="w-full lg:w-56 shrink-0 bg-white rounded-lg border border-slate-200 p-2 space-y-1">
+          ${[
+            { id: 'assignments', label: 'Bài tập đã giao', count: clsAssigns.length + ' bài' },
+            { id: 'students', label: 'Học viên', count: cls.students + ' HS' },
+            { id: 'attendance', label: 'Điểm danh', count: 'Hôm nay' },
+            { id: 'analytics', label: 'Thống kê & Soi bài', count: cls.unsubmitted + ' chưa nộp' }
+          ].map(m => {
+            const active = state.classSection === m.id;
+            return `
+              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-md text-left flex items-center justify-between text-xs transition ${active ? 'bg-slate-900 text-white font-semibold' : 'text-slate-700 hover:bg-slate-50 font-medium'}">
+                <span>${m.label}</span>
+                <span class="${active ? 'text-slate-300' : 'text-slate-400'} tabular-nums">${m.count}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="flex-1 min-w-0 w-full">
+          ${rightPaneHtml}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'assignment') {
+    const a = ASSIGNMENTS.find(x => String(x.id) === String(state.assignId)) || ASSIGNMENTS[0];
+    const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
+    if (!a || !cls) { state.page = 'class'; renderTeacher(); return; }
+    const questions = getQuestionsForAssignment(a);
+
+    bc.innerHTML = `
+      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level &amp; Lớp học</button>
+      <span>/</span>
+      <button type="button" onclick="state.page='class';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
+      <span>/</span>
+      <span class="font-medium text-slate-900">${a.title}</span>
+    `;
+
+    root.innerHTML = `
+      <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-4xl">
+        <div class="flex flex-wrap justify-between items-start gap-4 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <h1 class="text-lg font-semibold text-slate-900">${a.title}</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Hạn: ${a.due || ''} · File: ${a.wordFile || a.audioFile || '—'}</p>
+          </div>
+          <div class="flex gap-2">
+            ${!state.assignEditMode
+              ? `<button type="button" onclick="state.assignEditMode=true;renderTeacher();" class="px-3.5 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium">Chỉnh sửa đề &amp; Đáp án</button>`
+              : `<button type="button" onclick="saveAssignmentEdits('${a.id}')" class="px-3.5 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Lưu thay đổi</button>
+                 <button type="button" onclick="state.assignEditMode=false;renderTeacher();" class="px-3.5 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button>`}
+          </div>
+        </div>
+        <div class="space-y-4">
+          ${questions.map((q, idx) => `
+            <div class="p-4 rounded-md border border-slate-200">
+              <div class="flex items-start gap-3">
+                <span class="w-6 h-6 rounded bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center shrink-0">${idx+1}</span>
+                <div class="flex-1 text-sm">
+                  ${state.assignEditMode
+                    ? `<input id="eq-p-${q.id}" type="text" value="${q.prompt.replace(/"/g, '&quot;')}" class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm mb-2" />`
+                    : `<div class="font-medium text-slate-900 mb-2">${q.prompt}</div>`}
+                  ${q.type === 'mc' ? `<div class="grid grid-cols-2 gap-1.5 mb-2">${(q.opts || []).map(o => `<div class="px-2.5 py-1.5 rounded text-xs ${o.startsWith(q.ans)?'bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium':'bg-slate-50 text-slate-600'}">${o}</div>`).join('')}</div>` : ''}
+                  <div class="text-xs text-slate-600">Đáp án: <strong class="text-emerald-700">${q.ans}</strong> — ${q.explain || ''}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'submission') {
+    const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
+    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0];
+    const sub = stu ? (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0]) : null;
+    if (!cls || !stu || !sub) { state.page = 'class'; renderTeacher(); return; }
+    const assign = ASSIGNMENTS.find(a => String(a.id) === String(sub.assignmentId));
+    const questions = getQuestionsForAssignment(assign);
+    const lines = getShadowingLinesForAssignment(assign);
+
+    bc.innerHTML = `
+      <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
+      <span>/</span>
+      <span class="font-medium text-slate-900">${stu.name}</span>
+    `;
+    root.innerHTML = `
+      <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-4xl">
+        <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <h1 class="text-lg font-semibold text-slate-900">${sub.title}</h1>
+            <p class="text-xs text-slate-500">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
+            ${sub.flag ? `<div class="mt-1.5 inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">⚠ Cảnh báo: ${sub.flag}</div>` : ''}
+          </div>
+          <span class="text-lg font-semibold text-blue-600 tabular-nums">${sub.score}</span>
+        </div>
+        ${sub.type === 'exam' ? `
+          <div class="space-y-2.5">
+            ${questions.map((q, idx) => {
+              const ua = (sub.answers || {})[q.id];
+              const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
+              const ok = ua && String(ua).toLowerCase() === q.ans.toLowerCase();
+              return `
+                <div class="p-3 rounded-md border ${ok ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/40'} text-xs flex justify-between gap-4">
+                  <span><strong>Câu ${idx+1}:</strong> ${q.prompt}</span>
+                  <span class="shrink-0 font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}">HS điền: "${displayUa}" ${ok ? '' : '(Đúng: ' + q.ans + ')'}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="space-y-2">
+            <div class="text-xs text-slate-500 mb-3">Bản ghi âm của học viên tự động xóa sau ${TEACHER_CONTACT.autoDeleteAudioDays} ngày (còn ${sub.audioSavedDaysLeft || TEACHER_CONTACT.autoDeleteAudioDays} ngày).</div>
+            ${lines.map((ln, i) => {
+              const recUrl = (sub.audioUrls || {})[ln.id];
+              const scorePct = (sub.lineScores || [])[i] || 0;
+              return `
+                <div class="p-3 rounded-md border border-slate-200 flex flex-wrap justify-between items-center gap-3 text-xs">
+                  <span class="flex-1 min-w-[240px]">${i+1}. ${ln.en}</span>
+                  <div class="flex items-center gap-3 shrink-0">
+                    ${recUrl
+                      ? `<audio controls src="${recUrl}" class="h-7"></audio>`
+                      : `<button type="button" onclick="speakText('${ln.en.replace(/'/g, "\\'")}', 0.95)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium">▶ Nghe ghi âm HS</button>`}
+                    <span class="font-semibold text-emerald-700 tabular-nums w-10 text-right">${scorePct ? scorePct + '%' : '—'}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </div>
+    `;
+  }
+}
+
+async function saveAssignmentEdits(assignId) {
+  const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
+  if (!a) return;
+  const questions = getQuestionsForAssignment(a).map(q => ({ ...q }));
+  questions.forEach(q => {
+    const p = document.getElementById('eq-p-' + q.id);
+    if (p) q.prompt = p.value;
+  });
+  a.questions = questions;
+  try {
+    await updateAssignment(assignId, { questions });
+    state.assignEditMode = false;
+    showToast('Đã lưu thay đổi bài tập!');
+    renderTeacher();
+  } catch (e) {
+    showToast('Lỗi lưu bài tập: ' + e.message);
+  }
+}
+
+function setAtt(stuId, status) {
+  const s = STUDENTS.find(x => String(x.id) === String(stuId));
+  if (s) {
+    s.todayAtt = status;
+    renderTeacher();
+  }
+}
+
+async function saveCurrentAttendance(clsId) {
+  const clsStudents = STUDENTS.filter(s => s.classId === clsId);
+  const records = {};
+  clsStudents.forEach(s => {
+    records[s.id] = s.todayAtt || 'present';
+  });
+  try {
+    await saveAttendance(clsId, state.attDate, records);
+    const existingIdx = ATTENDANCE_DOCS.findIndex(d => d.classId === clsId && d.date === state.attDate);
+    if (existingIdx >= 0) ATTENDANCE_DOCS[existingIdx].records = records;
+    else ATTENDANCE_DOCS.push({ classId: clsId, date: state.attDate, records });
+    recomputeDerivedStats();
+    renderTeacher();
+    showToast('Đã lưu điểm danh ngày ' + state.attDate);
+  } catch (e) {
+    showToast('Lỗi lưu điểm danh: ' + e.message);
+  }
+}
+
+async function rejectPending(pid) {
+  const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
+  if (idx < 0) return;
+  const name = PENDING_STUDENTS[idx].name;
+  try {
+    await deletePendingStudent(pid);
+    PENDING_STUDENTS.splice(idx, 1);
+    showToast('Đã xóa yêu cầu của ' + name);
+    renderTeacher();
+  } catch (e) {
+    showToast('Lỗi xóa yêu cầu: ' + e.message);
+  }
+}
+
+async function addManualStudent() {
+  const name = document.getElementById('manName').value.trim();
+  const phone = document.getElementById('manPhone').value.trim();
+  const email = document.getElementById('manEmail').value.trim().toLowerCase();
+  const rawClass = document.getElementById('manClass').value.trim();
+  if (!name || !phone || !email || !rawClass) { showToast('Vui lòng điền đủ Tên, SĐT, Gmail và Lớp!'); return; }
+
+  try {
+    let cls = CLASSES.find(c => c.name.toLowerCase() === rawClass.toLowerCase() || c.id.toLowerCase() === rawClass.toLowerCase());
+    if (!cls) {
+      if (LEVELS.length === 0) {
+        const lv = { id: 'LV1', name: 'LV1 · Tiếng Anh Nền tảng' };
+        await createLevel(lv);
+        LEVELS.push(lv);
+      }
+      const newId = 'C' + Date.now().toString().slice(-3);
+      cls = { id: newId, levelId: LEVELS[0].id, name: rawClass, days: ['T2', 'T4'], time: '19:30', startDate: '2026-09-01', endDate: '2027-01-01', pinned: false };
+      await createClass(cls);
+      CLASSES.push(cls);
+    }
+    const stuObj = { classId: cls.id, name, email, phone, totalSessions: 15 };
+    const newDocId = await addStudent(stuObj);
+    STUDENTS.unshift({ id: newDocId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+    recomputeDerivedStats();
+    showToast('Đã thêm ' + name + ' vào ' + cls.name + '!');
+    document.getElementById('manName').value = '';
+    document.getElementById('manPhone').value = '';
+    document.getElementById('manEmail').value = '';
+    document.getElementById('manClass').value = '';
+    renderTeacher();
+  } catch (e) {
+    showToast('Lỗi thêm học viên: ' + e.message);
+  }
+}
+
+async function addStaffPermission() {
+  const name = document.getElementById('permName').value.trim();
+  const email = document.getElementById('permEmail').value.trim().toLowerCase();
+  const role = document.getElementById('permRole').value;
+  const cls = role === 'Admin' ? ['ALL'] : Array.from(document.querySelectorAll('.perm-cls:checked')).map(x => x.value);
+  if (!name || !email) { showToast('Nhập đủ Tên và Gmail!'); return; }
+  const allowedClasses = cls.length ? cls : (CLASSES[0] ? [CLASSES[0].id] : ['A1']);
+  const staff = { name, email, role, allowedClasses };
+  try {
+    await upsertStaffPermission(staff);
+    const ex = STAFF_PERMISSIONS.findIndex(x => x.email.toLowerCase() === email);
+    if (ex >= 0) STAFF_PERMISSIONS[ex] = staff;
+    else STAFF_PERMISSIONS.push(staff);
+    showToast('Đã cấp quyền cho ' + email);
+    renderTeacher();
+  } catch (e) {
+    showToast('Lỗi cấp quyền: ' + e.message);
+  }
+}
+
+async function removeStaffPermission(email) {
+  try {
+    await deleteStaffPermission(email);
+    const idx = STAFF_PERMISSIONS.findIndex(x => x.email.toLowerCase() === email.toLowerCase());
+    if (idx >= 0) STAFF_PERMISSIONS.splice(idx, 1);
+    renderTeacher();
+    showToast('Đã thu hồi quyền!');
+  } catch (e) {
+    showToast('Lỗi thu hồi quyền: ' + e.message);
+  }
+}
+
+async function saveTeacherPhone() {
+  const val = document.getElementById('cfgPhone').value.trim();
+  TEACHER_CONTACT.phone = val;
+  syncContactUI();
+  try {
+    await saveSettings({ phone: val, autoDeleteAudioDays: TEACHER_CONTACT.autoDeleteAudioDays, weeksList: WEEKS_LIST });
+    showToast('Đã lưu SĐT!');
+  } catch (e) {
+    showToast('Lỗi lưu SĐT: ' + e.message);
+  }
+}
+
+function openExcelImportModal(clsId) {
+  openModal(`
+    <div class="flex justify-between items-center mb-3"><h3 class="font-semibold text-base text-slate-900">Import danh sách học viên từ Excel</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <p class="text-xs text-slate-500 mb-3">Copy các dòng từ Excel (mỗi dòng: <strong>Họ tên [Tab/Phẩy] Gmail [Tab/Phẩy] SĐT</strong>) và dán vào đây:</p>
+    <textarea id="excelPasteBox" rows="5" placeholder="Nguyễn Văn An&#9;vanan@gmail.com&#9;0912345678&#10;Trần Thị Bình&#9;thibinh@gmail.com&#9;0987654321" class="w-full p-3 rounded-md border border-slate-300 text-xs mb-4"></textarea>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button>
+      <button type="button" onclick="runExcelImport('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Import vào lớp</button>
+    </div>
+  `);
+}
+
+async function runExcelImport(clsId) {
+  const raw = document.getElementById('excelPasteBox').value.trim();
+  if (!raw) { showToast('Chưa có dữ liệu!'); return; }
+  const lines = raw.split(/\r?\n/).filter(l => l.trim());
+  let count = 0;
+  try {
+    for (const line of lines) {
+      const parts = line.split(/\t|,/).map(x => x.trim());
+      if (parts[0]) {
+        const stuObj = {
+          classId: clsId,
+          name: parts[0],
+          email: (parts[1] || 'chuaco@gmail.com').toLowerCase(),
+          phone: parts[2] || '—',
+          totalSessions: 15
+        };
+        const newId = await addStudent(stuObj);
+        STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+        count++;
+      }
+    }
+    recomputeDerivedStats();
+    closeModal();
+    renderTeacher();
+    showToast('Đã import thành công ' + count + ' học viên!');
+  } catch (e) {
+    showToast('Lỗi import: ' + e.message);
+  }
+}
+
+function renderStudent() {
+  const root = document.getElementById('studentView');
+  const stu = state.currentStudent || { name: state.userName, classId: '', subs: [] };
+  const cls = CLASSES.find(c => c.id === stu.classId) || { name: stu.classId || 'Lớp của tôi' };
+
+  const navGroups = [{
+    group: 'Học tập · ' + cls.name,
+    items: [
+      { id: 'tasks', label: 'Bài tập của tôi', icon: NAV_ICONS.book },
+      { id: 'scores', label: 'Lịch sử & Điểm số', icon: NAV_ICONS.chart },
+      { id: 'rank', label: 'Bảng xếp hạng', icon: NAV_ICONS.award }
+    ]
+  }];
+  renderSidebarNav(navGroups, state.stuTab, 'setStudentNav');
+
+  const bc = document.getElementById('topBreadcrumb');
+  if (state.stuPageMode === 'home') {
+    const labels = { tasks: 'Bài tập của tôi', scores: 'Lịch sử & Điểm số', rank: 'Bảng xếp hạng' };
+    bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.stuTab]}</span>`;
+
+    if (state.stuTab === 'tasks') {
+      const activeWeek = ASSIGNMENTS[0]?.week || 'Tuần hiện tại';
+      root.innerHTML = `
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight mb-5">Bài tập ${activeWeek} · ${cls.name}</h1>
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${ASSIGNMENTS.length === 0 ? '<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">Chưa có bài tập nào được giao cho lớp bạn.</div>' : ASSIGNMENTS.map(a => {
+            const isShadow = (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow');
+            return `
+              <div onclick="${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-5 hover:border-blue-500 transition flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <span class="px-2 py-0.5 rounded ${isShadow ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'} text-[11px] font-medium">${isShadow ? 'Nghe &amp; Shadowing' : 'Trắc nghiệm &amp; Điền từ'}</span>
+                    <span class="text-[11px] font-medium ${a.open !== false ? 'text-emerald-600' : 'text-slate-400'}">${a.open !== false ? 'Đang mở' : 'Đã đóng'}</span>
+                  </div>
+                  <h2 class="text-sm font-semibold text-slate-900">${a.title}</h2>
+                  <p class="text-xs text-slate-500 mt-1">Hạn nộp: ${a.due || '—'}</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 text-xs font-medium text-blue-600">${isShadow ? 'Luyện tập →' : 'Vào làm bài →'}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else if (state.stuTab === 'scores') {
+      const mySubs = stu.subs || [];
+      root.innerHTML = `
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight mb-5">Lịch sử &amp; Điểm số</h1>
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-3xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+              <tr><th class="px-5 py-3">Tên bài</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Điểm</th><th class="px-5 py-3">Trạng thái</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${mySubs.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
+                <tr>
+                  <td class="px-5 py-3 font-medium text-slate-900">${sb.title}</td>
+                  <td class="px-5 py-3 text-slate-600">${sb.type === 'shadow' ? 'Shadowing' : 'Trắc nghiệm'}</td>
+                  <td class="px-5 py-3 font-semibold text-blue-600 tabular-nums">${sb.score}</td>
+                  <td class="px-5 py-3 text-emerald-600 font-medium">Hoàn thành</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else {
+      const ranked = [...STUDENTS].sort((a, b) => (b.avg || 0) - (a.avg || 0));
+      root.innerHTML = `
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight mb-5">Bảng xếp hạng ${cls.name}</h1>
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-lg">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+              <tr><th class="px-5 py-3">Hạng</th><th class="px-5 py-3">Học viên</th><th class="px-5 py-3 text-right">Điểm TB</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${ranked.map((s, idx) => {
+                const isMe = String(s.id) === String(stu.id);
+                return `
+                  <tr class="${isMe ? 'bg-amber-50/60' : ''}">
+                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-amber-900' : 'text-slate-600'}">${idx + 1}</td>
+                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-amber-900' : 'font-medium text-slate-900'}">${s.name}${isMe ? ' (Bạn)' : ''}</td>
+                    <td class="px-5 py-3 text-right font-semibold ${isMe ? 'text-amber-800' : ''} tabular-nums">${s.avg > 0 ? s.avg : '—'}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    return;
+  }
+
+  if (state.stuPageMode === 'exam') {
+    const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
+    const questions = getQuestionsForAssignment(assign);
+    bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${assign ? assign.title : 'Làm bài tập'}</span>`;
+    const answeredCount = questions.filter(q => (state.examAnswers[q.id] || '').trim() !== '').length;
+    const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
+    const secs = String(state.examSeconds % 60).padStart(2, '0');
+    let rightCount = 0;
+    questions.forEach(q => { if ((state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase()) rightCount++; });
+
+    const visibleQuestions = questions.filter(q => {
+      if (!state.examSubmitted || state.examFilter === 'all') return true;
+      const ok = (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase();
+      return state.examFilter === 'right' ? ok : !ok;
+    });
+
+    root.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-white rounded-lg border border-slate-200 px-5 py-3 mb-5">
+        <span class="font-semibold text-sm text-slate-900">${assign ? assign.title : 'Bài tập'} (${questions.length} câu)</span>
+        <div class="flex items-center gap-4 text-xs">
+          <span class="text-slate-500 tabular-nums">Đã làm: <strong>${answeredCount}/${questions.length}</strong></span>
+          <span id="examTimerText" class="font-semibold text-slate-700 tabular-nums">${mins}:${secs}</span>
+        </div>
+      </div>
+
+      ${state.examSubmitted ? `
+        <div class="bg-white rounded-lg border border-slate-200 p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="text-base font-semibold text-slate-900">Điểm của bạn: <span class="text-blue-600 tabular-nums">${((rightCount/questions.length)*10).toFixed(1)} / 10</span> (${rightCount}/${questions.length} câu đúng)</div>
+          <div class="flex gap-2 text-xs">
+            <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='all'?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">Tất cả</button>
+            <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-700'}">Đúng</button>
+            <button type="button" onclick="state.examFilter='wrong';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='wrong'?'bg-rose-600 text-white':'bg-slate-100 text-slate-700'}">Sai</button>
+            <button type="button" onclick="startExam('${assign ? assign.id : ''}');" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-8 space-y-3">
+          ${visibleQuestions.map(q => {
+            const val = state.examAnswers[q.id] || '';
+            const ok = state.examSubmitted && val.trim().toLowerCase() === q.ans.toLowerCase();
+            return `
+              <div id="qcard-${q.id}" class="bg-white rounded-lg border ${state.examSubmitted ? (ok ? 'border-emerald-300' : 'border-rose-300') : 'border-slate-200'} p-4">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-xs font-semibold text-slate-500">Câu ${q.id}</span>
+                  ${state.examSubmitted ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : 'Sai (Đáp án: '+q.ans+')'}</span>` : ''}
+                </div>
+                <div class="text-sm font-medium text-slate-900 mb-3">${q.prompt}</div>
+                ${q.type === 'fill' ? `
+                  <input type="text" ${state.examSubmitted ? 'disabled' : ''} value="${val}" oninput="state.examAnswers[${q.id}]=this.value;updateExamNav();" placeholder="Nhập đáp án..." class="w-full sm:w-64 px-3 py-1.5 rounded border border-slate-300 text-sm" />
+                ` : `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    ${(q.opts || []).map(opt => {
+                      const code = opt.charAt(0);
+                      const picked = val === code;
+                      return `<button type="button" ${state.examSubmitted ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${code}';renderStudent();" class="text-left px-3 py-2 rounded border text-xs transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900 font-medium' : 'border-slate-200 hover:bg-slate-50'}">${opt}</button>`;
+                    }).join('')}
+                  </div>
+                `}
+                ${state.examSubmitted ? `<div class="mt-2.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded">${q.explain || ''}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-4 sticky top-20">
+          <div class="text-xs font-semibold text-slate-700 mb-3">Bảng câu hỏi</div>
+          <div id="examGridBtns" class="grid grid-cols-5 gap-1.5 mb-4">
+            ${questions.map(q => {
+              const has = (state.examAnswers[q.id] || '').trim() !== '';
+              const ok = state.examSubmitted && (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase();
+              const clsBtn = state.examSubmitted ? (ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : (has ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700');
+              return `<button type="button" onclick="document.getElementById('qcard-${q.id}')?.scrollIntoView({behavior:'smooth',block:'center'});" class="py-1.5 rounded text-xs font-semibold ${clsBtn}">${q.id}</button>`;
+            }).join('')}
+          </div>
+          ${!state.examSubmitted ? `<button type="button" onclick="submitExam()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Nộp bài &amp; Chấm điểm</button>` : ''}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
+  const lines = getShadowingLinesForAssignment(assign);
+  bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${assign ? assign.title : 'Listening'}</span>`;
+  const cur = lines[state.shadowIdx] || lines[0];
+  const dVal = state.dictationInputs[cur.id] || '';
+  const dChecked = state.dictationChecked[cur.id];
+  const isRecThis = isRecordingLineId === cur.id;
+
+  root.innerHTML = `
+    <div class="max-w-5xl">
+      <div class="mb-4"><h1 class="text-lg font-semibold text-slate-900">${assign ? assign.title : 'Listening: Dealing with a Clogged Toilet'}</h1></div>
+      ${assign?.audioUrl ? `<div class="mb-4"><audio controls src="${assign.audioUrl}" class="w-full max-w-md h-9"></audio></div>` : ''}
+      <div class="flex border-b border-slate-200 mb-5">
+        <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='dictation' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Dictation</button>
+        <button type="button" onclick="state.shadowTab='transcript';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='transcript' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Full transcript</button>
+      </div>
+
+      ${state.shadowTab === 'dictation' ? `
+        <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3 text-xs text-slate-600">
+              <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">←</button>
+              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
+              <button type="button" onclick="if(state.shadowIdx<${lines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
+            </div>
+            <select onchange="state.shadowRate=parseFloat(this.value)" class="px-2 py-1 rounded border border-slate-200 text-xs bg-white">
+              <option value="0.75" ${state.shadowRate===0.75?'selected':''}>0.75x</option>
+              <option value="1" ${state.shadowRate===1?'selected':''}>1x</option>
+              <option value="1.25" ${state.shadowRate===1.25?'selected':''}>1.25x</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-4 py-2.5">
+            <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Nghe câu</button>
+            <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
+            <span class="text-[11px] text-slate-500 tabular-nums">Audio mẫu</span>
+          </div>
+
+          <textarea rows="3" oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600">${dVal}</textarea>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
+            <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=SHADOWING_LINES_REF[${state.shadowIdx}].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
+            <button type="button" onclick="toggleRecordLine(${cur.id})" class="ml-auto px-3 py-1.5 rounded-md border ${isRecThis ? 'border-rose-500 bg-rose-50 text-rose-700 font-semibold' : 'border-slate-200 hover:bg-slate-50 text-slate-600'} text-xs">${isRecThis ? '⏹ Dừng thu âm' : 'Thu âm đọc theo'}</button>
+          </div>
+
+          ${state.shadowAudioUrls[cur.id] ? `
+            <div class="flex items-center gap-2 text-xs text-emerald-700">
+              <span>Đã lưu bản ghi âm câu ${state.shadowIdx + 1}:</span>
+              <audio controls src="${state.shadowAudioUrls[cur.id]}" class="h-7"></audio>
+            </div>
+          ` : ''}
+
+          ${dChecked ? `
+            <div class="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <div class="font-semibold text-slate-900">Đáp án chuẩn: ${cur.en}</div>
+              <div class="text-slate-500">${cur.vi}</div>
+            </div>
+          ` : ''}
+        </div>
+      ` : `
+        <div class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-6 flex flex-col justify-between gap-4">
+            <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
+              <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
+              <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
+              <span class="text-[11px] text-slate-500 tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
+            </div>
+            <div class="flex-1 border border-slate-200 rounded-md p-6 flex flex-col items-center justify-center text-center min-h-[200px]">
+              <div class="text-base font-medium text-slate-900 leading-relaxed">${cur.en}</div>
+              <div class="text-xs text-slate-500 mt-3">${cur.vi}</div>
+            </div>
+            <div class="flex items-center justify-center gap-6 border border-slate-200 rounded-md py-2 text-xs text-slate-600">
+              <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 hover:text-slate-900">← Trước</button>
+              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
+              <button type="button" onclick="if(state.shadowIdx<${lines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 hover:text-slate-900">Tiếp →</button>
+            </div>
+          </div>
+          <div class="lg:col-span-6 flex flex-col">
+            <div class="border border-slate-200 rounded-md divide-y divide-slate-100 max-h-[340px] overflow-y-auto">
+              ${lines.map((ln, idx) => {
+                const active = idx === state.shadowIdx;
+                return `
+                  <button type="button" onclick="state.shadowIdx=${idx};renderStudent();speakText('${ln.en.replace(/'/g, "\\'")}', state.shadowRate);" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
+                    <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] shrink-0 mt-0.5 ${active ? 'border-blue-600 text-blue-600' : 'border-slate-300 text-slate-500'}">▶</span>
+                    <span>${ln.en}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            <label class="mt-2.5 flex items-center justify-end gap-2 text-xs text-slate-600">
+              <input type="checkbox" ${state.shadowAutoScroll ? 'checked' : ''} onchange="state.shadowAutoScroll=this.checked" class="accent-blue-600" />
+              <span>Auto scroll</span>
+            </label>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+  window.SHADOWING_LINES_REF = lines;
+}
+
+function startExam(assignId) {
+  state.currentAssignId = assignId || ASSIGNMENTS[0]?.id || '';
+  state.stuPageMode = 'exam'; state.examAnswers = {}; state.examSubmitted = false; state.examFilter = 'all'; state.examSeconds = 0;
+  clearInterval(state.examTimerRef);
+  state.examTimerRef = setInterval(() => {
+    state.examSeconds++;
+    const el = document.getElementById('examTimerText');
+    if (el) el.textContent = String(Math.floor(state.examSeconds / 60)).padStart(2, '0') + ':' + String(state.examSeconds % 60).padStart(2, '0');
+  }, 1000);
+  renderStudent();
+}
+
+function startShadowing(assignId) {
+  state.currentAssignId = assignId || ASSIGNMENTS[0]?.id || '';
+  state.stuPageMode = 'shadowing';
+  state.shadowTab = 'dictation';
+  state.shadowIdx = 0;
+  renderStudent();
+}
+
+function updateExamNav() {
+  const btns = document.getElementById('examGridBtns');
+  if (!btns || state.examSubmitted) return;
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
+  const questions = getQuestionsForAssignment(assign);
+  Array.from(btns.children).forEach((b, idx) => {
+    const q = questions[idx];
+    if (!q) return;
+    const has = (state.examAnswers[q.id] || '').trim() !== '';
+    b.className = 'py-1.5 rounded text-xs font-semibold ' + (has ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700');
+  });
+}
+
+async function submitExam() {
+  clearInterval(state.examTimerRef);
+  state.examSubmitted = true;
+
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
+  const questions = getQuestionsForAssignment(assign);
+  let rightCount = 0;
+  let blankCount = 0;
+  let gibberishCount = 0;
+  const compactAnswers = {};
+
+  questions.forEach(q => {
+    const raw = (state.examAnswers[q.id] || '').trim();
+    compactAnswers[q.id] = raw;
+    if (!raw) {
+      blankCount++;
+    } else {
+      if (raw.toLowerCase() === q.ans.toLowerCase()) rightCount++;
+      if (q.type === 'fill' && (/^[0-9]+$/.test(raw) || /(asdf|qwer|zxcv|abc)/i.test(raw))) {
+        gibberishCount++;
+      }
+    }
+  });
+
+  const scoreNum = Number(((rightCount / questions.length) * 10).toFixed(1));
+  const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
+  const secs = String(state.examSeconds % 60).padStart(2, '0');
+  const flags = [];
+  if (state.examSeconds < 30) flags.push(`Nộp trong ${state.examSeconds} giây`);
+  if (gibberishCount > 0 || blankCount >= 3) {
+    flags.push(`Điền ký tự bừa / bỏ trống ${blankCount + gibberishCount} câu`);
+  }
+  const flagStr = flags.join(' · ');
+
+  const stu = state.currentStudent;
+  if (stu) {
+    const subId = `${stu.id}_${assign ? assign.id : 'exam'}`;
+    const subDoc = {
+      id: subId,
+      assignmentId: assign ? String(assign.id) : 'exam',
+      studentId: String(stu.id),
+      studentEmail: (stu.email || state.userEmail || '').toLowerCase(),
+      classId: stu.classId,
+      type: 'exam',
+      title: assign ? assign.title : 'Bài tập trắc nghiệm',
+      score: `${scoreNum.toFixed(1)}/10`,
+      scoreNum,
+      duration: `${mins}:${secs}`,
+      durationSeconds: state.examSeconds,
+      flag: flagStr,
+      answers: compactAnswers
+    };
+    try {
+      await saveSubmission(subDoc);
+      const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
+      if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
+      else SUBMISSIONS.push(subDoc);
+      recomputeDerivedStats();
+    } catch (e) {
+      showToast('Lỗi lưu bài lên hệ thống: ' + e.message);
+    }
+  }
+
+  renderStudent();
+  showToast('Đã nộp bài và chấm điểm tự động!');
+}
+
+async function toggleRecordLine(lineId) {
+  if (isRecordingLineId === lineId && mediaRecorder) {
+    mediaRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Trình duyệt không hỗ trợ ghi âm.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recordingChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    isRecordingLineId = lineId;
+
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordingChunks.push(e.data);
+    };
+
+    mediaRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      isRecordingLineId = null;
+      const blob = new Blob(recordingChunks, { type: 'audio/webm' });
+      const stu = state.currentStudent;
+      const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
+      showToast('Đang tải bản ghi âm lên...');
+      try {
+        const uploaded = await uploadStudentAudio(
+          blob,
+          stu ? stu.id : 'guest',
+          assign ? assign.id : 'shadow',
+          lineId
+        );
+        state.shadowAudioUrls[lineId] = uploaded.url;
+        if (stu) {
+          const lines = getShadowingLinesForAssignment(assign);
+          const subId = `${stu.id}_${assign ? assign.id : 'shadow'}`;
+          const existing = SUBMISSIONS.find(x => String(x.id) === subId);
+          const audioUrls = { ...(existing?.audioUrls || {}), [lineId]: uploaded.url };
+          const lineScores = lines.map((ln, idx) => (existing?.lineScores || [])[idx] || (audioUrls[ln.id] ? 95 : 0));
+          const doneLines = lineScores.filter(v => v > 0);
+          const avgLine = doneLines.length ? Number((doneLines.reduce((a, b) => a + b, 0) / doneLines.length / 10).toFixed(1)) : 9.0;
+          const subDoc = {
+            id: subId,
+            assignmentId: assign ? String(assign.id) : 'shadow',
+            studentId: String(stu.id),
+            studentEmail: (stu.email || state.userEmail || '').toLowerCase(),
+            classId: stu.classId,
+            type: 'shadow',
+            title: assign ? assign.title : 'Listening & Shadowing',
+            score: `${avgLine.toFixed(1)}/10`,
+            scoreNum: avgLine,
+            audioSavedDaysLeft: TEACHER_CONTACT.autoDeleteAudioDays || 7,
+            lineScores,
+            audioUrls
+          };
+          await saveSubmission(subDoc);
+          const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
+          if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
+          else SUBMISSIONS.push(subDoc);
+          recomputeDerivedStats();
+        }
+        showToast('Đã lưu bản ghi âm câu ' + (state.shadowIdx + 1) + '!');
+      } catch (err) {
+        showToast('Lỗi upload ghi âm: ' + err.message);
+      }
+      renderStudent();
+    };
+
+    mediaRecorder.start();
+    renderStudent();
+    showToast('Đang thu âm câu ' + (state.shadowIdx + 1) + ' (tự xóa sau 7 ngày)...');
+  } catch (e) {
+    isRecordingLineId = null;
+    showToast('Không thể truy cập micro: ' + e.message);
+  }
+}
+
+function speakText(text, rate = 1.0) {
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = rate;
+    window.speechSynthesis.speak(u);
+  }
+  showToast('Đang phát audio...');
+}
+
+function openClassPage(id) { state.classId = id; state.page = 'class'; state.classSection = null; renderTeacher(); }
+function openClassFromMonitor(id) { state.classId = id; state.page = 'class'; state.classSection = 'analytics'; state.tierFilter = 'yeu'; state.selectedStudentId = null; renderTeacher(); }
+function openAssignmentPage(id) { state.assignId = id; state.assignEditMode = false; state.page = 'assignment'; renderTeacher(); }
+function openFullSubmissionPage(stuId, subId) { state.selectedStudentId = stuId; state.selectedSubId = subId; state.page = 'submission'; renderTeacher(); }
+
+async function kickStudent(id) {
+  const idx = STUDENTS.findIndex(s => String(s.id) === String(id));
+  if (idx >= 0) {
+    const name = STUDENTS[idx].name;
+    try {
+      await deleteStudent(id);
+      STUDENTS.splice(idx, 1);
+      recomputeDerivedStats();
+      showToast('Đã xóa ' + name + ' khỏi lớp.');
+      renderTeacher();
+    } catch (e) {
+      showToast('Lỗi xóa học viên: ' + e.message);
+    }
+  }
+}
+
+async function approvePending(pid) {
+  const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
+  if (idx < 0) return;
+  const p = PENDING_STUDENTS[idx];
+  const clsId = document.getElementById('sel-' + pid).value;
+  try {
+    const stuObj = { classId: clsId, name: p.name, email: (p.email || '').toLowerCase(), phone: p.phone || '', totalSessions: 15 };
+    const newId = await addStudent(stuObj);
+    await deletePendingStudent(pid);
+    PENDING_STUDENTS.splice(idx, 1);
+    STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+    recomputeDerivedStats();
+    showToast('Đã duyệt ' + p.name + ' vào Lớp ' + clsId + '!');
+    renderTeacher();
+  } catch (e) {
+    showToast('Lỗi duyệt học viên: ' + e.message);
+  }
+}
+
+function openCreateWeekModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Tạo tuần học mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <input id="newWeekName" type="text" value="Tuần 6 (Sắp tới)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmCreateWeek()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo tuần</button></div>
+  `);
+}
+
+async function confirmCreateWeek() {
+  const w = document.getElementById('newWeekName').value.trim();
+  if (!w) return;
+  WEEKS_LIST.unshift(w);
+  state.expandedWeeks[w] = true;
+  try {
+    await saveSettings({ weeksList: WEEKS_LIST });
+  } catch (_) {}
+  closeModal();
+  renderTeacher();
+  showToast('Đã tạo tuần mới!');
+}
+
+function openSingleClassPushModal(clsId, weekName) {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho ${clsId}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <select id="spWeek" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
+      <select id="spType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+        <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
+        <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
+      </select>
+      <input id="spTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <input id="spFile" type="text" placeholder="Link / Tên file Word hoặc Ghi âm..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <label class="block"><span class="text-slate-600 block mb-1">Upload file đề (Word/PDF):</span><input id="spWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="w-full text-xs" /></label>
+        <label class="block"><span class="text-slate-600 block mb-1">Upload audio mẫu (MP3/WAV):</span><input id="spAudioInput" type="file" accept="audio/*" class="w-full text-xs" /></label>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Giao bài</button></div>
+  `);
+}
+
+async function confirmSingleClassPush(clsId) {
+  const t = document.getElementById('spTitle').value.trim() || 'Bài tập mới';
+  const w = document.getElementById('spWeek').value;
+  const tp = document.getElementById('spType').value;
+  let f = document.getElementById('spFile').value.trim() || '';
+  const wordInput = document.getElementById('spWordInput')?.files?.[0];
+  const audioInput = document.getElementById('spAudioInput')?.files?.[0];
+
+  showToast('Đang lưu & tải tài liệu...');
+  try {
+    let wordUrl = '';
+    let audioFile = '';
+    let audioUrl = '';
+    if (wordInput) {
+      const upW = await uploadMaterialFile(wordInput);
+      f = upW.name;
+      wordUrl = upW.url;
+    }
+    if (audioInput) {
+      const upA = await uploadMaterialFile(audioInput);
+      audioFile = upA.name;
+      audioUrl = upA.url;
+    }
+    const newAssign = {
+      id: String(Date.now()),
+      week: w,
+      classIds: [clsId],
+      type: tp,
+      title: t,
+      wordFile: f || (tp === 'Trắc nghiệm' ? 'De-bai.docx' : ''),
+      wordUrl,
+      audioFile,
+      audioUrl,
+      due: '30/11 · 21:00',
+      open: true,
+      questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
+      shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
+    };
+    await createAssignment(newAssign);
+    ASSIGNMENTS.unshift(newAssign);
+    state.expandedWeeks[w] = true;
+    recomputeDerivedStats();
+    closeModal();
+    renderTeacher();
+    showToast('Đã giao bài!');
+  } catch (e) {
+    showToast('Lỗi giao bài: ' + e.message);
+  }
+}
+
+function openMultiPushModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho nhiều lớp</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <input id="mpTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <select id="mpType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+        <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
+        <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
+      </select>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <label class="block"><span class="text-slate-600 block mb-1">Upload file đề (Word/PDF):</span><input id="mpWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="w-full text-xs" /></label>
+        <label class="block"><span class="text-slate-600 block mb-1">Upload audio mẫu (MP3/WAV):</span><input id="mpAudioInput" type="file" accept="audio/*" class="w-full text-xs" /></label>
+      </div>
+      <div class="grid grid-cols-2 gap-2">${CLASSES.map(c => `<label class="flex items-center gap-2 text-xs p-2 rounded border border-slate-200"><input type="checkbox" class="mp-cls accent-blue-600" value="${c.id}" checked /><span>${c.name}</span></label>`).join('')}</div>
+    </div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmMultiPush()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Xác nhận</button></div>
+  `);
+}
+
+async function confirmMultiPush() {
+  const t = document.getElementById('mpTitle').value.trim() || 'Bài tập mới';
+  const tp = document.getElementById('mpType').value;
+  const ids = Array.from(document.querySelectorAll('.mp-cls:checked')).map(x => x.value);
+  if (ids.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
+  const wordInput = document.getElementById('mpWordInput')?.files?.[0];
+  const audioInput = document.getElementById('mpAudioInput')?.files?.[0];
+
+  showToast('Đang giao bài...');
+  try {
+    let wordFile = 'De-bai.docx', wordUrl = '', audioFile = '', audioUrl = '';
+    if (wordInput) {
+      const upW = await uploadMaterialFile(wordInput);
+      wordFile = upW.name; wordUrl = upW.url;
+    }
+    if (audioInput) {
+      const upA = await uploadMaterialFile(audioInput);
+      audioFile = upA.name; audioUrl = upA.url;
+    }
+    const newAssign = {
+      id: String(Date.now()),
+      week: WEEKS_LIST[0],
+      classIds: ids,
+      type: tp,
+      title: t,
+      wordFile,
+      wordUrl,
+      audioFile,
+      audioUrl,
+      due: '30/11 · 21:00',
+      open: true,
+      questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
+      shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
+    };
+    await createAssignment(newAssign);
+    ASSIGNMENTS.unshift(newAssign);
+    recomputeDerivedStats();
+    closeModal();
+    renderTeacher();
+    showToast('Đã giao bài cho ' + ids.length + ' lớp!');
+  } catch (e) {
+    showToast('Lỗi giao bài: ' + e.message);
+  }
+}
+
+function openCreateClassModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thêm lớp mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <input id="ncLevel" type="text" list="lvSuggest" value="${LEVELS[0]?.name || 'LV1 · Tiếng Anh Nền tảng'}" placeholder="Tên Level..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <datalist id="lvSuggest">${LEVELS.map(l => `<option value="${l.name}">`).join('')}</datalist>
+      <input id="ncName" type="text" placeholder="Tên lớp (VD: Lớp 10A7)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <input id="ncTime" type="text" value="19:30" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+    </div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="saveNewClass()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo lớp</button></div>
+  `);
+}
+
+async function saveNewClass() {
+  const lvName = document.getElementById('ncLevel').value.trim() || 'LV1 · Tiếng Anh Nền tảng';
+  const name = document.getElementById('ncName').value.trim();
+  if (!name) { showToast('Vui lòng nhập tên lớp!'); return; }
+  try {
+    let lv = LEVELS.find(l => l.name.toLowerCase() === lvName.toLowerCase());
+    if (!lv) {
+      lv = { id: 'LV' + (LEVELS.length + 1), name: lvName };
+      await createLevel(lv);
+      LEVELS.push(lv);
+    }
+    const id = 'C' + Date.now().toString().slice(-3);
+    const cls = { id, levelId: lv.id, name, days: ['T2', 'T4'], time: document.getElementById('ncTime').value || '19:30', startDate: '2026-09-01', endDate: '2027-01-01', pinned: false };
+    await createClass(cls);
+    CLASSES.push({ ...cls, students: 0, submitted: 0, avg: 0, unsubmitted: 0, flagged: 0 });
+    state.selectedLevelId = lv.id;
+    closeModal(); renderTeacher(); showToast('Đã tạo ' + name);
+  } catch (e) {
+    showToast('Lỗi tạo lớp: ' + e.message);
+  }
+}
+
+function openDeleteClassModal(clsId) {
+  openModal(`
+    <h3 class="font-semibold text-base text-rose-600 mb-2">Xác nhận xóa lớp</h3>
+    <p class="text-xs text-slate-600 mb-3">Nhập mật khẩu Admin (<strong>1111</strong>) để xóa:</p>
+    <input id="delPwd" type="password" placeholder="Mật khẩu Admin..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmDeleteClass('${clsId}')" class="px-4 py-1.5 rounded-md bg-rose-600 text-white text-xs font-medium">Xác nhận xóa</button></div>
+  `);
+}
+
+async function confirmDeleteClass(clsId) {
+  if (document.getElementById('delPwd').value !== ADMIN_PASSWORD) {
+    showToast('Sai mật khẩu!');
+    return;
+  }
+  try {
+    await deleteClass(clsId);
+    const i = CLASSES.findIndex(x => x.id === clsId);
+    if (i >= 0) CLASSES.splice(i, 1);
+    closeModal();
+    state.page = 'overview';
+    renderTeacher();
+    showToast('Đã xóa lớp!');
+  } catch (e) {
+    showToast('Lỗi xóa lớp: ' + e.message);
+  }
+}
+
+async function handleStudentRegister() {
+  const n = document.getElementById('regStuName').value.trim();
+  const e = document.getElementById('regStuEmail').value.trim().toLowerCase();
+  const p = document.getElementById('regStuPhone').value.trim();
+  if (!n || !e || !p) { showToast('Điền đủ Họ tên, Gmail và SĐT!'); return; }
+  try {
+    await addPendingStudent({ name: n, email: e, phone: p, targetClass: document.getElementById('regStuClass').value });
+    const box = document.getElementById('regSuccessBox');
+    box.textContent = 'Đã gửi đăng ký! Cô Vân sẽ duyệt cho ' + n + ' vào lớp.';
+    box.classList.remove('hidden');
+  } catch (err) {
+    showToast('Lỗi gửi đăng ký: ' + err.message);
+  }
+}
+
+async function submitPendingAfterAuth() {
+  const n = document.getElementById('pendName').value.trim();
+  const p = document.getElementById('pendPhone').value.trim();
+  const c = document.getElementById('pendClass').value;
+  if (!n || !p) { showToast('Vui lòng nhập Họ tên và SĐT!'); return; }
+  try {
+    await addPendingStudent({ name: n, email: state.userEmail, phone: p, targetClass: c });
+    document.getElementById('pendingStatusText').textContent = 'Đã gửi đăng ký thành công! Vui lòng chờ Cô Vân / Admin duyệt vào lớp.';
+    document.getElementById('pendingFormFields').classList.add('hidden');
+    showToast('Đã gửi yêu cầu duyệt lớp!');
+  } catch (err) {
+    showToast('Lỗi gửi yêu cầu: ' + err.message);
+  }
+}
+
+function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
+function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); }
+
+document.getElementById('tabAuthLogin').addEventListener('click', () => {
+  document.getElementById('formAuthLogin').classList.remove('hidden');
+  document.getElementById('formAuthReg').classList.add('hidden');
+  document.getElementById('tabAuthLogin').className = 'py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70';
+  document.getElementById('tabAuthReg').className = 'py-1.5 rounded text-xs font-medium text-slate-600';
+});
+document.getElementById('tabAuthReg').addEventListener('click', () => {
+  document.getElementById('formAuthReg').classList.remove('hidden');
+  document.getElementById('formAuthLogin').classList.add('hidden');
+  document.getElementById('tabAuthReg').className = 'py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70';
+  document.getElementById('tabAuthLogin').className = 'py-1.5 rounded text-xs font-medium text-slate-600';
+});
+document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'modalBackdrop') closeModal(); });
+
+// Expose handlers globally for inline HTML event attributes
+Object.assign(window, {
+  state,
+  TEACHER_CONTACT,
+  showToast,
+  handleGoogleLogin,
+  handleLogin,
+  logout,
+  goHome,
+  toggleSidebar,
+  setTeacherNav,
+  setStudentNav,
+  renderTeacher,
+  renderStudent,
+  recomputeDerivedStats,
+  openClassPage,
+  openClassFromMonitor,
+  openAssignmentPage,
+  openFullSubmissionPage,
+  saveAssignmentEdits,
+  setAtt,
+  saveCurrentAttendance,
+  rejectPending,
+  approvePending,
+  addManualStudent,
+  addStaffPermission,
+  removeStaffPermission,
+  saveTeacherPhone,
+  openExcelImportModal,
+  runExcelImport,
+  kickStudent,
+  openCreateWeekModal,
+  confirmCreateWeek,
+  openSingleClassPushModal,
+  confirmSingleClassPush,
+  openMultiPushModal,
+  confirmMultiPush,
+  openCreateClassModal,
+  saveNewClass,
+  openDeleteClassModal,
+  confirmDeleteClass,
+  handleStudentRegister,
+  submitPendingAfterAuth,
+  openModal,
+  closeModal,
+  startExam,
+  startShadowing,
+  updateExamNav,
+  submitExam,
+  toggleRecordLine,
+  speakText
+});
+
+// Bootstrap public settings & register PWA Service Worker
+loadPublicBootstrap().then(boot => {
+  if (boot.settings?.phone) {
+    TEACHER_CONTACT.phone = boot.settings.phone;
+    syncContactUI();
+  }
+  if (boot.classes && boot.classes.length > 0) {
+    populateRegClassDropdowns(boot.classes);
+  }
+});
+
+onAuthChange(resolveUserSession);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js?v=1795772576').catch(() => {});
+}
+</script>
+</body>
+</html>
