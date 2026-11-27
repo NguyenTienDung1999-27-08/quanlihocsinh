@@ -337,6 +337,10 @@ export async function updateAssignment(assignId, data) {
   });
 }
 
+export async function deleteAssignment(assignId) {
+  await deleteDoc(doc(db, 'assignments', String(assignId)));
+}
+
 export async function saveSubmission(sub) {
   const idStr = String(sub.id);
   await setDoc(doc(db, 'submissions', idStr), {

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795782298" />
+  <link rel="manifest" href="./manifest.json?v=1795783469" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -202,9 +202,10 @@ import {
   deletePendingStudent,
   createAssignment,
   updateAssignment,
+  deleteAssignment as deleteAssignmentDoc,
   saveSubmission,
   saveAttendance
-} from './firebase-service.js?v=1795782298';
+} from './firebase-service.js?v=1795783469';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -622,7 +623,7 @@ async function resolveUserSession(user) {
     if (stu && stu.classId) {
       state.userRole = 'student';
       state.currentStudent = stu;
-      state.userName = stu.name || user.displayName || email;
+      state.userName = stu.name || user.displayName || email.split('@')[0];
 
       const sData = await loadStudentPortalData(stu);
       CLASSES = sData.cls ? [sData.cls] : [];
@@ -1168,8 +1169,9 @@ function renderTeacher() {
                             ${a.audioFile ? `<span class="text-violet-600">${a.audioFile}</span>` : ''}
                           </td>
                           <td class="px-4 py-2.5 text-slate-500 tabular-nums">${a.done || '0 HS'}</td>
-                          <td class="px-4 py-2.5 text-right">
+                          <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-3">
                             <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-slate-700 hover:text-blue-600">Xem / Sửa đề</button>
+                            <button type="button" onclick="deleteAssignment('${a.id}')" class="font-medium text-rose-600 hover:underline">Xóa</button>
                           </td>
                         </tr>
                       `).join('')}
@@ -1293,9 +1295,9 @@ function renderTeacher() {
                 const active = stu && String(stu.id) === String(s.id);
                 return `
                   <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left transition ${active ? 'border-blue-600 bg-blue-50/50 text-slate-900' : 'border-slate-200 hover:bg-slate-50 text-slate-800'}">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-medium">${s.name}</span>
-                      <span class="font-semibold tabular-nums ${s.avg > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.avg > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="font-medium truncate min-w-0">${s.name}</span>
+                      <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
                     </div>
                     ${s.flagNote ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-semibold">${s.flagNote}</div>` : ''}
                   </button>
@@ -1311,7 +1313,7 @@ function renderTeacher() {
                   <span class="font-semibold text-sm text-slate-900">${stu.name}</span>
                   <div class="text-[11px] text-slate-400">${stu.email}</div>
                 </div>
-                <span class="text-xs font-semibold text-blue-600 tabular-nums">${stu.avg > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+                <span class="text-xs font-semibold text-blue-600 tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
               </div>
               <div class="space-y-2">
                 ${stu.subs.length === 0 ? '<div class="text-xs text-rose-600">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
@@ -1331,9 +1333,12 @@ function renderTeacher() {
 
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 class="text-xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
-          <p class="text-xs text-slate-500 mt-0.5">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</p>
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="state.page='overview';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">← Quay lại</button>
+          <div>
+            <h1 class="text-xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
+            <p class="text-xs text-slate-500 mt-0.5">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</p>
+          </div>
         </div>
         <div class="flex gap-2">
           ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-xs font-medium text-rose-600 transition">Xóa lớp</button>` : ''}
@@ -1384,24 +1389,32 @@ function renderTeacher() {
     root.innerHTML = `
       <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-4xl">
         <div class="flex flex-wrap justify-between items-start gap-4 pb-4 mb-5 border-b border-slate-200">
-          <div>
-            <h1 class="text-lg font-semibold text-slate-900">${a.title}</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Hạn: ${a.due || ''} · File: ${a.wordFile || a.audioFile || '—'}</p>
+          <div class="flex items-start gap-3">
+            <button type="button" onclick="state.assignEditMode=false;state.page='class';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0">← Quay lại</button>
+            <div>
+              ${state.assignEditMode
+                ? `<input id="assignEditTitle" type="text" value="${a.title.replace(/"/g, '&quot;')}" class="px-2.5 py-1 rounded border border-slate-300 text-base font-semibold text-slate-900 w-72" />`
+                : `<h1 class="text-lg font-semibold text-slate-900">${a.title}</h1>`}
+              <p class="text-xs text-slate-500 mt-0.5">Hạn: ${a.due || ''} · File: ${a.wordFile || a.audioFile || '—'}</p>
+            </div>
           </div>
           <div class="flex gap-2">
+            <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-xs font-medium text-rose-600">Xóa bài</button>
             ${!state.assignEditMode
               ? `<button type="button" onclick="state.assignEditMode=true;renderTeacher();" class="px-3.5 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium">Chỉnh sửa đề &amp; Đáp án</button>`
               : `<button type="button" onclick="saveAssignmentEdits('${a.id}')" class="px-3.5 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Lưu thay đổi</button>
                  <button type="button" onclick="state.assignEditMode=false;renderTeacher();" class="px-3.5 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button>`}
           </div>
         </div>
+        ${(a.contentText || state.assignEditMode) ? `
+          <div class="mb-5">
+            <div class="text-xs font-semibold text-blue-700 mb-2">Nội dung đề bài (${escapeHtml(a.wordFile || 'Văn bản')})</div>
+            ${state.assignEditMode
+              ? `<textarea id="assignEditContent" rows="10" class="w-full p-3 rounded-md border border-blue-300 text-xs font-mono leading-relaxed focus:outline-none focus:border-blue-600">${escapeHtml(a.contentText || '')}</textarea>`
+              : `<div class="p-4 rounded-md border border-blue-200 bg-blue-50/20 text-xs text-slate-800 whitespace-pre-wrap max-h-72 overflow-y-auto">${escapeHtml(a.contentText)}</div>`}
+          </div>
+        ` : ''}
         <div class="space-y-4">
-          ${a.contentText ? `
-            <div class="p-4 rounded-md border border-blue-200 bg-blue-50/40">
-              <div class="text-xs font-semibold text-blue-800 mb-2">Nội dung file Word (${escapeHtml(a.wordFile || 'tài liệu')})</div>
-              <pre class="whitespace-pre-wrap text-xs text-slate-700 font-sans max-h-72 overflow-y-auto">${escapeHtml(a.contentText)}</pre>
-            </div>
-          ` : ''}
           ${questions.map((q, idx) => `
             <div class="p-4 rounded-md border border-slate-200">
               <div class="flex items-start gap-3">
@@ -1439,10 +1452,13 @@ function renderTeacher() {
     root.innerHTML = `
       <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-4xl">
         <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-slate-200">
-          <div>
-            <h1 class="text-lg font-semibold text-slate-900">${sub.title}</h1>
-            <p class="text-xs text-slate-500">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
-            ${sub.flag ? `<div class="mt-1.5 inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">⚠ Cảnh báo: ${sub.flag}</div>` : ''}
+          <div class="flex items-start gap-3">
+            <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0">← Quay lại</button>
+            <div>
+              <h1 class="text-lg font-semibold text-slate-900">${sub.title}</h1>
+              <p class="text-xs text-slate-500">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
+              ${sub.flag ? `<div class="mt-1.5 inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">⚠ Cảnh báo: ${sub.flag}</div>` : ''}
+            </div>
           </div>
           <span class="text-lg font-semibold text-blue-600 tabular-nums">${sub.score}</span>
         </div>
@@ -1485,9 +1501,28 @@ function renderTeacher() {
   }
 }
 
+async function deleteAssignment(assignId) {
+  try {
+    await deleteAssignmentDoc(assignId);
+    const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
+    if (idx >= 0) ASSIGNMENTS.splice(idx, 1);
+    recomputeDerivedStats();
+    state.assignEditMode = false;
+    state.page = 'class';
+    renderTeacher();
+    showToast('Đã xóa bài tập!');
+  } catch (e) {
+    showToast('Lỗi xóa bài tập: ' + e.message);
+  }
+}
+
 async function saveAssignmentEdits(assignId) {
   const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
   if (!a) return;
+  const tEl = document.getElementById('assignEditTitle');
+  const cEl = document.getElementById('assignEditContent');
+  if (tEl && tEl.value.trim()) a.title = tEl.value.trim();
+  if (cEl) a.contentText = cEl.value;
   const questions = getQuestionsForAssignment(a).map(q => ({ ...q }));
   questions.forEach(q => {
     const p = document.getElementById('eq-p-' + q.id);
@@ -1495,7 +1530,11 @@ async function saveAssignmentEdits(assignId) {
   });
   a.questions = questions;
   try {
-    await updateAssignment(assignId, { questions });
+    await updateAssignment(assignId, {
+      title: a.title,
+      contentText: a.contentText || '',
+      questions
+    });
     state.assignEditMode = false;
     showToast('Đã lưu thay đổi bài tập!');
     renderTeacher();
@@ -2509,6 +2548,7 @@ Object.assign(window, {
   openClassFromMonitor,
   openAssignmentPage,
   openFullSubmissionPage,
+  deleteAssignment,
   saveAssignmentEdits,
   setAtt,
   saveCurrentAttendance,
@@ -2558,7 +2598,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795782298').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795783469').catch(() => {});
 }
 </script>
 </body>
