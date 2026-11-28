@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795783469" />
+  <link rel="manifest" href="./manifest.json?v=1795845321" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -118,7 +118,7 @@
         <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
         <div class="flex items-center gap-2.5 shrink-0">
           <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-2.5 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">Xem giao diện Học viên</button>
-          <span id="headerUserBadge" class="text-xs font-medium text-slate-600"></span>
+          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-2.5 py-1 rounded hover:bg-slate-100 text-xs font-medium text-slate-700 transition"></button>
           <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
         </div>
       </header>
@@ -205,7 +205,7 @@ import {
   deleteAssignment as deleteAssignmentDoc,
   saveSubmission,
   saveAttendance
-} from './firebase-service.js?v=1795783469';
+} from './firebase-service.js?v=1795845321';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -289,7 +289,7 @@ let state = {
   selectedSubId: '',
 
   stuTab: 'tasks', stuPageMode: 'home',
-  currentAssignId: '',
+  currentAssignId: '', examAssignId: '',
   examAnswers: {}, examSubmitted: false, examFilter: 'all', examSeconds: 0, examTimerRef: null,
   shadowTab: 'dictation',
   shadowIdx: 0,
@@ -342,6 +342,102 @@ async function extractDocxText(file) {
     text = text.slice(0, MAX_CHARS) + '\n... (Nội dung đã được rút gọn dưới 200KB)';
   }
   return { name: file.name, contentText: text };
+}
+
+function parseWordWorksheet(rawText) {
+  if (!rawText || !rawText.trim()) return [];
+  const lines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const ansSplitIdx = lines.findIndex(l => /^đáp\s*án\b/i.test(l) || /^answer\s*key\b/i.test(l));
+  const bodyLines = ansSplitIdx >= 0 ? lines.slice(0, ansSplitIdx) : lines;
+  const ansLines = ansSplitIdx >= 0 ? lines.slice(ansSplitIdx + 1) : [];
+
+  const ansMap = {};
+  let curAnsSec = 'DEFAULT';
+  ansLines.forEach(line => {
+    const secMatch = line.match(/^([^:]+):\s*(.+)$/);
+    let content = line;
+    if (secMatch && !/^\d+\./.test(secMatch[1].trim())) {
+      curAnsSec = secMatch[1].trim().toLowerCase();
+      content = secMatch[2];
+    }
+    if (!ansMap[curAnsSec]) ansMap[curAnsSec] = {};
+    content.split(/,|\|/).forEach(part => {
+      const m = part.trim().match(/^(\d+)[\.)\:]?\s*(.+)$/);
+      if (m) ansMap[curAnsSec][m[1]] = m[2].trim();
+    });
+  });
+
+  const questions = [];
+  let curSec = 'DEFAULT';
+  let curPassage = [];
+  let curQ = null;
+  let qAutoId = 1;
+
+  const flushQ = () => {
+    if (!curQ) return;
+    if (curQ.opts && curQ.opts.length > 0) {
+      curQ.type = 'mc';
+    } else if (/_{2,}|\.\.\./.test(curQ.prompt)) {
+      curQ.type = 'fill';
+    } else if (curQ.prompt.includes('/')) {
+      const slashParts = curQ.prompt.match(/([A-Za-z0-9'’\s]+\/[A-Za-z0-9'’\s]+)/);
+      if (slashParts) {
+        const rawChoices = slashParts[1].split('/').map(x => x.trim()).filter(Boolean);
+        if (rawChoices.length >= 2 && rawChoices.length <= 4) {
+          curQ.type = 'choice';
+          curQ.opts = rawChoices;
+        }
+      }
+    }
+    const secKeys = ansMap[curSec] || ansMap['DEFAULT'] || {};
+    if (!curQ.ans && secKeys[String(curQ.qNum)]) {
+      curQ.ans = secKeys[String(curQ.qNum)];
+    }
+    questions.push(curQ);
+    curQ = null;
+  };
+
+  bodyLines.forEach(line => {
+    if (/^(exercise|part|bài|section)\s+\d+/i.test(line)) {
+      flushQ();
+      curSec = line.split(':')[0].trim().toLowerCase();
+      curPassage = [];
+      return;
+    }
+    const inlineMc = line.match(/^(\d+)\.\s*(.+?)\s+(A\.\s*.+B\.\s*.+)$/);
+    if (inlineMc) {
+      flushQ();
+      const opts = inlineMc[3].split(/\s+(?=[A-D]\.)/).map(x => x.trim());
+      curQ = {
+        id: qAutoId++, qNum: inlineMc[1], section: curSec,
+        passage: curPassage.join('\n'),
+        prompt: inlineMc[2].trim(),
+        type: 'mc', opts, ans: '', explain: ''
+      };
+      flushQ();
+      return;
+    }
+    const qMatch = line.match(/^(\d+)\.\s+(.+)$/);
+    if (qMatch) {
+      flushQ();
+      curQ = {
+        id: qAutoId++, qNum: qMatch[1], section: curSec,
+        passage: curPassage.length ? curPassage.join('\n') : '',
+        prompt: qMatch[2].trim(),
+        type: 'fill', opts: [], ans: '', explain: ''
+      };
+      return;
+    }
+    if (curQ && /^[A-D]\.\s+/.test(line)) {
+      curQ.opts.push(line.trim());
+      return;
+    }
+    if (!curQ && line.length > 25 && !/^bài tập/i.test(line)) {
+      curPassage.push(line);
+    }
+  });
+  flushQ();
+  return questions;
 }
 
 function getQuestionsForAssignment(a) {
@@ -1522,8 +1618,14 @@ async function saveAssignmentEdits(assignId) {
   const tEl = document.getElementById('assignEditTitle');
   const cEl = document.getElementById('assignEditContent');
   if (tEl && tEl.value.trim()) a.title = tEl.value.trim();
-  if (cEl) a.contentText = cEl.value;
-  const questions = getQuestionsForAssignment(a).map(q => ({ ...q }));
+  let questions = getQuestionsForAssignment(a).map(q => ({ ...q }));
+  if (cEl) {
+    a.contentText = cEl.value;
+    const parsed = parseWordWorksheet(cEl.value);
+    if (parsed.length > 0) {
+      questions = parsed;
+    }
+  }
   questions.forEach(q => {
     const p = document.getElementById('eq-p-' + q.id);
     if (p) q.prompt = p.value;
@@ -1814,18 +1916,18 @@ function renderStudent() {
   }
 
   if (state.stuPageMode === 'exam') {
-    const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-    const questions = getQuestionsForAssignment(assign);
+    const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
+    const questions = getActiveExamQuestions();
     bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${assign ? assign.title : 'Làm bài tập'}</span>`;
     const answeredCount = questions.filter(q => (state.examAnswers[q.id] || '').trim() !== '').length;
     const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
     const secs = String(state.examSeconds % 60).padStart(2, '0');
     let rightCount = 0;
-    questions.forEach(q => { if ((state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase()) rightCount++; });
+    questions.forEach(q => { if (q.ans && (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase()) rightCount++; });
 
     const visibleQuestions = questions.filter(q => {
       if (!state.examSubmitted || state.examFilter === 'all') return true;
-      const ok = (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase();
+      const ok = q.ans ? (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase() : false;
       return state.examFilter === 'right' ? ok : !ok;
     });
 
@@ -1840,7 +1942,7 @@ function renderStudent() {
 
       ${state.examSubmitted ? `
         <div class="bg-white rounded-lg border border-slate-200 p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div class="text-base font-semibold text-slate-900">Điểm của bạn: <span class="text-blue-600 tabular-nums">${((rightCount/questions.length)*10).toFixed(1)} / 10</span> (${rightCount}/${questions.length} câu đúng)</div>
+          <div class="text-base font-semibold text-slate-900">Điểm của bạn: <span class="text-blue-600 tabular-nums">${((rightCount/Math.max(1,questions.length))*10).toFixed(1)} / 10</span> (${rightCount}/${questions.length} câu đúng)</div>
           <div class="flex gap-2 text-xs">
             <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='all'?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">Tất cả</button>
             <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-700'}">Đúng</button>
@@ -1854,16 +1956,24 @@ function renderStudent() {
         <div class="lg:col-span-8 space-y-3">
           ${visibleQuestions.map(q => {
             const val = state.examAnswers[q.id] || '';
-            const ok = state.examSubmitted && val.trim().toLowerCase() === q.ans.toLowerCase();
+            const ok = state.examSubmitted && q.ans && val.trim().toLowerCase() === q.ans.toLowerCase();
             return `
               <div id="qcard-${q.id}" class="bg-white rounded-lg border ${state.examSubmitted ? (ok ? 'border-emerald-300' : 'border-rose-300') : 'border-slate-200'} p-4">
                 <div class="flex justify-between items-center mb-2">
                   <span class="text-xs font-semibold text-slate-500">Câu ${q.id}</span>
-                  ${state.examSubmitted ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : 'Sai (Đáp án: '+q.ans+')'}</span>` : ''}
+                  ${state.examSubmitted ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : 'Sai' + (q.ans ? ' (Đáp án: '+q.ans+')' : '')}</span>` : ''}
                 </div>
                 <div class="text-sm font-medium text-slate-900 mb-3">${q.prompt}</div>
+                ${q.passage ? `<div class="mb-3 p-3 rounded bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(q.passage)}</div>` : ''}
                 ${q.type === 'fill' ? `
-                  <input type="text" ${state.examSubmitted ? 'disabled' : ''} value="${val}" oninput="state.examAnswers[${q.id}]=this.value;updateExamNav();" placeholder="Nhập đáp án..." class="w-full sm:w-64 px-3 py-1.5 rounded border border-slate-300 text-sm" />
+                  <input type="text" ${state.examSubmitted ? 'disabled' : ''} value="${escapeHtml(val)}" oninput="state.examAnswers[${q.id}]=this.value;updateExamNav();" placeholder="Nhập đáp án..." class="w-full sm:w-64 px-3 py-1.5 rounded border border-slate-300 text-sm" />
+                ` : q.type === 'choice' ? `
+                  <div class="flex flex-wrap gap-2">
+                    ${(q.opts || []).map(opt => {
+                      const picked = val === opt;
+                      return `<button type="button" ${state.examSubmitted ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${opt.replace(/'/g, "\\'")}';renderStudent();" class="px-3.5 py-1.5 rounded border text-xs font-medium transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-200 hover:bg-slate-50 text-slate-700'}">${opt}</button>`;
+                    }).join('')}
+                  </div>
                 ` : `
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     ${(q.opts || []).map(opt => {
@@ -1873,7 +1983,7 @@ function renderStudent() {
                     }).join('')}
                   </div>
                 `}
-                ${state.examSubmitted ? `<div class="mt-2.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded">${q.explain || ''}</div>` : ''}
+                ${state.examSubmitted && q.explain ? `<div class="mt-2.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded">${q.explain}</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -1998,8 +2108,19 @@ function renderStudent() {
   window.SHADOWING_LINES_REF = lines;
 }
 
+function getActiveExamQuestions() {
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId || state.assignId));
+  return getQuestionsForAssignment(assign);
+}
+
 function startExam(assignId) {
-  state.currentAssignId = assignId || ASSIGNMENTS[0]?.id || '';
+  if (assignId) {
+    state.examAssignId = assignId;
+    state.currentAssignId = assignId;
+  } else {
+    state.examAssignId = state.examAssignId || state.currentAssignId || ASSIGNMENTS[0]?.id || '';
+    state.currentAssignId = state.examAssignId;
+  }
   state.stuPageMode = 'exam'; state.examAnswers = {}; state.examSubmitted = false; state.examFilter = 'all'; state.examSeconds = 0;
   clearInterval(state.examTimerRef);
   state.examTimerRef = setInterval(() => {
@@ -2021,8 +2142,7 @@ function startShadowing(assignId) {
 function updateExamNav() {
   const btns = document.getElementById('examGridBtns');
   if (!btns || state.examSubmitted) return;
-  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-  const questions = getQuestionsForAssignment(assign);
+  const questions = getActiveExamQuestions();
   Array.from(btns.children).forEach((b, idx) => {
     const q = questions[idx];
     if (!q) return;
@@ -2035,8 +2155,8 @@ async function submitExam() {
   clearInterval(state.examTimerRef);
   state.examSubmitted = true;
 
-  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-  const questions = getQuestionsForAssignment(assign);
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
+  const questions = getActiveExamQuestions();
   let rightCount = 0;
   let blankCount = 0;
   let gibberishCount = 0;
@@ -2048,14 +2168,14 @@ async function submitExam() {
     if (!raw) {
       blankCount++;
     } else {
-      if (raw.toLowerCase() === q.ans.toLowerCase()) rightCount++;
+      if (q.ans && raw.toLowerCase() === q.ans.toLowerCase()) rightCount++;
       if (q.type === 'fill' && (/^[0-9]+$/.test(raw) || /(asdf|qwer|zxcv|abc)/i.test(raw))) {
         gibberishCount++;
       }
     }
   });
 
-  const scoreNum = Number(((rightCount / questions.length) * 10).toFixed(1));
+  const scoreNum = Number(((rightCount / Math.max(1, questions.length)) * 10).toFixed(1));
   const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
   const secs = String(state.examSeconds % 60).padStart(2, '0');
   const flags = [];
@@ -2286,6 +2406,10 @@ async function confirmSingleClassPush(clsId) {
       f = parsed.name;
       contentText = parsed.contentText;
     }
+    let parsedQs = [];
+    if (tp === 'Trắc nghiệm' && contentText) {
+      parsedQs = parseWordWorksheet(contentText);
+    }
     const newAssign = {
       id: String(Date.now()),
       week: w,
@@ -2299,7 +2423,7 @@ async function confirmSingleClassPush(clsId) {
       audioUrl: '',
       due: '30/11 · 21:00',
       open: true,
-      questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
+      questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
       shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
     };
     await createAssignment(newAssign);
@@ -2349,6 +2473,10 @@ async function confirmMultiPush() {
       wordFile = parsed.name;
       contentText = parsed.contentText;
     }
+    let parsedQs = [];
+    if (tp === 'Trắc nghiệm' && contentText) {
+      parsedQs = parseWordWorksheet(contentText);
+    }
     const newAssign = {
       id: String(Date.now()),
       week: WEEKS_LIST[0],
@@ -2362,7 +2490,7 @@ async function confirmMultiPush() {
       audioUrl: '',
       due: '30/11 · 21:00',
       open: true,
-      questions: tp === 'Trắc nghiệm' ? DEFAULT_EXAM_QUESTIONS : [],
+      questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
       shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
     };
     await createAssignment(newAssign);
@@ -2577,6 +2705,8 @@ Object.assign(window, {
   openModal,
   closeModal,
   startExam,
+  getActiveExamQuestions,
+  parseWordWorksheet,
   startShadowing,
   updateExamNav,
   submitExam,
@@ -2598,7 +2728,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795783469').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795845321').catch(() => {});
 }
 </script>
 </body>
