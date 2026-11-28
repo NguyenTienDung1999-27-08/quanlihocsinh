@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795848002" />
+  <link rel="manifest" href="./manifest.json?v=1795849106" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -206,7 +206,7 @@ import {
   deleteAssignment as deleteAssignmentDoc,
   saveSubmission,
   saveAttendance
-} from './firebase-service.js?v=1795848002';
+} from './firebase-service.js?v=1795849106';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -261,9 +261,6 @@ let STUDENTS = [];
 let SUBMISSIONS = [];
 let ATTENDANCE_DOCS = [];
 
-let mediaRecorder = null;
-let recordingChunks = [];
-let isRecordingLineId = null;
 let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
 let currentAuthUser = null;
@@ -298,7 +295,9 @@ let state = {
   shadowAutoScroll: true,
   dictationInputs: {},
   dictationChecked: {},
-  shadowAudioUrls: {}
+  speechInputs: {},
+  speechResults: {},
+  speechListening: false
 };
 
 function showToast(msg) {
@@ -1530,6 +1529,9 @@ function renderTeacher() {
               : `<div class="p-4 rounded-md border border-blue-200 bg-blue-50/20 text-xs text-slate-800 whitespace-pre-wrap max-h-72 overflow-y-auto">${escapeHtml(a.contentText)}</div>`}
           </div>
         ` : ''}
+        ${a.type === 'Nghe & Shadowing' ? `
+          <div class="text-xs text-slate-500">Bài tập Nghe &amp; Shadowing hiển thị theo danh sách câu Transcript ở trên.</div>
+        ` : `
         <div class="space-y-4">
           ${questions.map((q, idx) => `
             <div class="p-4 rounded-md border border-slate-200">
@@ -1545,7 +1547,7 @@ function renderTeacher() {
               </div>
             </div>
           `).join('')}
-        </div>
+        </div>`}
       </div>
     `;
     return;
@@ -1593,20 +1595,22 @@ function renderTeacher() {
             }).join('')}
           </div>
         ` : `
-          <div class="space-y-2">
-            <div class="text-xs text-slate-500 mb-3">Bản ghi âm của học viên tự động xóa sau ${TEACHER_CONTACT.autoDeleteAudioDays} ngày (còn ${sub.audioSavedDaysLeft || TEACHER_CONTACT.autoDeleteAudioDays} ngày).</div>
-            ${lines.map((ln, i) => {
-              const recUrl = (sub.audioUrls || {})[ln.id];
-              const scorePct = (sub.lineScores || [])[i] || 0;
+          <div class="space-y-3">
+            ${(sub.lineDetails || lines.map((ln, i) => ({ id: ln.id, en: ln.en, dictText: '', dictPct: 0, dictMissed: [], speechText: '', speechPct: sub.lineScores ? (sub.lineScores[i] || 0) : 0, speechMissed: [] }))).map((d, i) => {
+              const sDiff = d.speechText ? compareWords(d.en, d.speechText) : null;
+              const dDiff = d.dictText ? compareWords(d.en, d.dictText) : null;
+              const bestDiff = sDiff || dDiff;
               return `
-                <div class="p-3 rounded-md border border-slate-200 flex flex-wrap justify-between items-center gap-3 text-xs">
-                  <span class="flex-1 min-w-[240px]">${i+1}. ${ln.en}</span>
-                  <div class="flex items-center gap-3 shrink-0">
-                    ${recUrl
-                      ? `<audio controls src="${recUrl}" class="h-7"></audio>`
-                      : `<button type="button" onclick="speakText('${ln.en.replace(/'/g, "\\'")}', 0.95)" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium">▶ Nghe ghi âm HS</button>`}
-                    <span class="font-semibold text-emerald-700 tabular-nums w-10 text-right">${scorePct ? scorePct + '%' : '—'}</span>
+                <div class="p-3.5 rounded-md border border-slate-200 text-xs space-y-2">
+                  <div class="flex justify-between items-start gap-3">
+                    <div class="font-medium text-slate-900">${i+1}. ${d.en}</div>
+                    <span class="font-semibold tabular-nums shrink-0 ${(d.speechPct || d.dictPct) >= 70 ? 'text-emerald-700' : 'text-rose-600'}">
+                      ${bestDiff ? `${bestDiff.matched}/${bestDiff.total} từ (${bestDiff.pct}%)` : `${d.speechPct || d.dictPct || 0}%`}
+                    </span>
                   </div>
+                  ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
+                  ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ (Dictation):</strong> "${escapeHtml(d.dictText)}" ${d.dictMissed && d.dictMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.dictMissed.join(', ')}</span>` : ''}</div>` : ''}
+                  ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc (Speech):</strong> "${escapeHtml(d.speechText)}" ${d.speechMissed && d.speechMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.speechMissed.join(', ')}</span>` : ''}</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -2034,7 +2038,6 @@ function renderStudent() {
   const cur = activeLines[state.shadowIdx] || activeLines[0];
   const dVal = state.dictationInputs[cur.id] || '';
   const dChecked = state.dictationChecked[cur.id];
-  const isRecThis = isRecordingLineId === cur.id;
 
   root.innerHTML = `
     <div class="max-w-5xl">
@@ -2070,25 +2073,36 @@ function renderStudent() {
 
           <textarea rows="3" oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600">${dVal}</textarea>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=SHADOWING_LINES_REF[${state.shadowIdx}].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
-            <button type="button" onclick="toggleRecordLine(${cur.id})" class="ml-auto px-3 py-1.5 rounded-md border ${isRecThis ? 'border-rose-500 bg-rose-50 text-rose-700 font-semibold' : 'border-slate-200 hover:bg-slate-50 text-slate-600'} text-xs">${isRecThis ? '⏹ Dừng thu âm' : 'Thu âm đọc theo'}</button>
+            <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border ${state.speechListening ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-300 hover:bg-slate-50 text-slate-700'} text-xs font-medium">${state.speechListening ? 'Đang nghe giọng đọc...' : 'Thu âm đọc theo'}</button>
+            <button type="button" onclick="submitShadowingWork()" class="ml-auto px-4 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Nộp bài</button>
           </div>
 
-          ${state.shadowAudioUrls[cur.id] ? `
-            <div class="flex items-center gap-2 text-xs text-emerald-700">
-              <span>Đã lưu bản ghi âm câu ${state.shadowIdx + 1}:</span>
-              <audio controls src="${state.shadowAudioUrls[cur.id]}" class="h-7"></audio>
-            </div>
-          ` : ''}
-
-          ${dChecked ? `
-            <div class="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <div class="font-semibold text-slate-900">Đáp án chuẩn: ${cur.en}</div>
-              <div class="text-slate-500">${cur.vi || ''}</div>
-            </div>
-          ` : ''}
+          ${(dChecked || state.speechResults[cur.id]) ? (() => {
+            const dDiff = dChecked ? compareWords(cur.en, dVal) : null;
+            const sDiff = state.speechResults[cur.id] || null;
+            const sTxt = state.speechInputs[cur.id] || '';
+            return `
+              <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-2.5">
+                ${dDiff ? `
+                  <div>
+                    <div class="font-semibold text-slate-800 mb-1">Kết quả gõ (Dictation): ${dDiff.matched}/${dDiff.total} từ (${dDiff.pct}%)</div>
+                    <div>${renderWordDiffHtml(dDiff)}</div>
+                  </div>
+                ` : ''}
+                ${sDiff ? `
+                  <div class="${dDiff ? 'pt-2 border-t border-slate-200' : ''}">
+                    <div class="font-semibold text-slate-800 mb-1">Kết quả đọc (Speech): ${sDiff.matched}/${sDiff.total} từ (${sDiff.pct}%)</div>
+                    <div class="text-slate-600 mb-1">Bạn đã đọc: "${escapeHtml(sTxt)}"</div>
+                    <div>${renderWordDiffHtml(sDiff)}</div>
+                  </div>
+                ` : ''}
+                <div class="pt-1 text-slate-500">Đáp án chuẩn: <strong class="text-slate-800">${cur.en}</strong></div>
+              </div>
+            `;
+          })() : ''}
         </div>
       ` : `
         <div class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -2243,76 +2257,125 @@ async function submitExam() {
   showToast('Đã nộp bài và chấm điểm tự động!');
 }
 
-async function toggleRecordLine(lineId) {
-  if (isRecordingLineId === lineId && mediaRecorder) {
-    mediaRecorder.stop();
+function compareWords(expected, actual) {
+  const clean = s => (s || '').toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const expWords = clean(expected);
+  const actWords = clean(actual);
+  if (expWords.length === 0) return { matched: 0, total: 0, pct: 0, tokens: [], missed: [] };
+  const used = new Array(actWords.length).fill(false);
+  const tokens = [];
+  const missed = [];
+  let matched = 0;
+  expWords.forEach(w => {
+    const idx = actWords.findIndex((aw, i) => !used[i] && aw === w);
+    if (idx >= 0) {
+      used[idx] = true;
+      matched++;
+      tokens.push({ word: w, ok: true });
+    } else {
+      missed.push(w);
+      tokens.push({ word: w, ok: false });
+    }
+  });
+  return {
+    matched,
+    total: expWords.length,
+    pct: Math.round((matched / expWords.length) * 100),
+    tokens,
+    missed
+  };
+}
+
+function renderWordDiffHtml(diff) {
+  if (!diff || !diff.tokens || diff.tokens.length === 0) return '';
+  return diff.tokens.map(t => t.ok
+    ? `<span class="inline-block px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 font-medium mr-1 mb-1">${t.word}</span>`
+    : `<span class="inline-block px-1 py-0.5 rounded bg-rose-50 text-rose-600 font-medium line-through mr-1 mb-1">${t.word}</span>`
+  ).join('');
+}
+
+function startSpeechShadowing(lineId, expectedText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome hoặc Edge!');
     return;
   }
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showToast('Trình duyệt không hỗ trợ ghi âm.');
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    recordingChunks = [];
-    mediaRecorder = new MediaRecorder(stream);
-    isRecordingLineId = lineId;
-
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) recordingChunks.push(e.data);
-    };
-
-    mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      isRecordingLineId = null;
-      const blob = new Blob(recordingChunks, { type: 'audio/webm' });
-      const localUrl = URL.createObjectURL(blob);
-      state.shadowAudioUrls[lineId] = localUrl;
-
-      const stu = state.currentStudent;
-      const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-      try {
-        if (stu) {
-          const lines = getShadowingLinesForAssignment(assign);
-          const subId = `${stu.id}_${assign ? assign.id : 'shadow'}`;
-          const existing = SUBMISSIONS.find(x => String(x.id) === subId);
-          const completedLines = { ...(existing?.completedLines || {}), [lineId]: true };
-          const lineScores = lines.map((ln, idx) => (existing?.lineScores || [])[idx] || (completedLines[ln.id] ? 95 : 0));
-          const doneLines = lineScores.filter(v => v > 0);
-          const avgLine = doneLines.length ? Number((doneLines.reduce((a, b) => a + b, 0) / doneLines.length / 10).toFixed(1)) : 9.0;
-          const subDoc = {
-            id: subId,
-            assignmentId: assign ? String(assign.id) : 'shadow',
-            studentId: String(stu.id),
-            studentEmail: (stu.email || state.userEmail || '').toLowerCase(),
-            classId: stu.classId,
-            type: 'shadow',
-            title: assign ? assign.title : 'Listening & Shadowing',
-            score: `${avgLine.toFixed(1)}/10`,
-            scoreNum: avgLine,
-            completedLines,
-            lineScores
-          };
-          await saveSubmission(subDoc);
-          const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
-          if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
-          else SUBMISSIONS.push(subDoc);
-          recomputeDerivedStats();
-        }
-        showToast('Đã lưu kết quả luyện tập câu ' + (state.shadowIdx + 1) + '!');
-      } catch (err) {
-        showToast('Lỗi lưu kết quả: ' + err.message);
-      }
-      renderStudent();
-    };
-
-    mediaRecorder.start();
+  const rec = new SR();
+  rec.lang = 'en-US';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  state.speechListening = true;
+  renderStudent();
+  rec.onresult = (e) => {
+    const spoken = e.results[0][0].transcript || '';
+    state.speechInputs[lineId] = spoken;
+    state.speechResults[lineId] = compareWords(expectedText, spoken);
+    state.speechListening = false;
     renderStudent();
-    showToast('Đang thu âm câu ' + (state.shadowIdx + 1) + ' (tự xóa sau 7 ngày)...');
-  } catch (e) {
-    isRecordingLineId = null;
-    showToast('Không thể truy cập micro: ' + e.message);
+    showToast('Đã chấm xong câu đọc!');
+  };
+  rec.onerror = (e) => {
+    state.speechListening = false;
+    renderStudent();
+    showToast('Chưa nghe rõ giọng đọc (' + e.error + '), thử nói lại nhé!');
+  };
+  rec.onend = () => {
+    if (state.speechListening) {
+      state.speechListening = false;
+      renderStudent();
+    }
+  };
+  rec.start();
+}
+
+async function submitShadowingWork() {
+  const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
+  const activeLines = getShadowingLinesForAssignment(activeShadowAssign);
+  let totalPct = 0;
+  let counted = 0;
+  const lineDetails = activeLines.map(ln => {
+    const dText = state.dictationInputs[ln.id] || '';
+    const dRes = dText.trim() ? compareWords(ln.en, dText) : null;
+    const sText = state.speechInputs[ln.id] || '';
+    const sRes = state.speechResults[ln.id] || (sText.trim() ? compareWords(ln.en, sText) : null);
+    const bestPct = Math.max(dRes ? dRes.pct : 0, sRes ? sRes.pct : 0);
+    if (dRes || sRes) { totalPct += bestPct; counted++; }
+    return {
+      id: ln.id, en: ln.en,
+      dictText: dText, dictPct: dRes ? dRes.pct : 0, dictMissed: dRes ? dRes.missed : [],
+      speechText: sText, speechPct: sRes ? sRes.pct : 0, speechMissed: sRes ? sRes.missed : []
+    };
+  });
+  const finalScore = counted ? ((totalPct / Math.max(1, activeLines.length)) / 10).toFixed(1) : '0.0';
+  const scoreNum = Number(finalScore);
+
+  const stu = state.currentStudent;
+  if (stu) {
+    const subId = `${stu.id}_${activeShadowAssign ? activeShadowAssign.id : 'shadow'}`;
+    const subDoc = {
+      id: subId,
+      assignmentId: activeShadowAssign ? String(activeShadowAssign.id) : 'shadow',
+      studentId: String(stu.id),
+      studentEmail: (stu.email || state.userEmail || '').toLowerCase(),
+      classId: stu.classId,
+      type: 'shadow',
+      title: activeShadowAssign ? activeShadowAssign.title : 'Listening & Shadowing',
+      score: `${finalScore}/10`,
+      scoreNum,
+      lineDetails
+    };
+    try {
+      await saveSubmission(subDoc);
+      const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
+      if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
+      else SUBMISSIONS.push(subDoc);
+      recomputeDerivedStats();
+    } catch (err) {
+      showToast('Lỗi lưu bài Shadowing: ' + (err.message || err.code));
+      return;
+    }
   }
+  showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
 }
 
 function speakText(text, rate = 1.0) {
@@ -2812,7 +2875,10 @@ Object.assign(window, {
   startShadowing,
   updateExamNav,
   submitExam,
-  toggleRecordLine,
+  compareWords,
+  renderWordDiffHtml,
+  startSpeechShadowing,
+  submitShadowingWork,
   speakText
 });
 
@@ -2830,7 +2896,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795848002').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795849106').catch(() => {});
 }
 </script>
 </body>
