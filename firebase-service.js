@@ -260,6 +260,23 @@ export async function saveSettings(data) {
   await setDoc(doc(db, 'settings', 'general'), data, { merge: true });
 }
 
+export async function updateCurrentUserProfile(displayName, phone, isStaff, email) {
+  const cleanName = (displayName || '').trim();
+  const cleanPhone = (phone || '').trim();
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (auth.currentUser && cleanName) {
+    await updateProfile(auth.currentUser, { displayName: cleanName });
+  }
+  if (cleanEmail) {
+    const colName = isStaff ? 'staff_permissions' : 'students';
+    await setDoc(doc(db, colName, cleanEmail), {
+      name: cleanName,
+      phone: cleanPhone,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  }
+}
+
 export async function upsertStaffPermission(staff) {
   const email = staff.email.trim().toLowerCase();
   await setDoc(doc(db, 'staff_permissions', email), {

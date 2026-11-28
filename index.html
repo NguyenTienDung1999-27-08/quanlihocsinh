@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795845321" />
+  <link rel="manifest" href="./manifest.json?v=1795848002" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -191,6 +191,7 @@ import {
   loadTeacherPortalData,
   loadStudentPortalData,
   saveSettings,
+  updateCurrentUserProfile,
   upsertStaffPermission,
   deleteStaffPermission,
   createLevel,
@@ -205,7 +206,7 @@ import {
   deleteAssignment as deleteAssignmentDoc,
   saveSubmission,
   saveAttendance
-} from './firebase-service.js?v=1795845321';
+} from './firebase-service.js?v=1795848002';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -289,7 +290,7 @@ let state = {
   selectedSubId: '',
 
   stuTab: 'tasks', stuPageMode: 'home',
-  currentAssignId: '', examAssignId: '',
+  currentAssignId: '', examAssignId: '', shadowAssignId: '',
   examAnswers: {}, examSubmitted: false, examFilter: 'all', examSeconds: 0, examTimerRef: null,
   shadowTab: 'dictation',
   shadowIdx: 0,
@@ -440,12 +441,31 @@ function parseWordWorksheet(rawText) {
   return questions;
 }
 
+function parseShadowingLines(rawText) {
+  if (!rawText || !rawText.trim()) return [];
+  const rawLines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const sentences = [];
+  rawLines.forEach(line => {
+    const cleaned = line.replace(/^\d+[\.)\:]\s*/, '').trim();
+    if (!cleaned) return;
+    if (rawLines.length >= 3) {
+      sentences.push(cleaned);
+    } else {
+      cleaned.split(/(?<=[.!?])\s+/).forEach(s => {
+        if (s.trim()) sentences.push(s.trim());
+      });
+    }
+  });
+  return sentences.map((en, idx) => ({ id: idx + 1, en, vi: '' }));
+}
+
 function getQuestionsForAssignment(a) {
   if (a && Array.isArray(a.questions) && a.questions.length > 0) return a.questions;
   return DEFAULT_EXAM_QUESTIONS;
 }
 
 function getShadowingLinesForAssignment(a) {
+  if (a && Array.isArray(a.lines) && a.lines.length > 0) return a.lines;
   if (a && Array.isArray(a.shadowingLines) && a.shadowingLines.length > 0) return a.shadowingLines;
   return DEFAULT_SHADOWING_LINES;
 }
@@ -2006,18 +2026,22 @@ function renderStudent() {
     return;
   }
 
-  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.currentAssignId)) || ASSIGNMENTS[0];
-  const lines = getShadowingLinesForAssignment(assign);
-  bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${assign ? assign.title : 'Listening'}</span>`;
-  const cur = lines[state.shadowIdx] || lines[0];
+  const activeShadowAssign = ASSIGNMENTS.find(a => String(a.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
+  const activeLines = getShadowingLinesForAssignment(activeShadowAssign);
+  if (state.shadowIdx >= activeLines.length) state.shadowIdx = 0;
+  const shadowAudioSrc = activeShadowAssign ? (activeShadowAssign.audioDataUrl || activeShadowAssign.audioFile || activeShadowAssign.audioUrl || '') : '';
+  bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening'}</span>`;
+  const cur = activeLines[state.shadowIdx] || activeLines[0];
   const dVal = state.dictationInputs[cur.id] || '';
   const dChecked = state.dictationChecked[cur.id];
   const isRecThis = isRecordingLineId === cur.id;
 
   root.innerHTML = `
     <div class="max-w-5xl">
-      <div class="mb-4"><h1 class="text-lg font-semibold text-slate-900">${assign ? assign.title : 'Listening: Dealing with a Clogged Toilet'}</h1></div>
-      ${assign?.audioUrl ? `<div class="mb-4"><audio controls src="${assign.audioUrl}" class="w-full max-w-md h-9"></audio></div>` : ''}
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-lg font-semibold text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening: Dealing with a Clogged Toilet'}</h1>
+        ${shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')) ? `<audio controls src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
+      </div>
       <div class="flex border-b border-slate-200 mb-5">
         <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='dictation' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Dictation</button>
         <button type="button" onclick="state.shadowTab='transcript';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='transcript' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Full transcript</button>
@@ -2028,8 +2052,8 @@ function renderStudent() {
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3 text-xs text-slate-600">
               <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">←</button>
-              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
-              <button type="button" onclick="if(state.shadowIdx<${lines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
+              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
+              <button type="button" onclick="if(state.shadowIdx<${activeLines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
             </div>
             <select onchange="state.shadowRate=parseFloat(this.value)" class="px-2 py-1 rounded border border-slate-200 text-xs bg-white">
               <option value="0.75" ${state.shadowRate===0.75?'selected':''}>0.75x</option>
@@ -2062,7 +2086,7 @@ function renderStudent() {
           ${dChecked ? `
             <div class="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-1">
               <div class="font-semibold text-slate-900">Đáp án chuẩn: ${cur.en}</div>
-              <div class="text-slate-500">${cur.vi}</div>
+              <div class="text-slate-500">${cur.vi || ''}</div>
             </div>
           ` : ''}
         </div>
@@ -2072,21 +2096,21 @@ function renderStudent() {
             <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
               <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
               <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
-              <span class="text-[11px] text-slate-500 tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
+              <span class="text-[11px] text-slate-500 tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
             </div>
             <div class="flex-1 border border-slate-200 rounded-md p-6 flex flex-col items-center justify-center text-center min-h-[200px]">
               <div class="text-base font-medium text-slate-900 leading-relaxed">${cur.en}</div>
-              <div class="text-xs text-slate-500 mt-3">${cur.vi}</div>
+              <div class="text-xs text-slate-500 mt-3">${cur.vi || ''}</div>
             </div>
             <div class="flex items-center justify-center gap-6 border border-slate-200 rounded-md py-2 text-xs text-slate-600">
               <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 hover:text-slate-900">← Trước</button>
-              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${lines.length}</span>
-              <button type="button" onclick="if(state.shadowIdx<${lines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 hover:text-slate-900">Tiếp →</button>
+              <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
+              <button type="button" onclick="if(state.shadowIdx<${activeLines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 hover:text-slate-900">Tiếp →</button>
             </div>
           </div>
           <div class="lg:col-span-6 flex flex-col">
             <div class="border border-slate-200 rounded-md divide-y divide-slate-100 max-h-[340px] overflow-y-auto">
-              ${lines.map((ln, idx) => {
+              ${activeLines.map((ln, idx) => {
                 const active = idx === state.shadowIdx;
                 return `
                   <button type="button" onclick="state.shadowIdx=${idx};renderStudent();speakText('${ln.en.replace(/'/g, "\\'")}', state.shadowRate);" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
@@ -2105,7 +2129,7 @@ function renderStudent() {
       `}
     </div>
   `;
-  window.SHADOWING_LINES_REF = lines;
+  window.SHADOWING_LINES_REF = activeLines;
 }
 
 function getActiveExamQuestions() {
@@ -2132,7 +2156,8 @@ function startExam(assignId) {
 }
 
 function startShadowing(assignId) {
-  state.currentAssignId = assignId || ASSIGNMENTS[0]?.id || '';
+  state.shadowAssignId = assignId || ASSIGNMENTS[0]?.id || '';
+  state.currentAssignId = state.shadowAssignId;
   state.stuPageMode = 'shadowing';
   state.shadowTab = 'dictation';
   state.shadowIdx = 0;
@@ -2368,20 +2393,78 @@ async function confirmCreateWeek() {
   showToast('Đã tạo tuần mới!');
 }
 
+function openProfileModal() {
+  const curPhone = state.currentStudent?.phone || '';
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thông tin cá nhân</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <div><label class="block text-xs font-medium text-slate-600 mb-1">Gmail (không đổi)</label><input type="text" disabled value="${state.userEmail}" class="w-full px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-500" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên hiển thị *</label><input id="profName" type="text" value="${escapeHtml(state.userName)}" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo</label><input id="profPhone" type="tel" value="${escapeHtml(curPhone)}" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+    </div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Đóng</button><button type="button" onclick="saveProfile()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Lưu thay đổi</button></div>
+  `);
+}
+
+async function saveProfile() {
+  const n = document.getElementById('profName').value.trim();
+  const p = (document.getElementById('profPhone')?.value || '').trim();
+  if (!n) { showToast('Tên không được để trống!'); return; }
+  const isStaff = state.userRole === 'admin' || state.userRole === 'coteacher';
+  try {
+    await updateCurrentUserProfile(n, p, isStaff, state.userEmail);
+    state.userName = n;
+    if (state.currentStudent) {
+      state.currentStudent.name = n;
+      state.currentStudent.phone = p;
+    }
+    const badge = document.getElementById('headerUserBadge');
+    if (badge) badge.textContent = n;
+    closeModal();
+    showToast('Đã cập nhật thông tin cá nhân!');
+  } catch (err) {
+    showToast('Lỗi cập nhật hồ sơ: ' + (err.message || err.code));
+  }
+}
+
+function togglePushTypeFields() {
+  const t = document.getElementById('spType').value;
+  const isShadow = t === 'Nghe & Shadowing';
+  document.getElementById('spAudioBox').classList.toggle('hidden', !isShadow);
+  document.getElementById('spDocxLabel').textContent = isShadow
+    ? 'File Word đáp án / Transcript (.docx — tự tách từng câu để luyện nghe):'
+    : 'File Word đề bài (.docx — tự đọc câu hỏi lưu lên web):';
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Không đọc được file audio.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 function openSingleClassPushModal(clsId, weekName) {
   openModal(`
     <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho ${clsId}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
     <div class="space-y-3 mb-4">
-      <select id="spWeek" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
-      <select id="spType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-        <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
-        <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
-      </select>
+      <div class="grid grid-cols-2 gap-2.5">
+        <select id="spWeek" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
+        <select id="spType" onchange="togglePushTypeFields()" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
+          <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
+          <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
+        </select>
+      </div>
       <input id="spTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <input id="spFile" type="text" placeholder="Link / Tên file Word hoặc Ghi âm..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-        <label class="block"><span class="text-slate-600 block mb-1">Upload file đề (Word/PDF):</span><input id="spWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="w-full text-xs" /></label>
-        <label class="block"><span class="text-slate-600 block mb-1">Upload audio mẫu (MP3/WAV):</span><input id="spAudioInput" type="file" accept="audio/*" class="w-full text-xs" /></label>
+      <div>
+        <label id="spDocxLabel" class="block text-xs font-medium text-slate-700 mb-1">File Word đề bài (.docx — tự đọc câu hỏi lưu lên web):</label>
+        <input id="spDocxFile" type="file" accept=".docx,.txt" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:text-xs file:font-medium" />
+      </div>
+      <div id="spAudioBox" class="hidden p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2">
+        <label class="block text-xs font-medium text-slate-700">Upload file ghi âm (.mp3 / .wav dưới 700KB) hoặc dán link:</label>
+        <input id="spAudioFile" type="file" accept="audio/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium" />
+        <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive (để trống = giọng đọc tự động)..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs bg-white" />
       </div>
     </div>
     <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Giao bài</button></div>
@@ -2392,39 +2475,55 @@ async function confirmSingleClassPush(clsId) {
   const t = document.getElementById('spTitle').value.trim() || 'Bài tập mới';
   const w = document.getElementById('spWeek').value;
   const tp = document.getElementById('spType').value;
-  let f = document.getElementById('spFile').value.trim() || '';
-  const wordInput = document.getElementById('spWordInput')?.files?.[0];
-  const audioInput = document.getElementById('spAudioInput')?.files?.[0];
+  const wordInput = document.getElementById('spDocxFile')?.files?.[0];
+  const audioInput = document.getElementById('spAudioFile')?.files?.[0];
+  const audioLink = (document.getElementById('spAudioLink')?.value || '').trim();
+
+  if (audioInput && audioInput.size > 700 * 1024) {
+    showToast('File audio vượt quá 700KB! Vui lòng dán link Google Drive vào ô bên dưới.');
+    return;
+  }
 
   showToast('Đang đọc file & lưu bài tập...');
   try {
-    let wordUrl = f.startsWith('http') ? f : '';
+    let f = '';
     let contentText = '';
-    let audioFile = audioInput ? audioInput.name : '';
+    let audioFile = audioLink;
+    let audioDataUrl = '';
     if (wordInput) {
       const parsed = await extractDocxText(wordInput);
       f = parsed.name;
       contentText = parsed.contentText;
     }
+    if (audioInput) {
+      audioFile = audioInput.name;
+      audioDataUrl = await readFileAsDataUrl(audioInput);
+    }
+
     let parsedQs = [];
+    let parsedLines = [];
     if (tp === 'Trắc nghiệm' && contentText) {
       parsedQs = parseWordWorksheet(contentText);
+    } else if (tp === 'Nghe & Shadowing' && contentText) {
+      parsedLines = parseShadowingLines(contentText);
     }
+
     const newAssign = {
       id: String(Date.now()),
       week: w,
       classIds: [clsId],
       type: tp,
       title: t,
-      wordFile: f || (tp === 'Trắc nghiệm' ? 'De-bai.docx' : ''),
-      wordUrl,
+      wordFile: f || (tp === 'Trắc nghiệm' ? 'De-bai.docx' : 'Transcript.docx'),
+      wordUrl: '',
       contentText,
       audioFile,
-      audioUrl: '',
+      audioDataUrl,
+      audioUrl: audioLink,
       due: '30/11 · 21:00',
       open: true,
       questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
-      shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
+      lines: tp === 'Nghe & Shadowing' ? (parsedLines.length > 0 ? parsedLines : DEFAULT_SHADOWING_LINES) : []
     };
     await createAssignment(newAssign);
     ASSIGNMENTS.unshift(newAssign);
@@ -2691,6 +2790,9 @@ Object.assign(window, {
   kickStudent,
   openCreateWeekModal,
   confirmCreateWeek,
+  openProfileModal,
+  saveProfile,
+  togglePushTypeFields,
   openSingleClassPushModal,
   confirmSingleClassPush,
   openMultiPushModal,
@@ -2728,7 +2830,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795845321').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795848002').catch(() => {});
 }
 </script>
 </body>
