@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795941375" />
+  <link rel="manifest" href="./manifest.json?v=1795941766" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,7 +58,7 @@
           <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
         <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
+        <button id="btnEmailLogin" type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
 
@@ -210,7 +210,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795941375';
+} from './firebase-service.js?v=1795941766';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -739,40 +739,78 @@ async function handleGoogleLogin() {
 }
 
 async function handleLogin() {
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const pwd = document.getElementById('loginPassword').value.trim();
+  const email = (document.getElementById('loginEmail')?.value || '').trim().toLowerCase();
+  const pwd = document.getElementById('loginPassword')?.value || '';
   const err = document.getElementById('loginError');
-  err.classList.add('hidden');
-  if (!email || !pwd) {
-    err.textContent = 'Vui lòng nhập đầy đủ Gmail và mật khẩu.';
-    err.classList.remove('hidden');
+  const btn = document.getElementById('btnEmailLogin');
+  if (err) {
+    err.textContent = '';
+    err.classList.add('hidden');
+  }
+  if (!email || !pwd.trim()) {
+    if (err) {
+      err.textContent = 'Vui lòng nhập đầy đủ Gmail và mật khẩu.';
+      err.classList.remove('hidden');
+    }
     return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang đăng nhập...';
   }
   try {
     await loginWithEmail(email, pwd);
   } catch (e) {
     console.error('handleLogin error:', e);
     const code = e?.code ? `${e.code}: ` : '';
-    if (e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found')) {
-      err.textContent = `${code}Email hoặc mật khẩu không đúng (nếu trước đó bạn đăng nhập bằng Google, hãy bấm 'Quên mật khẩu?' để đặt mật khẩu hoặc dùng nút Google).`;
-    } else {
-      err.textContent = `${code}${e?.message || 'Đăng nhập thất bại.'}`;
+    if (err) {
+      if (e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found')) {
+        err.textContent = `${code}Email hoặc mật khẩu không đúng (nếu trước đó bạn đăng nhập bằng Google, hãy bấm 'Quên mật khẩu?' để đặt mật khẩu hoặc dùng nút Google).`;
+      } else if (e && e.code === 'auth/invalid-email') {
+        err.textContent = `${code}Định dạng Gmail không hợp lệ.`;
+      } else if (e && e.code === 'auth/too-many-requests') {
+        err.textContent = `${code}Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút rồi thử lại.`;
+      } else {
+        err.textContent = `${code}${e?.message || 'Đăng nhập thất bại.'}`;
+      }
+      err.classList.remove('hidden');
     }
-    err.classList.remove('hidden');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Đăng nhập';
+    }
   }
 }
 
 async function handleForgotPassword() {
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const email = (document.getElementById('loginEmail')?.value || '').trim().toLowerCase();
+  const err = document.getElementById('loginError');
+  if (err) {
+    err.textContent = '';
+    err.classList.add('hidden');
+  }
   if (!email) {
-    showToast('Nhập Gmail của bạn vào ô trên trước rồi bấm Quên mật khẩu!');
+    const msg = 'Vui lòng nhập Gmail của bạn vào ô trên trước rồi bấm Quên mật khẩu!';
+    if (err) {
+      err.textContent = msg;
+      err.classList.remove('hidden');
+    }
+    showToast(msg);
     return;
   }
   try {
     await sendResetPassword(email);
     showToast('Đã gửi link đặt lại mật khẩu tới ' + email);
   } catch (e) {
-    showToast('Lỗi gửi email đặt lại mật khẩu: ' + (e.message || e.code));
+    console.error('handleForgotPassword error:', e);
+    const code = e?.code ? `${e.code}: ` : '';
+    const msg = `Lỗi gửi email đặt lại mật khẩu: ${code}${e?.message || 'Không thể gửi email.'}`;
+    if (err) {
+      err.textContent = msg;
+      err.classList.remove('hidden');
+    }
+    showToast(msg);
   }
 }
 
@@ -3989,7 +4027,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795941375').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795941766').catch(() => {});
 }
 </script>
 </body>
