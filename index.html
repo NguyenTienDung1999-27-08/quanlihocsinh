@@ -3,13 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
-  <link rel="manifest" href="./manifest.json?v=1795942740" />
+  <link rel="manifest" href="./manifest.json?v=1795966382" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -27,72 +26,68 @@
       to { transform: translateX(0); opacity: 1; }
     }
   </style>
-</head>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script></head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
-  <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="text-sm font-medium text-slate-500">Đang kiểm tra đăng nhập...</div>
-  </div>
+  <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
 
   <div id="loginView" class="hidden min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-lg border border-slate-200 max-w-[400px] w-full p-8">
+    <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-9">
       <div class="mb-6">
-        <div class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
-        <p class="text-sm text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
+        <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
+        <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
       </div>
 
       <div id="authTabsBox" class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-md mb-5">
-        <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-sm font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
-        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-sm font-medium text-slate-600">Đăng ký học viên</button>
+        <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
+        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Tạo tài khoản</button>
       </div>
 
       <div id="formAuthLogin" class="space-y-3.5">
         <div>
-          <label class="block text-sm font-medium text-slate-700 mb-1">Gmail tài khoản</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Gmail tài khoản</label>
           <input id="loginEmail" type="email" placeholder="name@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="text-sm font-medium text-slate-700">Mật khẩu</label>
+            <label class="text-xs font-medium text-slate-700">Mật khẩu</label>
             <button type="button" onclick="handleForgotPassword()" class="text-xs font-medium text-blue-600 hover:underline">Quên mật khẩu?</button>
           </div>
-          <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+          <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
-        <p id="loginError" class="hidden text-sm text-rose-600 font-medium"></p>
-        <button id="btnEmailLogin" type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
+        <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
 
-      <div id="formAuthReg" class="hidden space-y-3">
-        <input id="regStuName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuEmail" type="email" placeholder="Gmail *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <input id="regStuPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <select id="regStuClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="A1">Xin vào Lớp 10A1 (LV1)</option>
-          <option value="A2">Xin vào Lớp 10A2 (LV1)</option>
-          <option value="A3">Xin vào Lớp 11A3 (LV2)</option>
-        </select>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Gửi đăng ký</button>
-        <p id="regSuccessBox" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-sm text-emerald-800"></p>
+      <div id="formAuthReg" class="hidden space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+          <input id="regStuName" type="text" placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Email (Gmail) *</label>
+          <input id="regStuEmail" type="email" placeholder="tenban@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (&ge;6 ký tự) *</label>
+            <input id="regStuPass" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Nhập lại mật khẩu *</label>
+            <input id="regStuPass2" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+          </div>
+        </div>
+        <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
+        <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
+        <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
       </div>
 
-      <div id="pendingApprovalView" class="hidden space-y-3.5">
-        <div class="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-900 space-y-1">
-          <div class="font-semibold">Tài khoản chưa được xếp lớp</div>
-          <div>Gmail <strong id="pendingUserEmail"></strong> hiện chưa có trong danh sách lớp học.</div>
-          <div id="pendingStatusText" class="text-amber-700"></div>
-        </div>
-        <div id="pendingFormFields" class="space-y-2.5">
-          <input id="pendName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="pendPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <select id="pendClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
-          <button type="button" onclick="submitPendingAfterAuth()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Gửi yêu cầu chờ Admin duyệt</button>
-        </div>
-        <button type="button" onclick="logout()" class="w-full py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium transition">Đăng xuất / Đổi tài khoản</button>
-      </div>
-
-      <div class="mt-5 pt-4 border-t border-slate-100 text-center text-sm text-slate-500">
+      <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
         Hỗ trợ: <span id="loginTeacherPhone" class="font-medium text-slate-700">0912.888.999</span>
       </div>
     </div>
@@ -103,15 +98,15 @@
       <div class="px-4 h-14 border-b border-slate-800/80 flex items-center justify-between">
         <div id="sidebarBrand" class="min-w-0">
           <div class="text-sm font-semibold text-white truncate">Tiếng Anh cô Vân</div>
-          <div id="sidebarSubRole" class="text-xs text-slate-400 truncate">Admin Portal</div>
+          <div id="sidebarSubRole" class="text-[11px] text-slate-400 truncate">Admin Portal</div>
         </div>
-        <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm transition shrink-0">
+        <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs transition shrink-0">
           <span id="sidebarToggleIcon">‹</span>
         </button>
       </div>
       <nav id="sidebarNav" class="flex-1 p-2.5 space-y-5 overflow-y-auto"></nav>
       <div class="p-3 border-t border-slate-800/80">
-        <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+        <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
           <span class="sidebar-label">Đăng xuất</span>
         </button>
@@ -120,28 +115,54 @@
 
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
       <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-        <div id="topBreadcrumb" class="flex items-center gap-2 text-sm text-slate-500 min-w-0"></div>
-        <div class="flex items-center gap-3 shrink-0">
-          <span id="headerUserBadge" class="text-sm font-medium text-slate-600"></span>
-          <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-sm font-medium text-slate-600 transition">Đăng xuất</button>
+        <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-2.5 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">Xem giao diện Học viên</button>
+          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-2.5 py-1 rounded hover:bg-slate-100 text-xs font-medium text-slate-700 transition"></button>
+          <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
         </div>
       </header>
 
       <main id="teacherView" class="hidden flex-1 p-6"></main>
       <main id="studentView" class="hidden flex-1 p-6"></main>
+      <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
+        <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 space-y-4">
+          <div>
+            <div id="pendingStatusBadge" class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Chưa vào lớp học</div>
+            <h2 class="text-lg font-semibold text-slate-900">Gửi yêu cầu xin vào lớp</h2>
+            <p class="text-xs text-slate-500 mt-1">Tài khoản: <strong id="pendingWaitEmail" class="text-slate-800"></strong></p>
+          </div>
+          <div id="joinClassForm" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+              <input id="joinName" type="text" placeholder="Nhập họ tên của bạn" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo *</label>
+              <input id="joinPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Chọn lớp muốn xin vào</label>
+              <select id="joinClassSelect" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
+            </div>
+            <button type="button" onclick="submitJoinClassRequest()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Gửi yêu cầu vào lớp</button>
+          </div>
+          <p id="joinSentNotice" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">Đã gửi yêu cầu thành công! Màn hình sẽ tự động mở lớp ngay khi cô giáo bấm Duyệt.</p>
+        </div>
+      </main>
     </div>
   </div>
 
   <div id="floatingContact" class="hidden fixed bottom-4 right-4 z-40 flex flex-col gap-1.5">
-    <button type="button" onclick="showToast('Đang mở Fanpage: Tiếng Anh cô Vân')" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 transition">
+    <button type="button" onclick="showToast('Đang mở Fanpage: Tiếng Anh cô Vân')" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
       <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
       <span>Fanpage: Tiếng Anh cô Vân</span>
     </button>
-    <button type="button" onclick="showToast('Đang mở Zalo cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 transition">
+    <button type="button" onclick="showToast('Đang mở Zalo cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
       <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
       <span>Zalo: <strong id="floatZaloPhone" class="text-slate-900">0912.888.999</strong></span>
     </button>
-    <button type="button" onclick="showToast('Đang gọi cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md px-3 py-1.5 text-sm font-medium transition">
+    <button type="button" onclick="showToast('Đang gọi cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md px-3 py-1.5 text-xs font-medium transition">
       <span>Hotline: <strong id="floatHotline">0912.888.999</strong></span>
     </button>
   </div>
@@ -150,7 +171,7 @@
     <div id="modalBox" class="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200"></div>
   </div>
 
-  <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
 
 <script type="module">
 import {
@@ -189,7 +210,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795942740';
+} from './firebase-service.js?v=1795966382';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -4053,7 +4074,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795942740').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795966382').catch(() => {});
 }
 </script>
 </body>
