@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795852989" />
+  <link rel="manifest" href="./manifest.json?v=1795934790" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -207,7 +207,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795852989';
+} from './firebase-service.js?v=1795934790';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -280,6 +280,11 @@ let state = {
   classId: '',
   classSection: null,
   expandedWeeks: {},
+  customWeekSessions: {},
+  draftQueue: [],
+  draftHistory: [],
+  analyticsWeekFilter: 'CURRENT',
+  analyticsSessionFilter: 'ALL',
   stuSearch: '', stuPage: 1, stuPerPage: 5,
   attDate: TODAY_STR,
   tierFilter: null,
@@ -347,9 +352,27 @@ async function extractDocxText(file) {
   return { name: file.name, contentText: text };
 }
 
+function stripLeadingTitleLines(lines) {
+  let idx = 0;
+  while (idx < lines.length) {
+    const line = (lines[idx] || '').trim();
+    if (!line) { idx++; continue; }
+    const isPrefixTitle = /^(transcript|title|topic|lesson|unit|part)\s*:/i.test(line);
+    const hasLetters = /[A-Za-zÀ-ỹ]/.test(line);
+    const isAllCapsHeader = hasLetters && line === line.toUpperCase() && !/[.?!]$/.test(line) && !/^\d+\./.test(line);
+    if (isPrefixTitle || isAllCapsHeader) {
+      idx++;
+      continue;
+    }
+    break;
+  }
+  return lines.slice(idx);
+}
+
 function parseWordWorksheet(rawText) {
   if (!rawText || !rawText.trim()) return [];
-  const lines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const rawLines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = stripLeadingTitleLines(rawLines);
   const ansSplitIdx = lines.findIndex(l => /^đáp\s*án\b/i.test(l) || /^answer\s*key\b/i.test(l));
   const bodyLines = ansSplitIdx >= 0 ? lines.slice(0, ansSplitIdx) : lines;
   const ansLines = ansSplitIdx >= 0 ? lines.slice(ansSplitIdx + 1) : [];
@@ -445,7 +468,8 @@ function parseWordWorksheet(rawText) {
 
 function parseShadowingLines(rawText) {
   if (!rawText || !rawText.trim()) return [];
-  const rawLines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const splitRaw = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const rawLines = stripLeadingTitleLines(splitRaw);
   const sentences = [];
   rawLines.forEach(line => {
     const cleaned = line.replace(/^\d+[\.)\:]\s*/, '').trim();
@@ -459,6 +483,138 @@ function parseShadowingLines(rawText) {
     }
   });
   return sentences.map((en, idx) => ({ id: idx + 1, en, vi: '' }));
+}
+
+function getEffectiveAssignments() {
+  const list = ASSIGNMENTS.map(a => ({ ...a, _draftStatus: '' }));
+  (state.draftQueue || []).forEach(op => {
+    if (op.action === 'add') {
+      list.unshift({ ...op.data, _draftStatus: 'new' });
+    } else if (op.action === 'edit') {
+      const idx = list.findIndex(x => String(x.id) === String(op.id));
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...op.data, _draftStatus: list[idx]._draftStatus === 'new' ? 'new' : 'edited' };
+      }
+    } else if (op.action === 'delete') {
+      const idx = list.findIndex(x => String(x.id) === String(op.id));
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], _draftStatus: 'deleted' };
+      }
+    }
+  });
+  return list;
+}
+
+function pushDraftOp(op) {
+  state.draftHistory.push(JSON.parse(JSON.stringify(state.draftQueue)));
+  if (op.action === 'delete') {
+    const newAddIdx = state.draftQueue.findIndex(q => q.action === 'add' && String(q.data?.id) === String(op.id));
+    if (newAddIdx >= 0) {
+      state.draftQueue.splice(newAddIdx, 1);
+      return;
+    }
+  }
+  state.draftQueue.push(op);
+}
+
+function restoreDeletedDraft(assignId) {
+  state.draftHistory.push(JSON.parse(JSON.stringify(state.draftQueue)));
+  state.draftQueue = state.draftQueue.filter(q => !(q.action === 'delete' && String(q.id) === String(assignId)));
+  showToast('Đã khôi phục bài tập!');
+  renderTeacher();
+}
+
+function undoDraftAction() {
+  if (!state.draftHistory || state.draftHistory.length === 0) return;
+  state.draftQueue = state.draftHistory.pop();
+  showToast('Đã hoàn tác 1 thao tác.');
+  renderTeacher();
+}
+
+function discardDraftChanges() {
+  state.draftQueue = [];
+  state.draftHistory = [];
+  showToast('Đã hủy toàn bộ thay đổi chưa lưu.');
+  renderTeacher();
+}
+
+async function commitDraftChanges() {
+  if (!state.draftQueue || state.draftQueue.length === 0) return;
+  showToast('Đang lưu & đẩy thay đổi lên hệ thống...');
+  try {
+    for (const op of state.draftQueue) {
+      if (op.action === 'add') {
+        await createAssignment(op.data);
+        if (!ASSIGNMENTS.some(x => String(x.id) === String(op.data.id))) {
+          ASSIGNMENTS.unshift(op.data);
+        }
+      } else if (op.action === 'edit') {
+        await updateAssignment(op.id, op.data);
+        const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(op.id));
+        if (idx >= 0) ASSIGNMENTS[idx] = { ...ASSIGNMENTS[idx], ...op.data };
+      } else if (op.action === 'delete') {
+        await deleteAssignmentDoc(op.id);
+        const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(op.id));
+        if (idx >= 0) ASSIGNMENTS.splice(idx, 1);
+      }
+    }
+    state.draftQueue = [];
+    state.draftHistory = [];
+    recomputeDerivedStats();
+    renderTeacher();
+    showToast('Đã lưu & đẩy toàn bộ thay đổi lên hệ thống!');
+  } catch (err) {
+    showToast('Lỗi lưu thay đổi: ' + (err.message || err.code || err));
+  }
+}
+
+const NAV_STORAGE_KEY = 'tienganhcovan_nav_state_v1';
+
+function saveNavState() {
+  if (!state.userEmail) return;
+  try {
+    const payload = {
+      email: state.userEmail,
+      userRole: state.userRole,
+      previewStudent: !!state.previewStudent,
+      topTab: state.topTab,
+      selectedLevelId: state.selectedLevelId,
+      page: state.page,
+      classId: state.classId,
+      classSection: state.classSection,
+      expandedWeeks: state.expandedWeeks,
+      tierFilter: state.tierFilter,
+      selectedStudentId: state.selectedStudentId,
+      assignId: state.assignId,
+      selectedSubId: state.selectedSubId,
+      analyticsWeekFilter: state.analyticsWeekFilter,
+      analyticsSessionFilter: state.analyticsSessionFilter,
+      stuTab: state.stuTab,
+      stuPageMode: state.stuPageMode,
+      currentAssignId: state.currentAssignId,
+      examAssignId: state.examAssignId,
+      shadowAssignId: state.shadowAssignId,
+      shadowTab: state.shadowTab,
+      shadowIdx: state.shadowIdx
+    };
+    localStorage.setItem(NAV_STORAGE_KEY, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function restoreNavState(email) {
+  try {
+    const raw = localStorage.getItem(NAV_STORAGE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved || saved.email !== email) return null;
+    return saved;
+  } catch (_) {
+    return null;
+  }
+}
+
+function clearNavState() {
+  try { localStorage.removeItem(NAV_STORAGE_KEY); } catch (_) {}
 }
 
 function getQuestionsForAssignment(a) {
@@ -623,6 +779,7 @@ function toggleStudentPreview() {
     document.getElementById('teacherView').classList.remove('hidden');
     renderTeacher();
   }
+  saveNavState();
 }
 
 function cleanupRealtimeListeners() {
@@ -687,10 +844,26 @@ async function resolveUserSession(user) {
       syncContactUI();
       recomputeDerivedStats();
 
-      state.page = 'overview';
-      state.topTab = 'overview';
-      state.selectedLevelId = LEVELS[0]?.id || '';
-      state.classSection = null;
+      const savedNav = restoreNavState(email);
+      state.page = (savedNav && savedNav.page) ? savedNav.page : 'overview';
+      state.topTab = (savedNav && savedNav.topTab) ? savedNav.topTab : 'overview';
+      state.selectedLevelId = (savedNav && savedNav.selectedLevelId && LEVELS.some(l => l.id === savedNav.selectedLevelId))
+        ? savedNav.selectedLevelId : (LEVELS[0]?.id || '');
+      state.classId = (savedNav && savedNav.classId && CLASSES.some(c => c.id === savedNav.classId))
+        ? savedNav.classId : '';
+      if (state.page === 'class' && !state.classId) state.page = 'overview';
+      state.classSection = savedNav ? (savedNav.classSection || null) : null;
+      state.expandedWeeks = (savedNav && savedNav.expandedWeeks) ? savedNav.expandedWeeks : {};
+      state.tierFilter = savedNav ? (savedNav.tierFilter || null) : null;
+      state.selectedStudentId = savedNav ? (savedNav.selectedStudentId || null) : null;
+      state.assignId = savedNav ? (savedNav.assignId || '') : '';
+      if (state.page === 'assignment' && !ASSIGNMENTS.some(a => String(a.id) === String(state.assignId))) {
+        state.page = state.classId ? 'class' : 'overview';
+      }
+      state.selectedSubId = savedNav ? (savedNav.selectedSubId || '') : '';
+      state.analyticsWeekFilter = (savedNav && savedNav.analyticsWeekFilter) ? savedNav.analyticsWeekFilter : 'CURRENT';
+      state.analyticsSessionFilter = (savedNav && savedNav.analyticsSessionFilter) ? savedNav.analyticsSessionFilter : 'ALL';
+      state.previewStudent = !!(savedNav && savedNav.previewStudent);
 
       splash?.classList.add('hidden');
       document.getElementById('loginView').classList.add('hidden');
@@ -698,15 +871,30 @@ async function resolveUserSession(user) {
       document.getElementById('headerUserBadge').textContent = state.userName;
       document.getElementById('sidebarSubRole').textContent = state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ';
       document.getElementById('pendingWaitView')?.classList.add('hidden');
-      document.getElementById('studentView').classList.add('hidden');
       document.getElementById('floatingContact').classList.add('hidden');
       const prevBtn = document.getElementById('btnPreviewStudent');
-      if (prevBtn) {
-        prevBtn.textContent = 'Xem giao diện Học viên';
-        prevBtn.classList.remove('hidden');
+      if (state.previewStudent) {
+        if (prevBtn) {
+          prevBtn.textContent = 'Quay lại Quản lý';
+          prevBtn.classList.remove('hidden');
+        }
+        state.stuTab = (savedNav && savedNav.stuTab) ? savedNav.stuTab : 'tasks';
+        state.stuPageMode = (savedNav && savedNav.stuPageMode) ? savedNav.stuPageMode : 'home';
+        state.currentAssignId = savedNav ? (savedNav.currentAssignId || '') : '';
+        state.examAssignId = savedNav ? (savedNav.examAssignId || '') : '';
+        state.shadowAssignId = savedNav ? (savedNav.shadowAssignId || '') : '';
+        document.getElementById('teacherView').classList.add('hidden');
+        document.getElementById('studentView').classList.remove('hidden');
+        renderStudent();
+      } else {
+        if (prevBtn) {
+          prevBtn.textContent = 'Xem giao diện Học viên';
+          prevBtn.classList.remove('hidden');
+        }
+        document.getElementById('studentView').classList.add('hidden');
+        document.getElementById('teacherView').classList.remove('hidden');
+        renderTeacher();
       }
-      document.getElementById('teacherView').classList.remove('hidden');
-      renderTeacher();
 
       unsubscribeTeacherAll = subscribeTeacherCollections({
         onPending: (list) => {
@@ -755,8 +943,27 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       state.currentStudent = STUDENTS.find(x => String(x.id) === String(stu.id)) || stu;
 
-      state.stuPageMode = 'home';
-      state.stuTab = 'tasks';
+      const savedStuNav = restoreNavState(email);
+      state.stuPageMode = (savedStuNav && savedStuNav.stuPageMode) ? savedStuNav.stuPageMode : 'home';
+      state.stuTab = (savedStuNav && savedStuNav.stuTab) ? savedStuNav.stuTab : 'tasks';
+      state.currentAssignId = savedStuNav ? (savedStuNav.currentAssignId || '') : '';
+      state.examAssignId = savedStuNav ? (savedStuNav.examAssignId || '') : '';
+      state.shadowAssignId = savedStuNav ? (savedStuNav.shadowAssignId || '') : '';
+      state.shadowTab = (savedStuNav && savedStuNav.shadowTab) ? savedStuNav.shadowTab : 'dictation';
+      state.shadowIdx = (savedStuNav && typeof savedStuNav.shadowIdx === 'number') ? savedStuNav.shadowIdx : 0;
+
+      if ((state.stuPageMode === 'exam' || state.stuPageMode === 'shadowing')) {
+        const targetId = state.stuPageMode === 'exam' ? (state.examAssignId || state.currentAssignId) : (state.shadowAssignId || state.currentAssignId);
+        const targetAssign = ASSIGNMENTS.find(a => String(a.id) === String(targetId));
+        if (!targetAssign) {
+          state.stuPageMode = 'home';
+        } else {
+          const existingSub = (state.currentStudent?.subs || []).find(sb => String(sb.assignmentId) === String(targetId));
+          if (existingSub) {
+            reviewSubmittedWork(targetId);
+          }
+        }
+      }
 
       splash?.classList.add('hidden');
       document.getElementById('loginView').classList.add('hidden');
@@ -839,6 +1046,7 @@ async function resolveUserSession(user) {
 }
 
 async function logout() {
+  clearNavState();
   cleanupRealtimeListeners();
   clearInterval(state.examTimerRef);
   await logoutUser();
@@ -923,6 +1131,7 @@ function setStudentNav(tabId) {
 }
 
 function renderTeacher() {
+  saveNavState();
   const root = document.getElementById('teacherView');
   const isAdm = state.userRole === 'admin';
   const vis = getVisibleClasses();
@@ -1239,7 +1448,8 @@ function renderTeacher() {
     const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
     if (!cls) { state.page = 'overview'; renderTeacher(); return; }
     const lv = LEVELS.find(l => l.id === cls.levelId) || { id: cls.levelId, name: cls.levelId };
-    const clsAssigns = ASSIGNMENTS.filter(a => (a.classIds || []).includes(cls.id));
+    const effectiveAll = getEffectiveAssignments();
+    const clsAssigns = effectiveAll.filter(a => (a.classIds || []).includes(cls.id));
     const clsStudents = STUDENTS.filter(s => s.classId === cls.id);
 
     bc.innerHTML = `
@@ -1257,44 +1467,89 @@ function renderTeacher() {
     `;
 
     if (state.classSection === 'assignments') {
+      const draftBar = state.draftQueue.length > 0 ? `
+        <div class="sticky top-16 z-20 bg-amber-50 border border-amber-300 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs font-semibold text-amber-900">Có ${state.draftQueue.length} thay đổi chưa lưu lên hệ thống</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="undoDraftAction()" ${state.draftHistory.length === 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded border border-amber-300 bg-white hover:bg-amber-100 text-xs font-medium text-amber-900 disabled:opacity-40">← Hoàn tác (Undo)</button>
+            <button type="button" onclick="discardDraftChanges()" class="px-2.5 py-1 rounded border border-rose-300 bg-white hover:bg-rose-50 text-xs font-medium text-rose-700">Hủy toàn bộ thay đổi</button>
+            <button type="button" onclick="commitDraftChanges()" class="px-3.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu &amp; Đẩy lên hệ thống</button>
+          </div>
+        </div>
+      ` : '';
+
       rightPaneHtml = `
         <div class="panel-enter space-y-3">
+          ${draftBar}
           <div class="flex items-center justify-between mb-2">
-            <h2 class="text-sm font-semibold text-slate-900">Bài tập đã giao</h2>
+            <h2 class="text-sm font-semibold text-slate-900">Bài tập đã giao theo Tuần &amp; Buổi học</h2>
             <button type="button" onclick="openCreateWeekModal()" class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">+ Tạo tuần mới</button>
           </div>
           ${WEEKS_LIST.map(w => {
             const items = clsAssigns.filter(a => a.week === w);
             const open = !!state.expandedWeeks[w];
+            const sessionNamesSet = new Set(['Buổi 1']);
+            (state.customWeekSessions[w] || []).forEach(sn => sessionNamesSet.add(sn));
+            items.forEach(a => sessionNamesSet.add(a.sessionName || 'Buổi 1'));
+            const sessionNames = Array.from(sessionNamesSet);
+
             return `
               <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                <div class="px-4 py-2.5 flex items-center justify-between bg-slate-50/70">
+                <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
                   <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2 text-xs font-semibold text-slate-800">
                     <span>${open ? '▾' : '▸'}</span>
                     <span>${w}</span>
-                    <span class="text-slate-400 font-normal">(${items.length})</span>
+                    <span class="text-slate-400 font-normal">(${items.length} bài · ${sessionNames.length} buổi)</span>
                   </button>
-                  <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}')" class="text-xs font-medium text-blue-600 hover:underline">+ Thêm bài</button>
+                  <div class="flex items-center gap-3">
+                    <button type="button" onclick="openAddSessionModal('${w}')" class="text-xs font-medium text-slate-600 hover:text-slate-900">+ Thêm buổi</button>
+                    <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sessionNames[0]}')" class="text-xs font-medium text-blue-600 hover:underline">+ Thêm bài</button>
+                  </div>
                 </div>
                 ${open ? `
-                  <table class="w-full text-left text-xs border-t border-slate-200">
-                    <tbody class="divide-y divide-slate-100">
-                      ${items.length === 0 ? '<tr><td class="px-4 py-3 text-slate-400">Chưa có bài tập.</td></tr>' : items.map(a => `
-                        <tr class="hover:bg-slate-50">
-                          <td class="px-4 py-2.5 font-medium text-slate-900">${a.title}</td>
-                          <td class="px-4 py-2.5 text-blue-600">
-                            ${a.wordFile ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="hover:underline mr-2">${a.wordFile}</button>` : ''}
-                            ${a.audioFile ? `<span class="text-violet-600">${a.audioFile}</span>` : ''}
-                          </td>
-                          <td class="px-4 py-2.5 text-slate-500 tabular-nums">${a.done || '0 HS'}</td>
-                          <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-3">
-                            <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-slate-700 hover:text-blue-600">Xem / Sửa đề</button>
-                            <button type="button" onclick="deleteAssignment('${a.id}')" class="font-medium text-rose-600 hover:underline">Xóa</button>
-                          </td>
-                        </tr>
-                      `).join('')}
-                    </tbody>
-                  </table>
+                  <div class="border-t border-slate-200 divide-y divide-slate-200">
+                    ${sessionNames.map(sn => {
+                      const sItems = items.filter(a => (a.sessionName || 'Buổi 1') === sn);
+                      return `
+                        <div>
+                          <div class="px-4 py-2 bg-slate-50/40 flex items-center justify-between text-[11px]">
+                            <span class="font-semibold text-slate-600 uppercase tracking-wider">${sn} (${sItems.length})</span>
+                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-blue-600 hover:underline font-medium">+ Thêm bài vào buổi</button>
+                          </div>
+                          <table class="w-full text-left text-xs">
+                            <tbody class="divide-y divide-slate-100">
+                              ${sItems.length === 0 ? '<tr><td class="px-4 py-2.5 text-slate-400">Chưa có bài tập trong buổi này.</td></tr>' : sItems.map(a => {
+                                const isDel = a._draftStatus === 'deleted';
+                                const isNew = a._draftStatus === 'new';
+                                const isEd = a._draftStatus === 'edited';
+                                return `
+                                  <tr class="${isDel ? 'bg-rose-50/70' : 'hover:bg-slate-50'}">
+                                    <td class="px-4 py-2.5 font-medium ${isDel ? 'line-through text-rose-700' : 'text-slate-900'}">
+                                      <span>${a.title}</span>
+                                      ${isNew ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-semibold">Mới (Chưa lưu)</span>' : ''}
+                                      ${isEd ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
+                                      ${isDel ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">Chờ xóa</span>' : ''}
+                                    </td>
+                                    <td class="px-4 py-2.5 text-blue-600">
+                                      ${a.wordFile ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="hover:underline mr-2">${a.wordFile}</button>` : ''}
+                                      ${a.audioFile ? `<span class="text-violet-600">${a.audioFile.startsWith('http') ? 'Audio MP3' : a.audioFile}</span>` : ''}
+                                    </td>
+                                    <td class="px-4 py-2.5 text-slate-500 tabular-nums">${a.done || '0 HS'} · ${a.maxAttempts || 3} lượt</td>
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-3">
+                                      ${isDel
+                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="font-medium text-blue-600 hover:underline">Khôi phục</button>`
+                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-slate-700 hover:text-blue-600">Xem / Sửa đề</button>
+                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="font-medium text-rose-600 hover:underline">Xóa</button>`}
+                                    </td>
+                                  </tr>
+                                `;
+                              }).join('')}
+                            </tbody>
+                          </table>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
                 ` : ''}
               </div>
             `;
@@ -1391,60 +1646,106 @@ function renderTeacher() {
       const filteredStu = state.tierFilter ? clsStudents.filter(s => s.tier === state.tierFilter) : [];
       const stu = state.selectedStudentId ? clsStudents.find(s => String(s.id) === String(state.selectedStudentId)) : null;
 
+      const selectedWeekVal = state.analyticsWeekFilter === 'CURRENT' ? (WEEKS_LIST[0] || 'ALL') : state.analyticsWeekFilter;
+      const sessionOptsSet = new Set(['Buổi 1']);
+      clsAssigns.forEach(a => {
+        if (selectedWeekVal === 'ALL' || a.week === selectedWeekVal) {
+          sessionOptsSet.add(a.sessionName || 'Buổi 1');
+        }
+      });
+      const sessionOpts = Array.from(sessionOptsSet);
+
+      const stuFilteredSubs = stu ? (stu.subs || []).filter(sb => {
+        const assignRef = ASSIGNMENTS.find(a => String(a.id) === String(sb.assignmentId));
+        if (selectedWeekVal !== 'ALL' && assignRef && assignRef.week !== selectedWeekVal) return false;
+        if (state.analyticsSessionFilter !== 'ALL') {
+          const sn = assignRef ? (assignRef.sessionName || 'Buổi 1') : 'Buổi 1';
+          if (sn !== state.analyticsSessionFilter) return false;
+        }
+        return true;
+      }) : [];
+
       rightPaneHtml = `
-        <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-4 items-start">
-          <div class="w-full sm:w-60 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
-            <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Nhóm học lực</div>
-            ${tiers.map(t => {
-              const active = state.tierFilter === t.id;
-              return `
-                <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left flex items-center justify-between text-xs transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'}">
-                  <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
-                  <span class="font-semibold tabular-nums">${t.count}</span>
-                </button>
-              `;
-            }).join('')}
+        <div class="panel-enter space-y-3">
+          <div class="bg-white rounded-lg border border-slate-200 px-4 py-2.5 flex flex-wrap items-center gap-3 text-xs">
+            <span class="font-semibold text-slate-500 uppercase tracking-wider text-[11px]">Lọc nhanh:</span>
+            <select onchange="state.analyticsWeekFilter=this.value;state.analyticsSessionFilter='ALL';renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 bg-white text-xs">
+              <option value="ALL" ${selectedWeekVal==='ALL'?'selected':''}>Tất cả các tuần</option>
+              ${WEEKS_LIST.map(w => `<option value="${w}" ${selectedWeekVal===w?'selected':''}>${w}</option>`).join('')}
+            </select>
+            <select onchange="state.analyticsSessionFilter=this.value;renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 bg-white text-xs">
+              <option value="ALL" ${state.analyticsSessionFilter==='ALL'?'selected':''}>Tất cả buổi</option>
+              ${sessionOpts.map(sn => `<option value="${sn}" ${state.analyticsSessionFilter===sn?'selected':''}>${sn}</option>`).join('')}
+            </select>
           </div>
 
-          ${state.tierFilter ? `
-            <div class="panel-enter w-full sm:w-64 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
-              <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Học viên (${filteredStu.length})</div>
-              ${filteredStu.length === 0 ? '<div class="px-2 py-3 text-xs text-slate-400">Không có học viên.</div>' : filteredStu.map(s => {
-                const active = stu && String(stu.id) === String(s.id);
+          <div class="flex flex-wrap xl:flex-nowrap gap-4 items-start">
+            <div class="w-full sm:w-60 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
+              <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Nhóm học lực</div>
+              ${tiers.map(t => {
+                const active = state.tierFilter === t.id;
                 return `
-                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left transition ${active ? 'border-blue-600 bg-blue-50/50 text-slate-900' : 'border-slate-200 hover:bg-slate-50 text-slate-800'}">
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                      <span class="font-medium truncate min-w-0">${s.name}</span>
-                      <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
-                    </div>
-                    ${s.flagNote ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-semibold">${s.flagNote}</div>` : ''}
+                  <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left flex items-center justify-between text-xs transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'}">
+                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
+                    <span class="font-semibold tabular-nums">${t.count}</span>
                   </button>
                 `;
               }).join('')}
             </div>
-          ` : ''}
 
-          ${stu ? `
-            <div class="panel-enter flex-1 min-w-[260px] bg-white rounded-lg border border-slate-200 p-4 space-y-3">
-              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <span class="font-semibold text-sm text-slate-900">${stu.name}</span>
-                  <div class="text-[11px] text-slate-400">${stu.email}</div>
+            ${state.tierFilter ? `
+              <div class="panel-enter w-full sm:w-64 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
+                <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Học viên (${filteredStu.length})</div>
+                ${filteredStu.length === 0 ? '<div class="px-2 py-3 text-xs text-slate-400">Không có học viên.</div>' : filteredStu.map(s => {
+                  const active = stu && String(stu.id) === String(s.id);
+                  return `
+                    <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left transition ${active ? 'border-blue-600 bg-blue-50/50 text-slate-900' : 'border-slate-200 hover:bg-slate-50 text-slate-800'}">
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="font-medium truncate min-w-0">${s.name}</span>
+                        <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                      </div>
+                      ${s.flagNote ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-semibold">${s.flagNote}</div>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+
+            ${stu ? `
+              <div class="panel-enter flex-1 min-w-[260px] bg-white rounded-lg border border-slate-200 p-4 space-y-3">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div>
+                    <span class="font-semibold text-sm text-slate-900">${stu.name}</span>
+                    <div class="text-[11px] text-slate-400">${stu.email}</div>
+                  </div>
+                  <span class="text-xs font-semibold text-blue-600 tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
                 </div>
-                <span class="text-xs font-semibold text-blue-600 tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+                <div class="space-y-1.5">
+                  ${stuFilteredSubs.length === 0 ? '<div class="text-xs text-slate-400 py-2">Không có bài nộp nào trong bộ lọc hiện tại.</div>' : stuFilteredSubs.map(sb => {
+                    const assignRef = ASSIGNMENTS.find(a => String(a.id) === String(sb.assignmentId));
+                    const sn = assignRef ? (assignRef.sessionName || 'Buổi 1') : 'Buổi 1';
+                    const maxAtt = assignRef ? (assignRef.maxAttempts || 3) : 3;
+                    const usedAtt = sb.attemptsCount || 1;
+                    const hasAudio = sb.type === 'shadow' && Array.isArray(sb.lineDetails) && sb.lineDetails.some(d => !!d.audioUrl);
+                    return `
+                      <button type="button" onclick="openFullSubmissionPage('${stu.id}', '${sb.id}')" class="w-full text-left px-3 py-2 rounded border border-slate-200 hover:border-blue-500 text-xs transition flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex items-center gap-2">
+                          <span class="font-medium text-slate-900 truncate">${sb.title}</span>
+                          <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] shrink-0">${sn}</span>
+                          ${sb.flag ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-semibold shrink-0">⚠ Bừa</span>` : ''}
+                          ${hasAudio ? `<span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 text-[10px] shrink-0">Có ghi âm</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0 tabular-nums">
+                          <span class="text-[11px] text-slate-400">${usedAtt}/${maxAtt} lượt</span>
+                          <span class="font-semibold text-blue-600">${sb.score}</span>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
               </div>
-              <div class="space-y-2">
-                ${stu.subs.length === 0 ? '<div class="text-xs text-rose-600">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
-                  <button type="button" onclick="openFullSubmissionPage('${stu.id}', '${sb.id}')" class="w-full text-left p-3 rounded border border-slate-200 hover:border-blue-500 text-xs transition">
-                    <div class="flex justify-between font-medium text-slate-900"><span>${sb.title}</span><span class="text-blue-600 tabular-nums">${sb.score}</span></div>
-                    ${sb.flag ? `<div class="mt-1.5 text-[11px] font-medium text-rose-600">⚠ ${sb.flag}</div>` : ''}
-                    ${sb.type === 'shadow' ? `<div class="mt-1 text-[11px] text-slate-500">Có file ghi âm (còn ${sb.audioSavedDaysLeft || TEACHER_CONTACT.autoDeleteAudioDays} ngày trước khi tự xóa)</div>` : ''}
-                    <div class="mt-1.5 text-[11px] font-medium text-blue-600">Mở xem toàn bộ bài đã làm →</div>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
+            ` : ''}
+          </div>
         </div>
       `;
     }
@@ -1491,7 +1792,8 @@ function renderTeacher() {
   }
 
   if (state.page === 'assignment') {
-    const a = ASSIGNMENTS.find(x => String(x.id) === String(state.assignId)) || ASSIGNMENTS[0];
+    const effectiveAll = getEffectiveAssignments();
+    const a = effectiveAll.find(x => String(x.id) === String(state.assignId)) || effectiveAll[0];
     const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
     if (!a || !cls) { state.page = 'class'; renderTeacher(); return; }
     const questions = getQuestionsForAssignment(a);
@@ -1625,30 +1927,25 @@ function renderTeacher() {
   }
 }
 
-async function deleteAssignment(assignId) {
-  try {
-    await deleteAssignmentDoc(assignId);
-    const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
-    if (idx >= 0) ASSIGNMENTS.splice(idx, 1);
-    recomputeDerivedStats();
-    state.assignEditMode = false;
-    state.page = 'class';
-    renderTeacher();
-    showToast('Đã xóa bài tập!');
-  } catch (e) {
-    showToast('Lỗi xóa bài tập: ' + e.message);
-  }
+function deleteAssignment(assignId) {
+  pushDraftOp({ action: 'delete', id: String(assignId) });
+  state.assignEditMode = false;
+  state.page = 'class';
+  renderTeacher();
+  showToast('Đã đưa bài tập vào danh sách Chờ xóa (chưa lưu lên hệ thống).');
 }
 
-async function saveAssignmentEdits(assignId) {
-  const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
+function saveAssignmentEdits(assignId) {
+  const effectiveAll = getEffectiveAssignments();
+  const a = effectiveAll.find(x => String(x.id) === String(assignId));
   if (!a) return;
   const tEl = document.getElementById('assignEditTitle');
   const cEl = document.getElementById('assignEditContent');
-  if (tEl && tEl.value.trim()) a.title = tEl.value.trim();
+  const newTitle = (tEl && tEl.value.trim()) ? tEl.value.trim() : a.title;
+  let newContentText = a.contentText || '';
   let questions = getQuestionsForAssignment(a).map(q => ({ ...q }));
   if (cEl) {
-    a.contentText = cEl.value;
+    newContentText = cEl.value;
     const parsed = parseWordWorksheet(cEl.value);
     if (parsed.length > 0) {
       questions = parsed;
@@ -1658,19 +1955,14 @@ async function saveAssignmentEdits(assignId) {
     const p = document.getElementById('eq-p-' + q.id);
     if (p) q.prompt = p.value;
   });
-  a.questions = questions;
-  try {
-    await updateAssignment(assignId, {
-      title: a.title,
-      contentText: a.contentText || '',
-      questions
-    });
-    state.assignEditMode = false;
-    showToast('Đã lưu thay đổi bài tập!');
-    renderTeacher();
-  } catch (e) {
-    showToast('Lỗi lưu bài tập: ' + e.message);
-  }
+  pushDraftOp({
+    action: 'edit',
+    id: String(assignId),
+    data: { title: newTitle, contentText: newContentText, questions }
+  });
+  state.assignEditMode = false;
+  showToast('Đã lưu nháp chỉnh sửa! Bấm "Lưu & Đẩy lên hệ thống" ở trang lớp để cập nhật.');
+  renderTeacher();
 }
 
 function setAtt(stuId, status) {
@@ -1851,6 +2143,7 @@ async function runExcelImport(clsId) {
 }
 
 function renderStudent() {
+  saveNavState();
   const root = document.getElementById('studentView');
   const stu = state.currentStudent || { name: state.userName, classId: '', subs: [] };
   const cls = CLASSES.find(c => c.id === stu.classId) || { name: stu.classId || 'Lớp của tôi' };
@@ -1878,22 +2171,30 @@ function renderStudent() {
           ${ASSIGNMENTS.length === 0 ? '<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">Chưa có bài tập nào được giao cho lớp bạn.</div>' : ASSIGNMENTS.map(a => {
             const isShadow = (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow');
             const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
+            const maxAtt = Number(a.maxAttempts) || 3;
+            const usedAtt = sub ? (Number(sub.attemptsCount) || 1) : 0;
+            const isLocked = !!(sub && (sub.locked || usedAtt >= maxAtt));
+            const statusText = isLocked ? (usedAtt >= maxAtt && !sub?.locked ? 'Hết lượt' : 'Đã nộp - Đã khóa') : (a.open !== false ? 'Đang mở' : 'Đã đóng');
+            const statusCls = isLocked ? 'bg-slate-100 text-slate-600' : (a.open !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400');
             return `
               <div onclick="${sub ? `reviewSubmittedWork('${a.id}')` : (isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`)}" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-5 hover:border-blue-500 transition flex flex-col justify-between">
                 <div>
                   <div class="flex items-center justify-between gap-2 mb-3">
                     <span class="px-2 py-0.5 rounded ${isShadow ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'} text-[11px] font-medium">${isShadow ? 'Nghe &amp; Shadowing' : 'Trắc nghiệm &amp; Điền từ'}</span>
-                    ${sub
-                      ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold tabular-nums">Đã nộp · ${sub.score}</span>`
-                      : `<span class="text-[11px] font-medium ${a.open !== false ? 'text-emerald-600' : 'text-slate-400'}">${a.open !== false ? 'Đang mở' : 'Đã đóng'}</span>`}
+                    <span class="px-2 py-0.5 rounded text-[11px] font-medium ${statusCls}">${statusText}</span>
                   </div>
                   <h2 class="text-sm font-semibold text-slate-900">${a.title}</h2>
-                  <p class="text-xs text-slate-500 mt-1">Hạn nộp: ${a.due || '—'}</p>
+                  <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500">
+                    <span>Hạn nộp: ${a.due || '—'}</span>
+                    <span>·</span>
+                    <span class="font-medium text-slate-700 tabular-nums">Lượt làm: ${usedAtt} / ${maxAtt}</span>
+                    ${sub ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold tabular-nums">${sub.score}</span>` : ''}
+                  </div>
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium">
                   ${sub ? `
-                    <span class="text-blue-600">Xem lại bài đã làm →</span>
-                    <button type="button" onclick="event.stopPropagation();${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">Làm lại</button>
+                    <span class="text-blue-600">${isLocked ? 'Xem lại kết quả &amp; Đáp án →' : 'Xem lại bài đã làm →'}</span>
+                    ${!isLocked ? `<button type="button" onclick="event.stopPropagation();${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">Làm lại</button>` : ''}
                   ` : `<span class="text-blue-600">${isShadow ? 'Luyện tập →' : 'Vào làm bài →'}</span>`}
                 </div>
               </div>
@@ -1955,6 +2256,12 @@ function renderStudent() {
   if (state.stuPageMode === 'exam') {
     const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
     const questions = getActiveExamQuestions();
+    const existingExamSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(assign?.id));
+    const maxExamAtt = Number(assign?.maxAttempts) || 3;
+    const usedExamAtt = existingExamSub ? (Number(existingExamSub.attemptsCount) || 1) : 0;
+    const isExamLocked = !!(existingExamSub && (existingExamSub.locked || usedExamAtt >= maxExamAtt));
+    const isReadOnly = state.examSubmitted || isExamLocked;
+
     bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${assign ? assign.title : 'Làm bài tập'}</span>`;
     const answeredCount = questions.filter(q => (state.examAnswers[q.id] || '').trim() !== '').length;
     const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
@@ -1963,28 +2270,35 @@ function renderStudent() {
     questions.forEach(q => { if (q.ans && (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase()) rightCount++; });
 
     const visibleQuestions = questions.filter(q => {
-      if (!state.examSubmitted || state.examFilter === 'all') return true;
+      if (!isReadOnly || state.examFilter === 'all') return true;
       const ok = q.ans ? (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase() : false;
       return state.examFilter === 'right' ? ok : !ok;
     });
 
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 bg-white rounded-lg border border-slate-200 px-5 py-3 mb-5">
-        <span class="font-semibold text-sm text-slate-900">${assign ? assign.title : 'Bài tập'} (${questions.length} câu)</span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="font-semibold text-sm text-slate-900">${assign ? assign.title : 'Bài tập'} (${questions.length} câu)</span>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium tabular-nums">Lượt làm: ${usedExamAtt} / ${maxExamAtt}</span>
+          ${isExamLocked ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">Đã nộp - Đã khóa</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-medium">Đang mở</span>'}
+        </div>
         <div class="flex items-center gap-4 text-xs">
           <span class="text-slate-500 tabular-nums">Đã làm: <strong>${answeredCount}/${questions.length}</strong></span>
           <span id="examTimerText" class="font-semibold text-slate-700 tabular-nums">${mins}:${secs}</span>
         </div>
       </div>
 
-      ${state.examSubmitted ? `
+      ${isReadOnly ? `
         <div class="bg-white rounded-lg border border-slate-200 p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div class="text-base font-semibold text-slate-900">Điểm của bạn: <span class="text-blue-600 tabular-nums">${((rightCount/Math.max(1,questions.length))*10).toFixed(1)} / 10</span> (${rightCount}/${questions.length} câu đúng)</div>
+          <div>
+            <div class="text-base font-semibold text-slate-900">Điểm của bạn: <span class="text-blue-600 tabular-nums">${((rightCount/Math.max(1,questions.length))*10).toFixed(1)} / 10</span> (${rightCount}/${questions.length} câu đúng)</div>
+            ${isExamLocked ? '<div class="text-xs text-slate-500 mt-1">Bài tập đã được nộp và khóa. Bạn đang ở chế độ xem lại kết quả &amp; Đáp án.</div>' : ''}
+          </div>
           <div class="flex gap-2 text-xs">
             <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='all'?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">Tất cả</button>
             <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-700'}">Đúng</button>
             <button type="button" onclick="state.examFilter='wrong';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='wrong'?'bg-rose-600 text-white':'bg-slate-100 text-slate-700'}">Sai</button>
-            <button type="button" onclick="startExam('${assign ? assign.id : ''}');" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>
+            ${!isExamLocked ? `<button type="button" onclick="startExam('${assign ? assign.id : ''}');" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>` : ''}
           </div>
         </div>
       ` : ''}
@@ -1993,22 +2307,22 @@ function renderStudent() {
         <div class="lg:col-span-8 space-y-3">
           ${visibleQuestions.map(q => {
             const val = state.examAnswers[q.id] || '';
-            const ok = state.examSubmitted && q.ans && val.trim().toLowerCase() === q.ans.toLowerCase();
+            const ok = isReadOnly && q.ans && val.trim().toLowerCase() === q.ans.toLowerCase();
             return `
-              <div id="qcard-${q.id}" class="bg-white rounded-lg border ${state.examSubmitted ? (ok ? 'border-emerald-300' : 'border-rose-300') : 'border-slate-200'} p-4">
+              <div id="qcard-${q.id}" class="bg-white rounded-lg border ${isReadOnly ? (ok ? 'border-emerald-300' : 'border-rose-300') : 'border-slate-200'} p-4">
                 <div class="flex justify-between items-center mb-2">
                   <span class="text-xs font-semibold text-slate-500">Câu ${q.id}</span>
-                  ${state.examSubmitted ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : 'Sai' + (q.ans ? ' (Đáp án: '+q.ans+')' : '')}</span>` : ''}
+                  ${isReadOnly ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : 'Sai' + (q.ans ? ' (Đáp án: '+q.ans+')' : '')}</span>` : ''}
                 </div>
                 <div class="text-sm font-medium text-slate-900 mb-3">${q.prompt}</div>
                 ${q.passage ? `<div class="mb-3 p-3 rounded bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">${escapeHtml(q.passage)}</div>` : ''}
                 ${q.type === 'fill' ? `
-                  <input type="text" ${state.examSubmitted ? 'disabled' : ''} value="${escapeHtml(val)}" oninput="state.examAnswers[${q.id}]=this.value;updateExamNav();" placeholder="Nhập đáp án..." class="w-full sm:w-64 px-3 py-1.5 rounded border border-slate-300 text-sm" />
+                  <input type="text" ${isReadOnly ? 'disabled' : ''} value="${escapeHtml(val)}" oninput="state.examAnswers[${q.id}]=this.value;updateExamNav();" placeholder="Nhập đáp án..." class="w-full sm:w-64 px-3 py-1.5 rounded border border-slate-300 text-sm" />
                 ` : q.type === 'choice' ? `
                   <div class="flex flex-wrap gap-2">
                     ${(q.opts || []).map(opt => {
                       const picked = val === opt;
-                      return `<button type="button" ${state.examSubmitted ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${opt.replace(/'/g, "\\'")}';renderStudent();" class="px-3.5 py-1.5 rounded border text-xs font-medium transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-200 hover:bg-slate-50 text-slate-700'}">${opt}</button>`;
+                      return `<button type="button" ${isReadOnly ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${opt.replace(/'/g, "\\'")}';renderStudent();" class="px-3.5 py-1.5 rounded border text-xs font-medium transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900' : 'border-slate-200 hover:bg-slate-50 text-slate-700'}">${opt}</button>`;
                     }).join('')}
                   </div>
                 ` : `
@@ -2016,11 +2330,11 @@ function renderStudent() {
                     ${(q.opts || []).map(opt => {
                       const code = opt.charAt(0);
                       const picked = val === code;
-                      return `<button type="button" ${state.examSubmitted ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${code}';renderStudent();" class="text-left px-3 py-2 rounded border text-xs transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900 font-medium' : 'border-slate-200 hover:bg-slate-50'}">${opt}</button>`;
+                      return `<button type="button" ${isReadOnly ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${code}';renderStudent();" class="text-left px-3 py-2 rounded border text-xs transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900 font-medium' : 'border-slate-200 hover:bg-slate-50'}">${opt}</button>`;
                     }).join('')}
                   </div>
                 `}
-                ${state.examSubmitted && q.explain ? `<div class="mt-2.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded">${q.explain}</div>` : ''}
+                ${isReadOnly && q.explain ? `<div class="mt-2.5 text-xs text-slate-600 bg-slate-50 px-3 py-2 rounded">${q.explain}</div>` : ''}
               </div>
             `;
           }).join('')}
@@ -2031,12 +2345,12 @@ function renderStudent() {
           <div id="examGridBtns" class="grid grid-cols-5 gap-1.5 mb-4">
             ${questions.map(q => {
               const has = (state.examAnswers[q.id] || '').trim() !== '';
-              const ok = state.examSubmitted && (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase();
-              const clsBtn = state.examSubmitted ? (ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : (has ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700');
+              const ok = isReadOnly && (state.examAnswers[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase();
+              const clsBtn = isReadOnly ? (ok ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : (has ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700');
               return `<button type="button" onclick="document.getElementById('qcard-${q.id}')?.scrollIntoView({behavior:'smooth',block:'center'});" class="py-1.5 rounded text-xs font-semibold ${clsBtn}">${q.id}</button>`;
             }).join('')}
           </div>
-          ${!state.examSubmitted ? `<button type="button" onclick="submitExam()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Nộp bài &amp; Chấm điểm</button>` : ''}
+          ${!isReadOnly ? `<button type="button" onclick="submitExam()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Nộp bài &amp; Chấm điểm</button>` : ''}
         </div>
       </div>
     `;
@@ -2044,6 +2358,11 @@ function renderStudent() {
   }
 
   const activeShadowAssign = ASSIGNMENTS.find(a => String(a.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
+  const existingShadowSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(activeShadowAssign?.id));
+  const maxShadowAtt = Number(activeShadowAssign?.maxAttempts) || 3;
+  const usedShadowAtt = existingShadowSub ? (Number(existingShadowSub.attemptsCount) || 1) : 0;
+  const isShadowLocked = !!(existingShadowSub && (existingShadowSub.locked || usedShadowAtt >= maxShadowAtt));
+
   const activeLines = getShadowingLinesForAssignment(activeShadowAssign);
   if (state.shadowIdx >= activeLines.length) state.shadowIdx = 0;
   const shadowAudioSrc = activeShadowAssign ? (activeShadowAssign.audioDataUrl || activeShadowAssign.audioFile || activeShadowAssign.audioUrl || '') : '';
@@ -2055,9 +2374,14 @@ function renderStudent() {
   root.innerHTML = `
     <div class="max-w-5xl">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 class="text-lg font-semibold text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening: Dealing with a Clogged Toilet'}</h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-lg font-semibold text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening: Dealing with a Clogged Toilet'}</h1>
+          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium tabular-nums">Lượt làm: ${usedShadowAtt} / ${maxShadowAtt}</span>
+          ${isShadowLocked ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">Đã nộp - Đã khóa</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-medium">Đang mở</span>'}
+        </div>
         ${shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')) ? `<audio controls src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
       </div>
+      ${isShadowLocked ? '<div class="mb-4 p-3 rounded-md bg-slate-100 border border-slate-200 text-xs text-slate-700">Bài tập đã nộp và đã khóa. Bạn đang ở chế độ <strong>Xem lại kết quả &amp; Đáp án</strong>.</div>' : ''}
       <div class="flex border-b border-slate-200 mb-5">
         <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='dictation' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Dictation</button>
         <button type="button" onclick="state.shadowTab='transcript';renderStudent();" class="px-4 py-2 text-xs font-semibold border-b-2 transition ${state.shadowTab==='transcript' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Full transcript</button>
@@ -2084,13 +2408,13 @@ function renderStudent() {
             <span class="text-[11px] text-slate-500 tabular-nums">Audio mẫu</span>
           </div>
 
-          <textarea rows="3" oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600">${dVal}</textarea>
+          <textarea rows="3" ${isShadowLocked ? 'disabled' : ''} oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600 disabled:bg-slate-50">${dVal}</textarea>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
-            <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=SHADOWING_LINES_REF[${state.shadowIdx}].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
-            <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border ${state.speechListening ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-300 hover:bg-slate-50 text-slate-700'} text-xs font-medium">${state.speechListening ? 'Đang nghe giọng đọc...' : 'Thu âm đọc theo'}</button>
-            <button type="button" onclick="submitShadowingWork()" class="ml-auto px-4 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Nộp bài</button>
+            <button type="button" ${isShadowLocked ? 'disabled' : ''} onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium disabled:opacity-40">Check</button>
+            <button type="button" ${isShadowLocked ? 'disabled' : ''} onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=SHADOWING_LINES_REF[${state.shadowIdx}].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 disabled:opacity-40">Skip</button>
+            <button type="button" ${isShadowLocked ? 'disabled' : ''} onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border ${state.speechListening ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-300 hover:bg-slate-50 text-slate-700'} text-xs font-medium disabled:opacity-40">${state.speechListening ? 'Đang nghe giọng đọc...' : 'Thu âm đọc theo'}</button>
+            ${!isShadowLocked ? `<button type="button" onclick="submitShadowingWork()" class="ml-auto px-4 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Nộp bài</button>` : '<span class="ml-auto text-xs font-semibold text-slate-500">Đã khóa</span>'}
           </div>
 
           ${(dChecked || state.speechResults[cur.id]) ? (() => {
@@ -2258,10 +2582,23 @@ function updateExamNav() {
 }
 
 async function submitExam() {
+  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
+  const stu = state.currentStudent;
+  const subId = stu ? `${stu.id}_${assign ? assign.id : 'exam'}` : '';
+  const existingSub = subId ? SUBMISSIONS.find(x => String(x.id) === subId) : null;
+  const maxAtt = Number(assign?.maxAttempts) || 3;
+  const prevAtt = existingSub ? (Number(existingSub.attemptsCount) || 1) : 0;
+  if (existingSub && (existingSub.locked || prevAtt >= maxAtt)) {
+    showToast('Bài tập này đã nộp và đã khóa!');
+    return;
+  }
+  if (!confirm('Sau khi nộp bài sẽ khóa và không thể làm lại. Bạn chắc chắn muốn nộp?')) {
+    return;
+  }
+
   clearInterval(state.examTimerRef);
   state.examSubmitted = true;
 
-  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
   const questions = getActiveExamQuestions();
   let rightCount = 0;
   let blankCount = 0;
@@ -2291,9 +2628,7 @@ async function submitExam() {
   }
   const flagStr = flags.join(' · ');
 
-  const stu = state.currentStudent;
   if (stu) {
-    const subId = `${stu.id}_${assign ? assign.id : 'exam'}`;
     const subDoc = {
       id: subId,
       assignmentId: assign ? String(assign.id) : 'exam',
@@ -2307,7 +2642,9 @@ async function submitExam() {
       duration: `${mins}:${secs}`,
       durationSeconds: state.examSeconds,
       flag: flagStr,
-      answers: compactAnswers
+      answers: compactAnswers,
+      attemptsCount: Math.min(maxAtt, prevAtt + 1),
+      locked: true
     };
     try {
       await saveSubmission(subDoc);
@@ -2455,6 +2792,21 @@ async function startSpeechShadowing(lineId, expectedText) {
 }
 
 async function submitShadowingWork() {
+  const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
+  const stu = state.currentStudent;
+  const stuId = stu ? String(stu.id) : 'guest';
+  const subId = `${stuId}_${activeShadowAssign ? activeShadowAssign.id : 'shadow'}`;
+  const existingSub = SUBMISSIONS.find(x => String(x.id) === subId);
+  const maxAtt = Number(activeShadowAssign?.maxAttempts) || 3;
+  const prevAtt = existingSub ? (Number(existingSub.attemptsCount) || 1) : 0;
+  if (existingSub && (existingSub.locked || prevAtt >= maxAtt)) {
+    showToast('Bài tập này đã nộp và đã khóa!');
+    return;
+  }
+  if (!confirm('Sau khi nộp bài sẽ khóa và không thể làm lại. Bạn chắc chắn muốn nộp?')) {
+    return;
+  }
+
   if (activeRecorderStopFn) {
     try { activeRecorderStopFn(); } catch (_) {}
   }
@@ -2463,12 +2815,7 @@ async function submitShadowingWork() {
     activeRecorderStopPromise = null;
   }
 
-  const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
   const activeLines = getShadowingLinesForAssignment(activeShadowAssign);
-  const stu = state.currentStudent;
-  const stuId = stu ? String(stu.id) : 'guest';
-  const subId = `${stuId}_${activeShadowAssign ? activeShadowAssign.id : 'shadow'}`;
-  const existingSub = SUBMISSIONS.find(x => String(x.id) === subId);
   const prevDetailsMap = {};
   if (existingSub && Array.isArray(existingSub.lineDetails)) {
     existingSub.lineDetails.forEach(item => { prevDetailsMap[item.id] = item; });
@@ -2522,7 +2869,9 @@ async function submitShadowingWork() {
       title: activeShadowAssign ? activeShadowAssign.title : 'Listening & Shadowing',
       score: `${finalScore}/10`,
       scoreNum,
-      lineDetails
+      lineDetails,
+      attemptsCount: Math.min(maxAtt, prevAtt + 1),
+      locked: true
     };
     try {
       await saveSubmission(subDoc);
@@ -2535,6 +2884,7 @@ async function submitShadowingWork() {
       return;
     }
   }
+  renderStudent();
   showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
 }
 
@@ -2668,7 +3018,31 @@ function readFileAsDataUrl(file) {
   });
 }
 
-function openSingleClassPushModal(clsId, weekName) {
+function openAddSessionModal(weekName) {
+  const existing = state.customWeekSessions[weekName] || [];
+  const nextNum = existing.length + 2;
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thêm buổi học · ${weekName}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <input id="newSessionName" type="text" value="Buổi ${nextNum}" placeholder="VD: Buổi 2 (Thứ 4)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmAddSession('${weekName}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Thêm buổi</button></div>
+  `);
+}
+
+function confirmAddSession(weekName) {
+  const sn = (document.getElementById('newSessionName')?.value || '').trim();
+  if (!sn) return;
+  if (!state.customWeekSessions[weekName]) state.customWeekSessions[weekName] = [];
+  if (!state.customWeekSessions[weekName].includes(sn)) {
+    state.customWeekSessions[weekName].push(sn);
+  }
+  state.expandedWeeks[weekName] = true;
+  closeModal();
+  renderTeacher();
+  showToast('Đã thêm ' + sn + '!');
+}
+
+function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
+  const defaultSession = sessionName || 'Buổi 1';
   openModal(`
     <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho ${clsId}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
     <div class="space-y-3 mb-4">
@@ -2677,6 +3051,16 @@ function openSingleClassPushModal(clsId, weekName) {
         <select id="spType" onchange="togglePushTypeFields()" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
           <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
           <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <input id="spSession" type="text" value="${defaultSession}" placeholder="Buổi học (VD: Buổi 1)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+        <select id="spMaxAttempts" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
+          <option value="1">Giới hạn: 1 lượt</option>
+          <option value="2">Giới hạn: 2 lượt</option>
+          <option value="3" selected>Giới hạn: 3 lượt (Mặc định)</option>
+          <option value="4">Giới hạn: 4 lượt</option>
+          <option value="5">Giới hạn: 5 lượt</option>
         </select>
       </div>
       <input id="spTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
@@ -2690,7 +3074,7 @@ function openSingleClassPushModal(clsId, weekName) {
         <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive (để trống = giọng đọc tự động)..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs bg-white" />
       </div>
     </div>
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Giao bài</button></div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Thêm vào nháp</button></div>
   `);
 }
 
@@ -2698,6 +3082,8 @@ async function confirmSingleClassPush(clsId) {
   const t = document.getElementById('spTitle').value.trim() || 'Bài tập mới';
   const w = document.getElementById('spWeek').value;
   const tp = document.getElementById('spType').value;
+  const sessionName = (document.getElementById('spSession')?.value || '').trim() || 'Buổi 1';
+  const maxAttempts = Number(document.getElementById('spMaxAttempts')?.value) || 3;
   const wordInput = document.getElementById('spDocxFile')?.files?.[0];
   const audioInput = document.getElementById('spAudioFile')?.files?.[0];
   const audioLink = (document.getElementById('spAudioLink')?.value || '').trim();
@@ -2728,6 +3114,8 @@ async function confirmSingleClassPush(clsId) {
     const newAssign = {
       id: String(Date.now()),
       week: w,
+      sessionName,
+      maxAttempts,
       classIds: [clsId],
       type: tp,
       title: t,
@@ -2742,13 +3130,22 @@ async function confirmSingleClassPush(clsId) {
       questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
       lines: tp === 'Nghe & Shadowing' ? (parsedLines.length > 0 ? parsedLines : DEFAULT_SHADOWING_LINES) : []
     };
-    await createAssignment(newAssign);
-    ASSIGNMENTS.unshift(newAssign);
-    state.expandedWeeks[w] = true;
-    recomputeDerivedStats();
-    closeModal();
-    renderTeacher();
-    showToast('Đã giao bài!');
+
+    if (state.page === 'class' && state.classSection === 'assignments') {
+      pushDraftOp({ action: 'add', id: newAssign.id, data: newAssign });
+      state.expandedWeeks[w] = true;
+      closeModal();
+      renderTeacher();
+      showToast('Đã thêm bài vào danh sách nháp! Bấm "Lưu & Đẩy lên hệ thống" để hoàn tất.');
+    } else {
+      await createAssignment(newAssign);
+      ASSIGNMENTS.unshift(newAssign);
+      state.expandedWeeks[w] = true;
+      recomputeDerivedStats();
+      closeModal();
+      renderTeacher();
+      showToast('Đã giao bài!');
+    }
   } catch (e) {
     showToast('Lỗi giao bài: ' + e.message);
   }
@@ -2759,10 +3156,20 @@ function openMultiPushModal() {
     <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho nhiều lớp</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
     <div class="space-y-3 mb-4">
       <input id="mpTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <select id="mpType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-        <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
-        <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
-      </select>
+      <div class="grid grid-cols-3 gap-2">
+        <select id="mpType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
+          <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
+          <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
+        </select>
+        <input id="mpSession" type="text" value="Buổi 1" placeholder="Buổi học..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
+        <select id="mpMaxAttempts" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
+          <option value="1">1 lượt</option>
+          <option value="2">2 lượt</option>
+          <option value="3" selected>3 lượt (Mặc định)</option>
+          <option value="4">4 lượt</option>
+          <option value="5">5 lượt</option>
+        </select>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
         <label class="block"><span class="text-slate-600 block mb-1">Upload file đề (Word/PDF):</span><input id="mpWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="w-full text-xs" /></label>
         <label class="block"><span class="text-slate-600 block mb-1">Upload audio mẫu (MP3/WAV):</span><input id="mpAudioInput" type="file" accept="audio/*" class="w-full text-xs" /></label>
@@ -2776,6 +3183,8 @@ function openMultiPushModal() {
 async function confirmMultiPush() {
   const t = document.getElementById('mpTitle').value.trim() || 'Bài tập mới';
   const tp = document.getElementById('mpType').value;
+  const sessionName = (document.getElementById('mpSession')?.value || '').trim() || 'Buổi 1';
+  const maxAttempts = Number(document.getElementById('mpMaxAttempts')?.value) || 3;
   const ids = Array.from(document.querySelectorAll('.mp-cls:checked')).map(x => x.value);
   if (ids.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
   const wordInput = document.getElementById('mpWordInput')?.files?.[0];
@@ -2783,7 +3192,7 @@ async function confirmMultiPush() {
 
   showToast('Đang giao bài...');
   try {
-    let wordFile = 'De-bai.docx', contentText = '', audioFile = audioInput ? audioInput.name : '';
+    let wordFile = 'De-bai.docx', contentText = '', audioFile = '';
     if (wordInput) {
       const parsed = await extractDocxText(wordInput);
       wordFile = parsed.name;
@@ -2803,6 +3212,8 @@ async function confirmMultiPush() {
     const newAssign = {
       id: String(Date.now()),
       week: WEEKS_LIST[0],
+      sessionName,
+      maxAttempts,
       classIds: ids,
       type: tp,
       title: t,
@@ -3014,6 +3425,12 @@ Object.assign(window, {
   kickStudent,
   openCreateWeekModal,
   confirmCreateWeek,
+  openAddSessionModal,
+  confirmAddSession,
+  undoDraftAction,
+  discardDraftChanges,
+  commitDraftChanges,
+  restoreDeletedDraft,
   openProfileModal,
   saveProfile,
   togglePushTypeFields,
@@ -3058,7 +3475,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795852989').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795934790').catch(() => {});
 }
 </script>
 </body>
