@@ -124,7 +124,8 @@ export function subscribeTeacherCollections({
   onClasses,
   onStudents,
   onAssignments,
-  onSubmissions
+  onSubmissions,
+  onLibrary
 }) {
   const unsubs = [];
   if (onPending) {
@@ -150,6 +151,11 @@ export function subscribeTeacherCollections({
   if (onSubmissions) {
     unsubs.push(onSnapshot(collection(db, 'submissions'), (snap) => {
       onSubmissions(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }));
+  }
+  if (onLibrary) {
+    unsubs.push(onSnapshot(collection(db, 'shared_library'), (snap) => {
+      onLibrary(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     }));
   }
   return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
@@ -183,6 +189,7 @@ export async function loadTeacherPortalData() {
     attendanceSnap,
     pendingSnap,
     staffSnap,
+    librarySnap,
     settingsSnap
   ] = await Promise.all([
     getDocs(collection(db, 'levels')),
@@ -193,6 +200,7 @@ export async function loadTeacherPortalData() {
     getDocs(collection(db, 'attendance')),
     getDocs(collection(db, 'pending_students')),
     getDocs(collection(db, 'staff_permissions')),
+    getDocs(collection(db, 'shared_library')),
     getDoc(doc(db, 'settings', 'general'))
   ]);
 
@@ -216,6 +224,7 @@ export async function loadTeacherPortalData() {
     attendance: attendanceSnap.docs.map(d => ({ id: d.id, ...d.data() })),
     pendingStudents: pendingSnap.docs.map(d => ({ id: d.id, ...d.data() })),
     staffPermissions,
+    sharedLibrary: librarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
     settings: settingsSnap.exists() ? settingsSnap.data() : null
   };
 }
@@ -362,6 +371,20 @@ export async function deleteSubmissionsByAssignment(assignId) {
   const q = query(collection(db, 'submissions'), where('assignmentId', '==', String(assignId)));
   const snap = await getDocs(q);
   await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+}
+
+export async function saveLibraryItem(item) {
+  const idStr = String(item.id);
+  await setDoc(doc(db, 'shared_library', idStr), {
+    ...item,
+    id: idStr,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+  return idStr;
+}
+
+export async function deleteLibraryItem(itemId) {
+  await deleteDoc(doc(db, 'shared_library', String(itemId)));
 }
 
 export async function saveSubmission(sub) {

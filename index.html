@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
-  <link rel="manifest" href="./manifest.json?v=1795937408" />
+  <link rel="manifest" href="./manifest.json?v=1795940788" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -181,10 +181,12 @@ import {
   updateAssignment,
   deleteAssignment as deleteAssignmentDoc,
   deleteSubmissionsByAssignment,
+  saveLibraryItem,
+  deleteLibraryItem,
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795937408';
+} from './firebase-service.js?v=1795940788';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -238,6 +240,7 @@ let ASSIGNMENTS = [];
 let STUDENTS = [];
 let SUBMISSIONS = [];
 let ATTENDANCE_DOCS = [];
+let SHARED_LIBRARY = [];
 
 let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
@@ -262,6 +265,11 @@ let state = {
   draftHistory: [],
   analyticsWeekFilter: 'CURRENT',
   analyticsSessionFilter: 'ALL',
+  pendingTab: 'students',
+  pendingClassFilter: 'ALL',
+  pendingStuSearch: '',
+  inlineAddRows: [],
+  inlineStaffAdd: false,
   stuSearch: '', stuPage: 1, stuPerPage: 5,
   attDate: TODAY_STR,
   tierFilter: null,
@@ -815,6 +823,7 @@ async function resolveUserSession(user) {
       ATTENDANCE_DOCS = data.attendance;
       PENDING_STUDENTS = data.pendingStudents;
       STAFF_PERMISSIONS = data.staffPermissions;
+      SHARED_LIBRARY = data.sharedLibrary || [];
       if (data.settings) {
         if (data.settings.phone) TEACHER_CONTACT.phone = data.settings.phone;
         if (data.settings.autoDeleteAudioDays) TEACHER_CONTACT.autoDeleteAudioDays = data.settings.autoDeleteAudioDays;
@@ -899,6 +908,10 @@ async function resolveUserSession(user) {
         onSubmissions: (list) => {
           SUBMISSIONS = list;
           recomputeDerivedStats();
+          if (!state.previewStudent) renderTeacher();
+        },
+        onLibrary: (list) => {
+          SHARED_LIBRARY = list;
           if (!state.previewStudent) renderTeacher();
         }
       });
@@ -1120,10 +1133,10 @@ function renderTeacher() {
     {
       group: 'Quản lý',
       items: [
-        { id: 'overview', label: 'Level & Lớp học', icon: NAV_ICONS.layers },
+        { id: 'overview', label: 'Lớp học', icon: NAV_ICONS.layers },
         { id: 'monitor', label: 'Giám sát các lớp', icon: NAV_ICONS.grid },
         ...(isAdm ? [{ id: 'pending', label: 'Học viên & Duyệt lớp', icon: NAV_ICONS.users, badge: PENDING_STUDENTS.length }] : []),
-        { id: 'library', label: 'Kho bài tập mẫu', icon: NAV_ICONS.folder }
+        { id: 'library', label: 'Kho bài tập chung', icon: NAV_ICONS.folder }
       ]
     },
     ...(isAdm ? [{
@@ -1135,7 +1148,7 @@ function renderTeacher() {
 
   const bc = document.getElementById('topBreadcrumb');
   if (state.page === 'overview') {
-    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập mẫu', settings: 'Phân quyền Gmail' };
+    const labels = { overview: 'Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập chung', settings: 'Phân quyền Gmail' };
     bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.topTab] || 'Tổng quan'}</span>`;
   }
 
@@ -1188,79 +1201,145 @@ function renderTeacher() {
   }
 
   if (state.page === 'overview' && state.topTab === 'pending') {
+    const filteredAllStu = STUDENTS.filter(s => {
+      if (state.pendingClassFilter !== 'ALL' && s.classId !== state.pendingClassFilter) return false;
+      if (state.pendingStuSearch) {
+        const q = state.pendingStuSearch.toLowerCase();
+        if (!(s.name || '').toLowerCase().includes(q) && !(s.email || '').toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
-        <div>
-          <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Học viên &amp; Duyệt vào lớp</h1>
-          <p class="text-sm text-slate-500 mt-0.5">Thêm học viên trực tiếp (Tên, SĐT, Gmail, Lớp), Import Excel hoặc duyệt đơn tự đăng ký</p>
+        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Học viên &amp; Duyệt lớp</h1>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openExcelImportModal('${state.pendingClassFilter !== 'ALL' ? state.pendingClassFilter : (CLASSES[0]?.id || 'A1')}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">Import Excel / CSV</button>
+          ${state.pendingTab === 'students' ? `<button type="button" onclick="addInlineStudentRow()" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">+ Thêm học viên</button>` : ''}
         </div>
-        <button type="button" onclick="openExcelImportModal('${CLASSES[0]?.id || 'A1'}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">Import từ Excel / CSV</button>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <div class="text-sm font-semibold uppercase tracking-wider text-slate-500">Thêm học viên bằng tay</div>
-          <input id="manName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="manPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="manEmail" type="email" placeholder="Gmail học viên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="manClass" type="text" list="classSuggest" placeholder="Chọn lớp có sẵn hoặc gõ tên lớp mới..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white" />
-          <datalist id="classSuggest">${CLASSES.map(c => `<option value="${c.name}">`).join('')}</datalist>
-          <button type="button" onclick="addManualStudent()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Thêm &amp; Đẩy vào lớp</button>
-        </div>
+      <div class="flex border-b border-slate-200 mb-4 gap-1">
+        <button type="button" onclick="state.pendingTab='students';renderTeacher();" class="px-4 py-2 text-sm font-semibold border-b-2 transition ${state.pendingTab==='students' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}">Danh sách học viên (${STUDENTS.length})</button>
+        <button type="button" onclick="state.pendingTab='pending';renderTeacher();" class="px-4 py-2 text-sm font-semibold border-b-2 transition ${state.pendingTab==='pending' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'}">Chờ duyệt (${PENDING_STUDENTS.length})</button>
+      </div>
 
-        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 border-b border-slate-200 text-sm font-semibold text-slate-700">Danh sách tự đăng ký chờ duyệt (${PENDING_STUDENTS.length})</div>
+      ${state.pendingTab === 'students' ? `
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select onchange="state.pendingClassFilter=this.value;renderTeacher();" class="px-3 py-1.5 rounded-md border border-slate-300 text-sm bg-white">
+                <option value="ALL" ${state.pendingClassFilter==='ALL'?'selected':''}>Tất cả lớp</option>
+                ${CLASSES.map(c => `<option value="${c.id}" ${state.pendingClassFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+              </select>
+              <input type="text" value="${escapeHtml(state.pendingStuSearch)}" oninput="state.pendingStuSearch=this.value;renderTeacher();" placeholder="Tìm tên hoặc Gmail..." class="px-3 py-1.5 rounded-md border border-slate-300 text-sm w-64 focus:outline-none focus:border-blue-600" />
+            </div>
+            <span class="text-xs text-slate-500 tabular-nums">${filteredAllStu.length} học viên</span>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-                <tr><th class="px-3 py-2.5">Họ tên &amp; Gmail</th><th class="px-3 py-2.5">SĐT</th><th class="px-3 py-2.5">Xếp lớp</th><th class="px-3 py-2.5 text-right whitespace-nowrap">Thao tác</th></tr>
+                <tr><th class="px-4 py-2.5">Họ tên</th><th class="px-4 py-2.5">SĐT</th><th class="px-4 py-2.5">Gmail</th><th class="px-4 py-2.5">Lớp</th><th class="px-4 py-2.5 text-right whitespace-nowrap">Thao tác</th></tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-3 py-3 max-w-[240px]">
-                      <div class="font-medium text-slate-900 break-words">${p.name}</div>
-                      <div class="text-xs text-slate-500 break-all">${p.email}</div>
+                ${state.inlineAddRows.map(r => `
+                  <tr class="bg-blue-50/40">
+                    <td class="px-3 py-2"><input id="in-name-${r.rowId}" type="text" value="${escapeHtml(r.name)}" oninput="updateInlineRow('${r.rowId}','name',this.value)" placeholder="Họ và tên *" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm" /></td>
+                    <td class="px-3 py-2"><input id="in-phone-${r.rowId}" type="tel" value="${escapeHtml(r.phone)}" oninput="updateInlineRow('${r.rowId}','phone',this.value)" placeholder="SĐT / Zalo" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm" /></td>
+                    <td class="px-3 py-2"><input id="in-email-${r.rowId}" type="email" value="${escapeHtml(r.email)}" oninput="updateInlineRow('${r.rowId}','email',this.value)" placeholder="Gmail *" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm" /></td>
+                    <td class="px-3 py-2">
+                      <select id="in-cls-${r.rowId}" onchange="updateInlineRow('${r.rowId}','classId',this.value)" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm">
+                        ${CLASSES.length === 0 ? '<option value="">Chưa có lớp</option>' : CLASSES.map(c => `<option value="${c.id}" ${c.id===r.classId?'selected':''}>${c.name}</option>`).join('')}
+                      </select>
                     </td>
-                    <td class="px-3 py-3 text-slate-600 tabular-nums whitespace-nowrap">${p.phone || '—'}</td>
-                    <td class="px-3 py-3 whitespace-nowrap"><select id="sel-${p.id}" class="px-2 py-1 rounded border border-slate-300 text-sm bg-white max-w-[140px]">${CLASSES.map(c => `<option value="${c.id}" ${c.id===p.targetClass?'selected':''}>${c.name}</option>`).join('')}</select></td>
-                    <td class="px-3 py-3 text-right whitespace-nowrap space-x-1.5"><button type="button" onclick="approvePending('${p.id}')" class="px-3 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-medium">Duyệt</button><button type="button" onclick="rejectPending('${p.id}')" class="px-2.5 py-1 rounded border border-slate-300 hover:border-rose-300 text-rose-600 font-medium">Xóa</button></td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap space-x-1.5">
+                      <button type="button" onclick="saveInlineStudentRow('${r.rowId}')" class="px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu</button>
+                      <button type="button" onclick="removeInlineStudentRow('${r.rowId}')" class="px-2 py-1 rounded border border-slate-300 bg-white text-slate-600 text-xs">×</button>
+                    </td>
+                  </tr>
+                `).join('')}
+                ${filteredAllStu.length === 0 && state.inlineAddRows.length === 0 ? '<tr><td colspan="5" class="p-8 text-center text-slate-400">Chưa có học viên nào.</td></tr>' : filteredAllStu.map(s => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-2.5 font-medium text-slate-900">${s.name}</td>
+                    <td class="px-4 py-2.5 text-slate-600 tabular-nums whitespace-nowrap">${s.phone || '—'}</td>
+                    <td class="px-4 py-2.5 text-slate-600 break-all">${s.email}</td>
+                    <td class="px-4 py-2.5 whitespace-nowrap">
+                      <select onchange="changeStudentClass('${s.id}', this.value)" class="px-2.5 py-1 rounded border border-slate-200 bg-white text-sm">
+                        ${CLASSES.map(c => `<option value="${c.id}" ${c.id===s.classId?'selected':''}>${c.name}</option>`).join('')}
+                      </select>
+                    </td>
+                    <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                      <button type="button" onclick="kickStudent('${s.id}')" class="px-2.5 py-1 rounded border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium">Xóa</button>
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
           </div>
         </div>
-      </div>
+      ` : `
+        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                <tr><th class="px-4 py-2.5">Họ tên &amp; Gmail</th><th class="px-4 py-2.5">SĐT</th><th class="px-4 py-2.5">Xếp lớp</th><th class="px-4 py-2.5 text-right whitespace-nowrap">Thao tác</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-3 max-w-[280px]">
+                      <div class="font-medium text-slate-900 break-words">${p.name}</div>
+                      <div class="text-xs text-slate-500 break-all">${p.email}</div>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600 tabular-nums whitespace-nowrap">${p.phone || '—'}</td>
+                    <td class="px-4 py-3 whitespace-nowrap"><select id="sel-${p.id}" class="px-2.5 py-1 rounded border border-slate-300 text-sm bg-white max-w-[160px]">${CLASSES.map(c => `<option value="${c.id}" ${c.id===p.targetClass?'selected':''}>${c.name}</option>`).join('')}</select></td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5"><button type="button" onclick="approvePending('${p.id}')" class="px-3 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Duyệt</button><button type="button" onclick="rejectPending('${p.id}')" class="px-2.5 py-1 rounded border border-slate-300 hover:border-rose-300 text-rose-600 text-xs font-medium">Xóa</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `}
     `;
     return;
   }
 
   if (state.page === 'overview' && state.topTab === 'library') {
     root.innerHTML = `
-      <div class="flex items-center justify-between mb-5">
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Kho bài tập mẫu</h1>
-        ${isAdm ? `<button type="button" onclick="openMultiPushModal()" class="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">+ Giao cho lớp</button>` : ''}
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Kho bài tập chung</h1>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openLibraryItemModal()" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">+ Tạo bài vào kho</button>
+          ${isAdm ? `<button type="button" onclick="openMultiPushModal()" class="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Giao nhiều lớp</button>` : ''}
+        </div>
       </div>
       <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-            <tr><th class="px-5 py-3">Tên tài liệu</th><th class="px-5 py-3">File đính kèm</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${ASSIGNMENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Chưa có bài tập nào trong kho.</td></tr>' : ASSIGNMENTS.map(a => `
-              <tr class="hover:bg-slate-50/70">
-                <td class="px-5 py-3 font-medium text-slate-900">${a.title}</td>
-                <td class="px-5 py-3 text-blue-600">
-                  ${a.wordUrl ? `<a href="${a.wordUrl}" target="_blank" class="hover:underline">${a.wordFile || 'Tài liệu'}</a>` : (a.wordFile || '—')}
-                  ${a.audioUrl ? ` · <a href="${a.audioUrl}" target="_blank" class="text-violet-600 hover:underline">${a.audioFile || 'Audio'}</a>` : (a.audioFile ? ' · ' + a.audioFile : '')}
-                </td>
-                <td class="px-5 py-3 text-slate-600">${a.type || 'Trắc nghiệm'}</td>
-                <td class="px-5 py-3 text-right"><button type="button" onclick="openMultiPushModal()" class="font-medium text-blue-600 hover:underline">Giao bài</button></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+              <tr><th class="px-5 py-3">Tên bài tập</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">File đính kèm</th><th class="px-5 py-3 text-right whitespace-nowrap">Thao tác</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${SHARED_LIBRARY.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Chưa có bài tập nào trong kho chung. Bấm "+ Tạo bài vào kho" để thêm.</td></tr>' : SHARED_LIBRARY.map(item => `
+                <tr class="hover:bg-slate-50/70">
+                  <td class="px-5 py-3 font-medium text-slate-900">${item.title}</td>
+                  <td class="px-5 py-3 text-slate-600 whitespace-nowrap">${item.type || 'Trắc nghiệm'}</td>
+                  <td class="px-5 py-3 whitespace-nowrap space-x-2">
+                    ${(item.wordFile || item.contentText) ? `<button type="button" onclick="previewLibraryWord('${item.id}')" class="px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium hover:bg-blue-100">File Word</button>` : ''}
+                    ${item.audioFile ? `<a href="${item.audioFile}" target="_blank" class="inline-block px-2.5 py-0.5 rounded bg-violet-50 text-violet-700 text-xs font-medium hover:bg-violet-100">Audio MP3</a>` : ''}
+                    ${!item.wordFile && !item.contentText && !item.audioFile ? '<span class="text-slate-400">—</span>' : ''}
+                  </td>
+                  <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                    <button type="button" onclick="openMultiPushFromLibraryModal('${item.id}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Giao nhiều lớp</button>
+                    <button type="button" onclick="openLibraryItemModal('${item.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">Sửa</button>
+                    <button type="button" onclick="deleteLibraryItemById('${item.id}')" class="px-2.5 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Xóa</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>
     `;
     return;
@@ -1268,64 +1347,60 @@ function renderTeacher() {
 
   if (state.page === 'overview' && state.topTab === 'settings') {
     root.innerHTML = `
-      <div class="mb-5">
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Phân quyền theo Gmail &amp; Hệ thống</h1>
-        <p class="text-sm text-slate-500 mt-0.5">Thêm Gmail giáo viên phụ / trợ giảng và gán lớp được phép quản lý</p>
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Phân quyền Gmail</h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-md px-3 py-1.5">
+            <span class="text-xs font-medium text-slate-500 whitespace-nowrap">Hotline / Zalo hỗ trợ:</span>
+            <input id="cfgPhone" type="text" value="${TEACHER_CONTACT.phone}" class="w-32 text-sm font-medium text-slate-900 focus:outline-none border-b border-slate-200 focus:border-blue-600" />
+            <button type="button" onclick="saveTeacherPhone()" class="px-2.5 py-1 rounded bg-slate-900 text-white text-xs font-medium">Lưu</button>
+          </div>
+          <button type="button" onclick="state.inlineStaffAdd=!state.inlineStaffAdd;renderTeacher();" class="px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">+ Cấp quyền Gmail</button>
+        </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <div class="text-sm font-semibold uppercase tracking-wider text-slate-500">Cấp quyền Gmail mới</div>
-          <input id="permName" type="text" placeholder="Tên hiển thị (VD: Cô Mai)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <input id="permEmail" type="email" placeholder="Gmail (VD: comai@gmail.com)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-          <select id="permRole" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-            <option value="Giáo viên phụ">Giáo viên phụ</option>
-            <option value="Trợ giảng">Trợ giảng (Chấm bài &amp; Điểm danh)</option>
-            <option value="Admin">Admin (Toàn quyền)</option>
-          </select>
-          <div>
-            <div class="text-xs font-medium text-slate-600 mb-1.5">Lớp được phép truy cập:</div>
-            <div class="grid grid-cols-2 gap-1.5">
-              ${CLASSES.map(c => `<label class="flex items-center gap-1.5 text-sm text-slate-700"><input type="checkbox" class="perm-cls accent-blue-600" value="${c.id}" /><span>${c.name}</span></label>`).join('')}
-            </div>
-          </div>
-          <button type="button" onclick="addStaffPermission()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Cấp quyền cho Gmail này</button>
-
-          <div class="pt-4 mt-4 border-t border-slate-100 space-y-3">
-            <div class="text-sm font-semibold uppercase tracking-wider text-slate-500">Cấu hình chung</div>
-            <div>
-              <label class="block text-xs text-slate-600 mb-1">SĐT &amp; Zalo hỗ trợ học viên</label>
-              <div class="flex gap-2">
-                <input id="cfgPhone" type="text" value="${TEACHER_CONTACT.phone}" class="flex-1 px-3 py-1.5 rounded border border-slate-300 text-sm" />
-                <button type="button" onclick="saveTeacherPhone()" class="px-3 py-1.5 rounded bg-slate-900 text-white text-sm font-medium">Lưu</button>
-              </div>
-            </div>
-            <div class="flex items-center justify-between text-sm pt-1">
-              <span class="text-slate-600">Tự xóa file ghi âm sau</span>
-              <span class="px-2 py-0.5 rounded bg-slate-100 font-semibold text-slate-800">${TEACHER_CONTACT.autoDeleteAudioDays} ngày</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 border-b border-slate-200 text-sm font-semibold text-slate-700">Danh sách tài khoản được cấp quyền (${STAFF_PERMISSIONS.length})</div>
+      <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-              <tr><th class="px-5 py-2.5">Nhân sự</th><th class="px-5 py-2.5">Gmail</th><th class="px-5 py-2.5">Vai trò</th><th class="px-5 py-2.5">Lớp phụ trách</th><th class="px-5 py-2.5 text-right">Thao tác</th></tr>
+              <tr><th class="px-5 py-3">Nhân sự</th><th class="px-5 py-3">Gmail</th><th class="px-5 py-3">Vai trò</th><th class="px-5 py-3">Lớp phụ trách</th><th class="px-5 py-3 text-right whitespace-nowrap">Thao tác</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
+              ${state.inlineStaffAdd ? `
+                <tr class="bg-blue-50/40">
+                  <td class="px-4 py-2.5"><input id="permName" type="text" placeholder="Tên (VD: Cô Mai) *" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm" /></td>
+                  <td class="px-4 py-2.5"><input id="permEmail" type="email" placeholder="Gmail *" class="w-full px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm" /></td>
+                  <td class="px-4 py-2.5">
+                    <select id="permRole" class="px-2.5 py-1.5 rounded border border-blue-300 bg-white text-sm">
+                      <option value="Giáo viên phụ">Giáo viên phụ</option>
+                      <option value="Trợ giảng">Trợ giảng</option>
+                      <option value="Admin">Admin</option>
+                    </select>
+                  </td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex flex-wrap gap-2">
+                      ${CLASSES.map(c => `<label class="flex items-center gap-1 text-xs text-slate-700"><input type="checkbox" class="perm-cls accent-blue-600" value="${c.id}" /><span>${c.name}</span></label>`).join('')}
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1.5">
+                    <button type="button" onclick="addStaffPermission()" class="px-3 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu</button>
+                    <button type="button" onclick="state.inlineStaffAdd=false;renderTeacher();" class="px-2 py-1 rounded border border-slate-300 bg-white text-slate-600 text-xs">×</button>
+                  </td>
+                </tr>
+              ` : ''}
               ${STAFF_PERMISSIONS.map((st) => `
                 <tr class="hover:bg-slate-50/70">
                   <td class="px-5 py-3 font-medium text-slate-900">${st.name || ''}</td>
                   <td class="px-5 py-3 text-slate-600">${st.email}</td>
-                  <td class="px-5 py-3"><span class="px-2 py-0.5 rounded ${st.role==='Admin'?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-700'} font-medium">${st.role}</span></td>
+                  <td class="px-5 py-3"><span class="px-2 py-0.5 rounded ${st.role==='Admin'?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-700'} text-xs font-medium">${st.role}</span></td>
                   <td class="px-5 py-3 text-slate-600">${(st.allowedClasses || []).includes('ALL') ? 'Tất cả lớp' : (st.allowedClasses || []).join(', ')}</td>
-                  <td class="px-5 py-3 text-right">
+                  <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
                     ${(st.email || '').toLowerCase() === 'nguyendungtien24@gmail.com'
-                      ? '<span class="text-slate-400">Super Admin</span>'
+                      ? '<span class="text-xs text-slate-400">Super Admin</span>'
                       : ((st.email || '').toLowerCase() === state.userEmail
-                        ? '<span class="text-slate-400">Đang đăng nhập</span>'
-                        : `<button type="button" onclick="removeStaffPermission('${st.email}')" class="text-rose-600 hover:underline font-medium">Thu hồi</button>`)}
+                        ? '<span class="text-xs text-slate-400">Đang đăng nhập</span>'
+                        : `<button type="button" onclick="openEditStaffClassesModal('${st.email}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">Sửa lớp</button>
+                           <button type="button" onclick="removeStaffPermission('${st.email}')" class="px-2.5 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Thu hồi</button>`)}
                   </td>
                 </tr>
               `).join('')}
@@ -1433,7 +1508,7 @@ function renderTeacher() {
     const clsStudents = STUDENTS.filter(s => s.classId === cls.id);
 
     bc.innerHTML = `
-      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level &amp; Lớp học</button>
+      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Lớp học</button>
       <span>/</span>
       <button type="button" onclick="state.page='overview';state.selectedLevelId='${cls.levelId}';renderTeacher();" class="hover:text-slate-900">${lv.id}</button>
       <span>/</span>
@@ -1479,12 +1554,8 @@ function renderTeacher() {
                   <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2 text-sm font-semibold text-slate-800">
                     <span>${open ? '▾' : '▸'}</span>
                     <span>${w}</span>
-                    <span class="text-slate-400 font-normal">(${items.length} bài · ${sessionNames.length} buổi)</span>
                   </button>
-                  <div class="flex items-center gap-3">
-                    <button type="button" onclick="openAddSessionModal('${w}')" class="text-sm font-medium text-slate-600 hover:text-slate-900">+ Thêm buổi</button>
-                    <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sessionNames[0]}')" class="text-sm font-medium text-blue-600 hover:underline">+ Thêm bài</button>
-                  </div>
+                  <button type="button" onclick="openAddSessionModal('${w}')" class="text-sm font-medium text-slate-600 hover:text-slate-900">+ Thêm buổi</button>
                 </div>
                 ${open ? `
                   <div class="border-t border-slate-200 divide-y divide-slate-200">
@@ -1493,8 +1564,8 @@ function renderTeacher() {
                       return `
                         <div>
                           <div class="px-4 py-2 bg-slate-50/40 flex items-center justify-between text-xs">
-                            <span class="font-semibold text-slate-600 uppercase tracking-wider">${sn} (${sItems.length})</span>
-                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-blue-600 hover:underline font-medium">+ Thêm bài vào buổi</button>
+                            <span class="font-semibold text-slate-600 uppercase tracking-wider">${sn}</span>
+                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-blue-600 hover:underline font-medium">+ Thêm bài</button>
                           </div>
                           <table class="w-full text-left text-sm">
                             <tbody class="divide-y divide-slate-100">
@@ -1510,16 +1581,15 @@ function renderTeacher() {
                                       ${isEd ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
                                       ${isDel ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-semibold">Chờ xóa</span>' : ''}
                                     </td>
-                                    <td class="px-4 py-2.5 text-blue-600">
-                                      ${a.wordFile ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="hover:underline mr-2">${a.wordFile}</button>` : ''}
-                                      ${a.audioFile ? `<span class="text-violet-600">${a.audioFile.startsWith('http') ? 'Audio MP3' : a.audioFile}</span>` : ''}
+                                    <td class="px-4 py-2.5 whitespace-nowrap space-x-2">
+                                      ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium hover:bg-blue-100">File Word</button>` : ''}
+                                      ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2 py-0.5 rounded bg-violet-50 text-violet-700 text-xs font-medium hover:bg-violet-100">Audio MP3</a>` : ''}
                                     </td>
-                                    <td class="px-4 py-2.5 text-slate-500 tabular-nums">${a.done || '0 HS'} · ${a.maxAttempts || 3} lượt</td>
-                                    <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-3">
+                                    <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
                                       ${isDel
-                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="font-medium text-blue-600 hover:underline">Khôi phục</button>`
-                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-slate-700 hover:text-blue-600">Xem / Sửa đề</button>
-                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="font-medium text-rose-600 hover:underline">Xóa</button>`}
+                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-2.5 py-1 rounded border border-blue-200 bg-white text-blue-600 text-xs font-medium hover:bg-blue-50">Khôi phục</button>`
+                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">Xem / Sửa</button>
+                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Xóa</button>`}
                                     </td>
                                   </tr>
                                 `;
@@ -1743,12 +1813,10 @@ function renderTeacher() {
 
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div class="flex items-center gap-3">
-          <button type="button" onclick="state.page='overview';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">← Quay lại</button>
-          <div>
-            <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
-            <p class="text-sm text-slate-500 mt-0.5">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</p>
-          </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" onclick="state.page='overview';renderTeacher();" class="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">← Quay lại</button>
+          <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
+          <span class="text-sm text-slate-500 whitespace-nowrap">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</span>
         </div>
         <div class="flex gap-2">
           ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-sm font-medium text-rose-600 transition">Xóa lớp</button>` : ''}
@@ -1757,7 +1825,7 @@ function renderTeacher() {
       </div>
 
       <div class="flex flex-col lg:flex-row gap-6 items-start">
-        <div class="w-full lg:w-56 shrink-0 bg-white rounded-lg border border-slate-200 p-2 space-y-1">
+        <div class="w-full lg:w-72 shrink-0 bg-white rounded-lg border border-slate-200 p-2 space-y-1">
           ${[
             { id: 'assignments', label: 'Bài tập đã giao', count: clsAssigns.length + ' bài' },
             { id: 'students', label: 'Học viên', count: cls.students + ' HS' },
@@ -1766,9 +1834,9 @@ function renderTeacher() {
           ].map(m => {
             const active = state.classSection === m.id;
             return `
-              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-md text-left flex items-center justify-between text-sm transition ${active ? 'bg-slate-900 text-white font-semibold' : 'text-slate-700 hover:bg-slate-50 font-medium'}">
-                <span>${m.label}</span>
-                <span class="${active ? 'text-slate-300' : 'text-slate-400'} tabular-nums">${m.count}</span>
+              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-md text-left flex items-center justify-between gap-2 text-sm transition ${active ? 'bg-slate-900 text-white font-semibold' : 'text-slate-700 hover:bg-slate-50 font-medium'}">
+                <span class="whitespace-nowrap">${m.label}</span>
+                <span class="${active ? 'text-slate-300' : 'text-slate-400'} tabular-nums whitespace-nowrap">${m.count}</span>
               </button>
             `;
           }).join('')}
@@ -1915,6 +1983,271 @@ function renderTeacher() {
         `}
       </div>
     `;
+  }
+}
+
+function addInlineStudentRow() {
+  const defaultCls = (state.pendingClassFilter && state.pendingClassFilter !== 'ALL')
+    ? state.pendingClassFilter
+    : (CLASSES[0]?.id || '');
+  state.inlineAddRows.unshift({
+    rowId: 'r' + Date.now() + Math.floor(Math.random() * 100),
+    name: '',
+    phone: '',
+    email: '',
+    classId: defaultCls
+  });
+  renderTeacher();
+}
+
+function updateInlineRow(rowId, field, value) {
+  const row = state.inlineAddRows.find(r => r.rowId === rowId);
+  if (row) row[field] = value;
+}
+
+function removeInlineStudentRow(rowId) {
+  state.inlineAddRows = state.inlineAddRows.filter(r => r.rowId !== rowId);
+  renderTeacher();
+}
+
+async function saveInlineStudentRow(rowId) {
+  const row = state.inlineAddRows.find(r => r.rowId === rowId);
+  if (!row) return;
+  const name = (document.getElementById('in-name-' + rowId)?.value || row.name || '').trim();
+  const phone = (document.getElementById('in-phone-' + rowId)?.value || row.phone || '').trim();
+  const email = (document.getElementById('in-email-' + rowId)?.value || row.email || '').trim().toLowerCase();
+  const classId = document.getElementById('in-cls-' + rowId)?.value || row.classId;
+  if (!name || !email || !classId) {
+    showToast('Vui lòng nhập đủ Họ tên, Gmail và chọn Lớp!');
+    return;
+  }
+  try {
+    const stuObj = { classId, name, email, phone, totalSessions: 15 };
+    const newDocId = await addStudent(stuObj);
+    try { await deletePendingStudent(email); } catch (_) {}
+    const exIdx = STUDENTS.findIndex(s => String(s.id) === String(newDocId) || (s.email || '').toLowerCase() === email);
+    const mergedStu = { id: newDocId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] };
+    if (exIdx >= 0) STUDENTS[exIdx] = { ...STUDENTS[exIdx], ...mergedStu };
+    else STUDENTS.unshift(mergedStu);
+    state.inlineAddRows = state.inlineAddRows.filter(r => r.rowId !== rowId);
+    recomputeDerivedStats();
+    renderTeacher();
+    showToast('Đã lưu học viên ' + name + '!');
+  } catch (err) {
+    showToast('Lỗi lưu học viên: ' + (err.message || err.code || err));
+  }
+}
+
+async function changeStudentClass(studentId, newClassId) {
+  const stu = STUDENTS.find(s => String(s.id) === String(studentId));
+  if (!stu || !newClassId) return;
+  try {
+    await addStudent({ classId: newClassId, name: stu.name, email: stu.email, phone: stu.phone || '', totalSessions: stu.totalSessions || 15 });
+    stu.classId = newClassId;
+    recomputeDerivedStats();
+    renderTeacher();
+    showToast('Đã chuyển lớp cho ' + stu.name + '!');
+  } catch (err) {
+    showToast('Lỗi chuyển lớp: ' + (err.message || err.code || err));
+  }
+}
+
+function openEditStaffClassesModal(email) {
+  const st = STAFF_PERMISSIONS.find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+  if (!st) return;
+  const cur = st.allowedClasses || [];
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Sửa lớp phụ trách · ${st.name || st.email}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="grid grid-cols-2 gap-2 mb-4">
+      ${CLASSES.map(c => `<label class="flex items-center gap-2 text-sm p-2 rounded border border-slate-200"><input type="checkbox" class="edit-perm-cls accent-blue-600" value="${c.id}" ${cur.includes(c.id) || cur.includes('ALL') ? 'checked' : ''} /><span>${c.name}</span></label>`).join('')}
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Hủy</button>
+      <button type="button" onclick="saveEditStaffClasses('${st.email}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium">Lưu thay đổi</button>
+    </div>
+  `);
+}
+
+async function saveEditStaffClasses(email) {
+  const st = STAFF_PERMISSIONS.find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+  if (!st) return;
+  const cls = Array.from(document.querySelectorAll('.edit-perm-cls:checked')).map(x => x.value);
+  const updated = { ...st, allowedClasses: cls.length ? cls : [] };
+  try {
+    await upsertStaffPermission(updated);
+    st.allowedClasses = updated.allowedClasses;
+    closeModal();
+    renderTeacher();
+    showToast('Đã cập nhật lớp phụ trách cho ' + email);
+  } catch (err) {
+    showToast('Lỗi cập nhật: ' + (err.message || err.code));
+  }
+}
+
+function previewLibraryWord(itemId) {
+  const item = SHARED_LIBRARY.find(x => String(x.id) === String(itemId));
+  if (!item) return;
+  openModal(`
+    <div class="flex justify-between items-center mb-3"><h3 class="font-semibold text-base text-slate-900">${escapeHtml(item.title)} (${escapeHtml(item.wordFile || 'File Word')})</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="p-4 rounded-md border border-slate-200 bg-slate-50 text-sm text-slate-800 whitespace-pre-wrap max-h-[60vh] overflow-y-auto">${escapeHtml(item.contentText || 'Chưa có nội dung văn bản.')}</div>
+    <div class="mt-4 flex justify-end"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Đóng</button></div>
+  `);
+}
+
+function openLibraryItemModal(itemId = '') {
+  const item = itemId ? SHARED_LIBRARY.find(x => String(x.id) === String(itemId)) : null;
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">${item ? 'Sửa bài trong kho' : 'Tạo bài vào kho chung'}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <input id="libTitle" type="text" value="${item ? escapeHtml(item.title) : ''}" placeholder="Tên bài tập *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <select id="libType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+        <option value="Trắc nghiệm" ${!item || item.type==='Trắc nghiệm'?'selected':''}>Trắc nghiệm &amp; Điền từ</option>
+        <option value="Nghe & Shadowing" ${item && item.type==='Nghe & Shadowing'?'selected':''}>Nghe &amp; Shadowing</option>
+      </select>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Upload file Word (.docx / .txt):</label>
+        <input id="libWordInput" type="file" accept=".docx,.txt" class="w-full text-xs text-slate-600" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Upload Audio mẫu (.mp3 / .wav) hoặc dán link:</label>
+        <input id="libAudioInput" type="file" accept="audio/*" class="w-full text-xs text-slate-600 mb-1.5" />
+        <input id="libAudioLink" type="text" value="${item ? escapeHtml(item.audioFile || '') : ''}" placeholder="Hoặc dán link MP3..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm" />
+      </div>
+      ${item ? `<div><label class="block text-xs font-medium text-slate-700 mb-1">Nội dung đề / Transcript:</label><textarea id="libContentText" rows="6" class="w-full p-2.5 rounded border border-slate-300 text-xs font-mono">${escapeHtml(item.contentText || '')}</textarea></div>` : ''}
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Hủy</button>
+      <button type="button" onclick="saveLibraryItemForm('${item ? item.id : ''}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium">Lưu vào kho</button>
+    </div>
+  `);
+}
+
+async function saveLibraryItemForm(itemId) {
+  const existing = itemId ? SHARED_LIBRARY.find(x => String(x.id) === String(itemId)) : null;
+  const title = (document.getElementById('libTitle')?.value || '').trim();
+  const type = document.getElementById('libType')?.value || 'Trắc nghiệm';
+  if (!title) { showToast('Vui lòng nhập tên bài tập!'); return; }
+  const wordInput = document.getElementById('libWordInput')?.files?.[0];
+  const audioInput = document.getElementById('libAudioInput')?.files?.[0];
+  const audioLink = (document.getElementById('libAudioLink')?.value || '').trim();
+  const editedText = document.getElementById('libContentText')?.value;
+
+  try {
+    let wordFile = existing?.wordFile || '';
+    let contentText = editedText !== undefined ? editedText : (existing?.contentText || '');
+    let audioFile = audioLink;
+    if (wordInput) {
+      showToast('Đang đọc file Word...');
+      const parsed = await extractDocxText(wordInput);
+      wordFile = parsed.name;
+      contentText = parsed.contentText;
+    }
+    if (audioInput) {
+      showToast('Đang tải audio lên Cloudinary...');
+      audioFile = await uploadAudioToCloudinary(audioInput, audioInput.name);
+    }
+
+    const isShadow = type === 'Nghe & Shadowing';
+    const questions = (!isShadow && contentText) ? parseWordWorksheet(contentText) : (existing?.questions || []);
+    const lines = (isShadow && contentText) ? parseShadowingLines(contentText) : (existing?.lines || []);
+
+    const itemObj = {
+      id: existing ? existing.id : String(Date.now()),
+      title,
+      type,
+      wordFile: wordFile || (contentText ? 'Tai-lieu.docx' : ''),
+      contentText,
+      audioFile,
+      questions,
+      lines
+    };
+    await saveLibraryItem(itemObj);
+    const idx = SHARED_LIBRARY.findIndex(x => String(x.id) === String(itemObj.id));
+    if (idx >= 0) SHARED_LIBRARY[idx] = itemObj;
+    else SHARED_LIBRARY.unshift(itemObj);
+    closeModal();
+    renderTeacher();
+    showToast('Đã lưu vào Kho bài tập chung!');
+  } catch (err) {
+    showToast('Lỗi lưu kho: ' + (err.message || err.code || err));
+  }
+}
+
+async function deleteLibraryItemById(itemId) {
+  if (!confirm('Xóa bài tập này khỏi Kho bài tập chung?')) return;
+  try {
+    await deleteLibraryItem(itemId);
+    SHARED_LIBRARY = SHARED_LIBRARY.filter(x => String(x.id) !== String(itemId));
+    renderTeacher();
+    showToast('Đã xóa khỏi kho chung!');
+  } catch (err) {
+    showToast('Lỗi xóa: ' + (err.message || err.code));
+  }
+}
+
+function openMultiPushFromLibraryModal(itemId) {
+  const item = SHARED_LIBRARY.find(x => String(x.id) === String(itemId));
+  if (!item) return;
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài: ${escapeHtml(item.title)}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <div class="grid grid-cols-3 gap-2">
+        <select id="mplWeek" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">${WEEKS_LIST.map(w => `<option value="${w}">${w}</option>`).join('')}</select>
+        <input id="mplSession" type="text" value="Buổi 1" placeholder="Buổi học..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <select id="mplMaxAtt" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+          <option value="1">1 lượt</option>
+          <option value="2">2 lượt</option>
+          <option value="3" selected>3 lượt</option>
+          <option value="4">4 lượt</option>
+          <option value="5">5 lượt</option>
+        </select>
+      </div>
+      <div class="text-xs font-medium text-slate-600">Chọn các lớp nhận bài:</div>
+      <div class="grid grid-cols-2 gap-2">${CLASSES.map(c => `<label class="flex items-center gap-2 text-sm p-2 rounded border border-slate-200"><input type="checkbox" class="mpl-cls accent-blue-600" value="${c.id}" checked /><span>${c.name}</span></label>`).join('')}</div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Hủy</button>
+      <button type="button" onclick="confirmMultiPushFromLibrary('${item.id}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium">Giao cho các lớp đã chọn</button>
+    </div>
+  `);
+}
+
+async function confirmMultiPushFromLibrary(itemId) {
+  const item = SHARED_LIBRARY.find(x => String(x.id) === String(itemId));
+  if (!item) return;
+  const ids = Array.from(document.querySelectorAll('.mpl-cls:checked')).map(x => x.value);
+  if (ids.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
+  const week = document.getElementById('mplWeek')?.value || WEEKS_LIST[0];
+  const sessionName = (document.getElementById('mplSession')?.value || '').trim() || 'Buổi 1';
+  const maxAttempts = Number(document.getElementById('mplMaxAtt')?.value) || 3;
+  const isShadow = (item.type || '').toLowerCase().includes('nghe') || (item.type || '').toLowerCase().includes('shadow');
+  const newAssign = {
+    id: String(Date.now()),
+    week,
+    sessionName,
+    maxAttempts,
+    classIds: ids,
+    type: item.type || 'Trắc nghiệm',
+    title: item.title,
+    wordFile: item.wordFile || '',
+    wordUrl: '',
+    contentText: item.contentText || '',
+    audioFile: item.audioFile || '',
+    audioUrl: item.audioFile || '',
+    due: '30/11 · 21:00',
+    open: true,
+    questions: !isShadow ? (item.questions?.length ? item.questions : DEFAULT_EXAM_QUESTIONS) : [],
+    lines: isShadow ? (item.lines?.length ? item.lines : DEFAULT_SHADOWING_LINES) : []
+  };
+  try {
+    await createAssignment(newAssign);
+    ASSIGNMENTS.unshift(newAssign);
+    recomputeDerivedStats();
+    closeModal();
+    renderTeacher();
+    showToast('Đã giao bài cho ' + ids.length + ' lớp!');
+  } catch (err) {
+    showToast('Lỗi giao bài: ' + (err.message || err.code));
   }
 }
 
@@ -3560,6 +3893,19 @@ Object.assign(window, {
   addManualStudent,
   addStaffPermission,
   removeStaffPermission,
+  openEditStaffClassesModal,
+  saveEditStaffClasses,
+  addInlineStudentRow,
+  updateInlineRow,
+  removeInlineStudentRow,
+  saveInlineStudentRow,
+  changeStudentClass,
+  openLibraryItemModal,
+  saveLibraryItemForm,
+  deleteLibraryItemById,
+  previewLibraryWord,
+  openMultiPushFromLibraryModal,
+  confirmMultiPushFromLibrary,
   saveTeacherPhone,
   openExcelImportModal,
   runExcelImport,
@@ -3619,7 +3965,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795937408').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795940788').catch(() => {});
 }
 </script>
 </body>
