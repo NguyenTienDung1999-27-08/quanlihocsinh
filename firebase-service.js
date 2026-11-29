@@ -358,6 +358,12 @@ export async function deleteAssignment(assignId) {
   await deleteDoc(doc(db, 'assignments', String(assignId)));
 }
 
+export async function deleteSubmissionsByAssignment(assignId) {
+  const q = query(collection(db, 'submissions'), where('assignmentId', '==', String(assignId)));
+  const snap = await getDocs(q);
+  await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+}
+
 export async function saveSubmission(sub) {
   const idStr = String(sub.id);
   await setDoc(doc(db, 'submissions', idStr), {
