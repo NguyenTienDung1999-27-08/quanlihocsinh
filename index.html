@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795934790" />
+  <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
+  <link rel="manifest" href="./manifest.json?v=1795936684" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -26,11 +27,12 @@
       to { transform: translateX(0); opacity: 1; }
     }
   </style>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script></head>
+</head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
-  <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
+  <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+    <div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div>
+  </div>
 
   <div id="loginView" class="hidden min-h-screen bg-slate-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-lg border border-slate-200 max-w-[400px] w-full p-8">
@@ -42,7 +44,7 @@
 
       <div id="authTabsBox" class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-md mb-5">
         <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
-        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Tạo tài khoản</button>
+        <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Đăng ký học viên</button>
       </div>
 
       <div id="formAuthLogin" class="space-y-3.5">
@@ -55,36 +57,36 @@
           <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
         <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
-        <div class="flex justify-end">
-          <button type="button" onclick="handleForgotPassword()" class="text-xs text-blue-600 hover:underline">Quên mật khẩu?</button>
-        </div>
-        <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
+        <button id="btnEmailLogin" type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
 
-      <div id="formAuthReg" class="hidden space-y-3.5">
-        <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
-          <input id="regStuName" type="text" placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+      <div id="formAuthReg" class="hidden space-y-3">
+        <input id="regStuName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuEmail" type="email" placeholder="Gmail *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <input id="regStuPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+        <select id="regStuClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
+          <option value="A1">Xin vào Lớp 10A1 (LV1)</option>
+          <option value="A2">Xin vào Lớp 10A2 (LV1)</option>
+          <option value="A3">Xin vào Lớp 11A3 (LV2)</option>
+        </select>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">Gửi đăng ký</button>
+        <p id="regSuccessBox" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></p>
+      </div>
+
+      <div id="pendingApprovalView" class="hidden space-y-3.5">
+        <div class="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+          <div class="font-semibold">Tài khoản chưa được xếp lớp</div>
+          <div>Gmail <strong id="pendingUserEmail"></strong> hiện chưa có trong danh sách lớp học.</div>
+          <div id="pendingStatusText" class="text-amber-700"></div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Email (Gmail) *</label>
-          <input id="regStuEmail" type="email" placeholder="tenban@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+        <div id="pendingFormFields" class="space-y-2.5">
+          <input id="pendName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+          <input id="pendPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+          <select id="pendClass" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
+          <button type="button" onclick="submitPendingAfterAuth()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">Gửi yêu cầu chờ Admin duyệt</button>
         </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (&ge;6 ký tự) *</label>
-            <input id="regStuPass" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Nhập lại mật khẩu *</label>
-            <input id="regStuPass2" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
-          </div>
-        </div>
-        <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
-        <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
-        <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
+        <button type="button" onclick="logout()" class="w-full py-2 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">Đăng xuất / Đổi tài khoản</button>
       </div>
 
       <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
@@ -116,40 +118,14 @@
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
       <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
         <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
-        <div class="flex items-center gap-2.5 shrink-0">
-          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-2.5 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">Xem giao diện Học viên</button>
-          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-2.5 py-1 rounded hover:bg-slate-100 text-xs font-medium text-slate-700 transition"></button>
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="headerUserBadge" class="text-xs font-medium text-slate-600"></span>
           <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
         </div>
       </header>
 
       <main id="teacherView" class="hidden flex-1 p-6"></main>
       <main id="studentView" class="hidden flex-1 p-6"></main>
-      <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
-        <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 space-y-4">
-          <div>
-            <div id="pendingStatusBadge" class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Chưa vào lớp học</div>
-            <h2 class="text-lg font-semibold text-slate-900">Gửi yêu cầu xin vào lớp</h2>
-            <p class="text-xs text-slate-500 mt-1">Tài khoản: <strong id="pendingWaitEmail" class="text-slate-800"></strong></p>
-          </div>
-          <div id="joinClassForm" class="space-y-3">
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
-              <input id="joinName" type="text" placeholder="Nhập họ tên của bạn" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo *</label>
-              <input id="joinPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Chọn lớp muốn xin vào</label>
-              <select id="joinClassSelect" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
-            </div>
-            <button type="button" onclick="submitJoinClassRequest()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Gửi yêu cầu vào lớp</button>
-          </div>
-          <p id="joinSentNotice" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">Đã gửi yêu cầu thành công! Màn hình sẽ tự động mở lớp ngay khi cô giáo bấm Duyệt.</p>
-        </div>
-      </main>
     </div>
   </div>
 
@@ -207,7 +183,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795934790';
+} from './firebase-service.js?v=1795936684';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -305,7 +281,9 @@ let state = {
   speechResults: {},
   speechBlobs: {},
   speechLocalUrls: {},
-  speechListening: false
+  speechListening: false,
+  shadowAudioDurations: {},
+  shadowSegmentOffsets: {}
 };
 
 function showToast(msg) {
@@ -474,13 +452,10 @@ function parseShadowingLines(rawText) {
   rawLines.forEach(line => {
     const cleaned = line.replace(/^\d+[\.)\:]\s*/, '').trim();
     if (!cleaned) return;
-    if (rawLines.length >= 3) {
-      sentences.push(cleaned);
-    } else {
-      cleaned.split(/(?<=[.!?])\s+/).forEach(s => {
-        if (s.trim()) sentences.push(s.trim());
-      });
-    }
+    cleaned.split(/(?<=[.!?]["'”’)]?)\s+/).forEach(s => {
+      const trimmed = s.trim();
+      if (trimmed) sentences.push(trimmed);
+    });
   });
   return sentences.map((en, idx) => ({ id: idx + 1, en, vi: '' }));
 }
@@ -2370,6 +2345,9 @@ function renderStudent() {
   const cur = activeLines[state.shadowIdx] || activeLines[0];
   const dVal = state.dictationInputs[cur.id] || '';
   const dChecked = state.dictationChecked[cur.id];
+  const hasMasterAudio = !!(shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')));
+  const cachedDur = hasMasterAudio ? (state.shadowAudioDurations[shadowAudioSrc] || 0) : 0;
+  const curSeg = cachedDur > 0 ? getShadowSegment(activeLines, state.shadowIdx, cachedDur) : null;
 
   root.innerHTML = `
     <div class="max-w-5xl">
@@ -2379,7 +2357,7 @@ function renderStudent() {
           <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium tabular-nums">Lượt làm: ${usedShadowAtt} / ${maxShadowAtt}</span>
           ${isShadowLocked ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">Đã nộp - Đã khóa</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-medium">Đang mở</span>'}
         </div>
-        ${shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')) ? `<audio controls src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
+        ${hasMasterAudio ? `<audio id="shadowMasterAudio" controls preload="metadata" onloadedmetadata="onShadowAudioLoaded('${shadowAudioSrc.replace(/'/g, "\\'")}', this.duration)" src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
       </div>
       ${isShadowLocked ? '<div class="mb-4 p-3 rounded-md bg-slate-100 border border-slate-200 text-xs text-slate-700">Bài tập đã nộp và đã khóa. Bạn đang ở chế độ <strong>Xem lại kết quả &amp; Đáp án</strong>.</div>' : ''}
       <div class="flex border-b border-slate-200 mb-5">
@@ -2402,10 +2380,14 @@ function renderStudent() {
             </select>
           </div>
 
-          <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-4 py-2.5">
-            <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Nghe câu</button>
-            <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
-            <span class="text-[11px] text-slate-500 tabular-nums">Audio mẫu</span>
+          <div class="flex flex-wrap items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-md px-4 py-2.5">
+            <button type="button" onclick="playShadowLine(${state.shadowIdx})" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Nghe câu</button>
+            ${hasMasterAudio ? `
+              <button type="button" onclick="nudgeShadowSegment(${cur.id}, -0.5)" title="Lùi mốc phát 0.5 giây" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-700 tabular-nums">-0.5s</button>
+              <button type="button" onclick="nudgeShadowSegment(${cur.id}, 0.5)" title="Tới mốc phát 0.5 giây" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-700 tabular-nums">+0.5s</button>
+            ` : ''}
+            <div class="flex-1 h-1.5 rounded-full bg-slate-200 min-w-[60px]"></div>
+            <span class="text-[11px] text-slate-500 tabular-nums">${curSeg ? `${curSeg.startSec.toFixed(1)}s – ${curSeg.endSec.toFixed(1)}s` : (hasMasterAudio ? 'Audio gốc' : 'Giọng đọc mẫu')}</span>
           </div>
 
           <textarea rows="3" ${isShadowLocked ? 'disabled' : ''} oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600 disabled:bg-slate-50">${dVal}</textarea>
@@ -2445,9 +2427,13 @@ function renderStudent() {
       ` : `
         <div class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-6 flex flex-col justify-between gap-4">
-            <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
-              <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
-              <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
+            <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
+              <button type="button" onclick="playShadowLine(${state.shadowIdx})" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
+              ${hasMasterAudio ? `
+                <button type="button" onclick="nudgeShadowSegment(${cur.id}, -0.5)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-700 tabular-nums">-0.5s</button>
+                <button type="button" onclick="nudgeShadowSegment(${cur.id}, 0.5)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-700 tabular-nums">+0.5s</button>
+              ` : ''}
+              <div class="flex-1 h-1.5 rounded-full bg-slate-200 min-w-[40px]"></div>
               <span class="text-[11px] text-slate-500 tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
             </div>
             <div class="flex-1 border border-slate-200 rounded-md p-6 flex flex-col items-center justify-center text-center min-h-[200px]">
@@ -2465,7 +2451,7 @@ function renderStudent() {
               ${activeLines.map((ln, idx) => {
                 const active = idx === state.shadowIdx;
                 return `
-                  <button type="button" onclick="state.shadowIdx=${idx};renderStudent();speakText('${ln.en.replace(/'/g, "\\'")}', state.shadowRate);" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
+                  <button type="button" onclick="state.shadowIdx=${idx};renderStudent();playShadowLine(${idx});" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
                     <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] shrink-0 mt-0.5 ${active ? 'border-blue-600 text-blue-600' : 'border-slate-300 text-slate-500'}">▶</span>
                     <span>${ln.en}</span>
                   </button>
@@ -2886,6 +2872,85 @@ async function submitShadowingWork() {
   }
   renderStudent();
   showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
+}
+
+function getShadowSegment(lines, idx, duration) {
+  if (!lines || !lines.length || !duration || !isFinite(duration)) return { startSec: 0, endSec: 0 };
+  const totalChars = lines.reduce((acc, l) => acc + Math.max(1, (l.en || '').length), 0);
+  let cum = 0;
+  for (let i = 0; i < idx; i++) {
+    cum += Math.max(1, (lines[i].en || '').length);
+  }
+  const curLen = Math.max(1, (lines[idx].en || '').length);
+  const rawStart = (cum / totalChars) * duration;
+  const rawEnd = ((cum + curLen) / totalChars) * duration;
+  const lineId = lines[idx].id;
+  const delta = Number(state.shadowSegmentOffsets[lineId]) || 0;
+  const startSec = Math.max(0, Math.min(duration - 0.3, rawStart + delta));
+  const endSec = Math.max(startSec + 0.3, Math.min(duration, rawEnd + delta));
+  return { startSec, endSec };
+}
+
+function onShadowAudioLoaded(src, duration) {
+  if (!src || !isFinite(duration) || duration <= 0) return;
+  const prev = state.shadowAudioDurations[src];
+  state.shadowAudioDurations[src] = duration;
+  if (!prev) {
+    renderStudent();
+  }
+}
+
+function nudgeShadowSegment(lineId, deltaSec) {
+  const cur = Number(state.shadowSegmentOffsets[lineId]) || 0;
+  state.shadowSegmentOffsets[lineId] = Number((cur + deltaSec).toFixed(2));
+  renderStudent();
+  playShadowLine(state.shadowIdx);
+}
+
+function playShadowLine(idx) {
+  const activeLines = window.SHADOWING_LINES_REF || DEFAULT_SHADOWING_LINES;
+  const cur = activeLines[idx] || activeLines[0];
+  if (!cur) return;
+
+  const audioEl = document.getElementById('shadowMasterAudio');
+  const activeShadowAssign = ASSIGNMENTS.find(a => String(a.id) === String(state.shadowAssignId || state.currentAssignId)) || null;
+  const shadowAudioSrc = activeShadowAssign ? (activeShadowAssign.audioDataUrl || activeShadowAssign.audioFile || activeShadowAssign.audioUrl || '') : '';
+  const hasMasterAudio = !!(audioEl && shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')));
+
+  if (hasMasterAudio) {
+    const startSegmentPlayback = () => {
+      const dur = audioEl.duration || state.shadowAudioDurations[shadowAudioSrc] || 0;
+      if (!isFinite(dur) || dur <= 0) {
+        speakText(cur.en, state.shadowRate);
+        return;
+      }
+      state.shadowAudioDurations[shadowAudioSrc] = dur;
+      const { startSec, endSec } = getShadowSegment(activeLines, idx, dur);
+      audioEl.ontimeupdate = null;
+      audioEl.playbackRate = state.shadowRate || 1.0;
+      audioEl.currentTime = startSec;
+      audioEl.ontimeupdate = () => {
+        if (audioEl.currentTime >= endSec) {
+          audioEl.pause();
+          audioEl.ontimeupdate = null;
+        }
+      };
+      audioEl.play().catch(err => {
+        console.warn('Master audio play fallback:', err);
+        speakText(cur.en, state.shadowRate);
+      });
+    };
+
+    if (audioEl.readyState >= 1 && isFinite(audioEl.duration) && audioEl.duration > 0) {
+      startSegmentPlayback();
+    } else {
+      audioEl.addEventListener('loadedmetadata', startSegmentPlayback, { once: true });
+      audioEl.load();
+    }
+    return;
+  }
+
+  speakText(cur.en, state.shadowRate);
 }
 
 function speakText(text, rate = 1.0) {
@@ -3458,6 +3523,9 @@ Object.assign(window, {
   renderWordDiffHtml,
   startSpeechShadowing,
   submitShadowingWork,
+  playShadowLine,
+  nudgeShadowSegment,
+  onShadowAudioLoaded,
   speakText
 });
 
@@ -3475,7 +3543,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795934790').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795936684').catch(() => {});
 }
 </script>
 </body>
