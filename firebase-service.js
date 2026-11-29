@@ -377,3 +377,24 @@ export async function saveAttendance(classId, date, records) {
     updatedAt: serverTimestamp()
   }, { merge: true });
 }
+
+export async function uploadAudioToCloudinary(fileOrBlob, filename = 'audio.webm') {
+  const formData = new FormData();
+  formData.append('file', fileOrBlob, filename);
+  formData.append('upload_preset', 'pc6wylma');
+  formData.append('folder', 'tienganhcovan');
+  try {
+    const res = await fetch('https://api.cloudinary.com/v1_1/glou1rhf/video/upload', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok || !data.secure_url) {
+      throw new Error(data?.error?.message || 'Upload audio lên Cloudinary thất bại.');
+    }
+    return data.secure_url;
+  } catch (err) {
+    console.error('Cloudinary upload error:', err);
+    throw err;
+  }
+}

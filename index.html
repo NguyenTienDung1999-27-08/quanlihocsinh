@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795849106" />
+  <link rel="manifest" href="./manifest.json?v=1795852989" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -205,8 +205,9 @@ import {
   updateAssignment,
   deleteAssignment as deleteAssignmentDoc,
   saveSubmission,
-  saveAttendance
-} from './firebase-service.js?v=1795849106';
+  saveAttendance,
+  uploadAudioToCloudinary
+} from './firebase-service.js?v=1795852989';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -297,6 +298,8 @@ let state = {
   dictationChecked: {},
   speechInputs: {},
   speechResults: {},
+  speechBlobs: {},
+  speechLocalUrls: {},
   speechListening: false
 };
 
@@ -1611,6 +1614,7 @@ function renderTeacher() {
                   ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
                   ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ (Dictation):</strong> "${escapeHtml(d.dictText)}" ${d.dictMissed && d.dictMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.dictMissed.join(', ')}</span>` : ''}</div>` : ''}
                   ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc (Speech):</strong> "${escapeHtml(d.speechText)}" ${d.speechMissed && d.speechMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.speechMissed.join(', ')}</span>` : ''}</div>` : ''}
+                  ${d.audioUrl ? `<div><audio controls preload="none" src="${d.audioUrl}" class="h-8 mt-1"></audio></div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -1873,17 +1877,25 @@ function renderStudent() {
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           ${ASSIGNMENTS.length === 0 ? '<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-xs text-slate-400">Chưa có bài tập nào được giao cho lớp bạn.</div>' : ASSIGNMENTS.map(a => {
             const isShadow = (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow');
+            const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
             return `
-              <div onclick="${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-5 hover:border-blue-500 transition flex flex-col justify-between">
+              <div onclick="${sub ? `reviewSubmittedWork('${a.id}')` : (isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`)}" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-5 hover:border-blue-500 transition flex flex-col justify-between">
                 <div>
-                  <div class="flex items-center justify-between mb-3">
+                  <div class="flex items-center justify-between gap-2 mb-3">
                     <span class="px-2 py-0.5 rounded ${isShadow ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'} text-[11px] font-medium">${isShadow ? 'Nghe &amp; Shadowing' : 'Trắc nghiệm &amp; Điền từ'}</span>
-                    <span class="text-[11px] font-medium ${a.open !== false ? 'text-emerald-600' : 'text-slate-400'}">${a.open !== false ? 'Đang mở' : 'Đã đóng'}</span>
+                    ${sub
+                      ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-semibold tabular-nums">Đã nộp · ${sub.score}</span>`
+                      : `<span class="text-[11px] font-medium ${a.open !== false ? 'text-emerald-600' : 'text-slate-400'}">${a.open !== false ? 'Đang mở' : 'Đã đóng'}</span>`}
                   </div>
                   <h2 class="text-sm font-semibold text-slate-900">${a.title}</h2>
                   <p class="text-xs text-slate-500 mt-1">Hạn nộp: ${a.due || '—'}</p>
                 </div>
-                <div class="mt-4 pt-3 border-t border-slate-100 text-xs font-medium text-blue-600">${isShadow ? 'Luyện tập →' : 'Vào làm bài →'}</div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium">
+                  ${sub ? `
+                    <span class="text-blue-600">Xem lại bài đã làm →</span>
+                    <button type="button" onclick="event.stopPropagation();${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">Làm lại</button>
+                  ` : `<span class="text-blue-600">${isShadow ? 'Luyện tập →' : 'Vào làm bài →'}</span>`}
+                </div>
               </div>
             `;
           }).join('')}
@@ -1896,15 +1908,16 @@ function renderStudent() {
         <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-3xl">
           <table class="w-full text-left text-xs">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
-              <tr><th class="px-5 py-3">Tên bài</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Điểm</th><th class="px-5 py-3">Trạng thái</th></tr>
+              <tr><th class="px-5 py-3">Tên bài</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Điểm</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              ${mySubs.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
-                <tr>
+              ${mySubs.length === 0 ? '<tr><td colspan="5" class="p-8 text-center text-slate-400">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
+                <tr onclick="reviewSubmittedWork('${sb.assignmentId}')" class="cursor-pointer hover:bg-slate-50/80 transition">
                   <td class="px-5 py-3 font-medium text-slate-900">${sb.title}</td>
                   <td class="px-5 py-3 text-slate-600">${sb.type === 'shadow' ? 'Shadowing' : 'Trắc nghiệm'}</td>
                   <td class="px-5 py-3 font-semibold text-blue-600 tabular-nums">${sb.score}</td>
                   <td class="px-5 py-3 text-emerald-600 font-medium">Hoàn thành</td>
+                  <td class="px-5 py-3 text-right text-blue-600 font-medium">Xem lại →</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -2097,8 +2110,9 @@ function renderStudent() {
                     <div class="font-semibold text-slate-800 mb-1">Kết quả đọc (Speech): ${sDiff.matched}/${sDiff.total} từ (${sDiff.pct}%)</div>
                     <div class="text-slate-600 mb-1">Bạn đã đọc: "${escapeHtml(sTxt)}"</div>
                     <div>${renderWordDiffHtml(sDiff)}</div>
+                    ${state.speechLocalUrls[cur.id] ? `<audio controls preload="none" src="${state.speechLocalUrls[cur.id]}" class="h-8 mt-2"></audio>` : ''}
                   </div>
-                ` : ''}
+                ` : (state.speechLocalUrls[cur.id] ? `<div><audio controls preload="none" src="${state.speechLocalUrls[cur.id]}" class="h-8 mt-1"></audio></div>` : '')}
                 <div class="pt-1 text-slate-500">Đáp án chuẩn: <strong class="text-slate-800">${cur.en}</strong></div>
               </div>
             `;
@@ -2175,7 +2189,60 @@ function startShadowing(assignId) {
   state.stuPageMode = 'shadowing';
   state.shadowTab = 'dictation';
   state.shadowIdx = 0;
+  state.dictationInputs = {};
+  state.dictationChecked = {};
+  state.speechInputs = {};
+  state.speechResults = {};
+  state.speechBlobs = {};
+  state.speechLocalUrls = {};
   renderStudent();
+}
+
+function reviewSubmittedWork(assignId) {
+  const stu = state.currentStudent;
+  if (!stu) return;
+  const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(assignId));
+  if (!sub) {
+    showToast('Chưa tìm thấy bài nộp.');
+    return;
+  }
+  clearInterval(state.examTimerRef);
+  if (sub.type === 'shadow') {
+    state.shadowAssignId = assignId;
+    state.currentAssignId = assignId;
+    state.dictationInputs = {};
+    state.dictationChecked = {};
+    state.speechInputs = {};
+    state.speechResults = {};
+    state.speechBlobs = {};
+    state.speechLocalUrls = {};
+    (sub.lineDetails || []).forEach(d => {
+      if (d.dictText) {
+        state.dictationInputs[d.id] = d.dictText;
+        state.dictationChecked[d.id] = true;
+      }
+      if (d.speechText) {
+        state.speechInputs[d.id] = d.speechText;
+        state.speechResults[d.id] = compareWords(d.en, d.speechText);
+      }
+      if (d.audioUrl) {
+        state.speechLocalUrls[d.id] = d.audioUrl;
+      }
+    });
+    state.stuPageMode = 'shadowing';
+    state.shadowTab = 'dictation';
+    state.shadowIdx = 0;
+    renderStudent();
+  } else {
+    state.examAssignId = assignId;
+    state.currentAssignId = assignId;
+    state.examAnswers = { ...(sub.answers || {}) };
+    state.examSubmitted = true;
+    state.examFilter = 'all';
+    state.examSeconds = sub.durationSeconds || 0;
+    state.stuPageMode = 'exam';
+    renderStudent();
+  }
 }
 
 function updateExamNav() {
@@ -2294,12 +2361,68 @@ function renderWordDiffHtml(diff) {
   ).join('');
 }
 
-function startSpeechShadowing(lineId, expectedText) {
+let activeRecorderStopPromise = null;
+let activeRecorderStopFn = null;
+
+async function startSpeechShadowing(lineId, expectedText) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     showToast('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome hoặc Edge!');
     return;
   }
+
+  let localRecorder = null;
+  let localStream = null;
+  let audioChunks = [];
+  let resolveStop = null;
+
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localRecorder = new MediaRecorder(localStream);
+      activeRecorderStopPromise = new Promise(res => { resolveStop = res; });
+      localRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+      };
+      localRecorder.onstop = () => {
+        if (localStream) {
+          localStream.getTracks().forEach(t => t.stop());
+          localStream = null;
+        }
+        if (audioChunks.length > 0) {
+          const blob = new Blob(audioChunks, { type: localRecorder.mimeType || 'audio/webm' });
+          if (blob.size > 0) {
+            state.speechBlobs[lineId] = blob;
+            if (state.speechLocalUrls[lineId]) {
+              try { URL.revokeObjectURL(state.speechLocalUrls[lineId]); } catch (_) {}
+            }
+            state.speechLocalUrls[lineId] = URL.createObjectURL(blob);
+          }
+        }
+        activeRecorderStopFn = null;
+        if (resolveStop) resolveStop();
+        renderStudent();
+      };
+      localRecorder.start(200);
+    } catch (micErr) {
+      console.warn('MediaRecorder fallback (chỉ dùng SpeechRecognition):', micErr);
+      activeRecorderStopPromise = null;
+    }
+  }
+
+  const stopRecorder = () => {
+    if (localRecorder && localRecorder.state !== 'inactive') {
+      try { localRecorder.stop(); } catch (_) { if (resolveStop) resolveStop(); }
+    } else {
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      if (resolveStop) resolveStop();
+    }
+  };
+  activeRecorderStopFn = stopRecorder;
+
   const rec = new SR();
   rec.lang = 'en-US';
   rec.interimResults = false;
@@ -2311,15 +2434,18 @@ function startSpeechShadowing(lineId, expectedText) {
     state.speechInputs[lineId] = spoken;
     state.speechResults[lineId] = compareWords(expectedText, spoken);
     state.speechListening = false;
+    stopRecorder();
     renderStudent();
     showToast('Đã chấm xong câu đọc!');
   };
   rec.onerror = (e) => {
     state.speechListening = false;
+    stopRecorder();
     renderStudent();
     showToast('Chưa nghe rõ giọng đọc (' + e.error + '), thử nói lại nhé!');
   };
   rec.onend = () => {
+    stopRecorder();
     if (state.speechListening) {
       state.speechListening = false;
       renderStudent();
@@ -2329,8 +2455,42 @@ function startSpeechShadowing(lineId, expectedText) {
 }
 
 async function submitShadowingWork() {
+  if (activeRecorderStopFn) {
+    try { activeRecorderStopFn(); } catch (_) {}
+  }
+  if (activeRecorderStopPromise) {
+    try { await activeRecorderStopPromise; } catch (_) {}
+    activeRecorderStopPromise = null;
+  }
+
   const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
   const activeLines = getShadowingLinesForAssignment(activeShadowAssign);
+  const stu = state.currentStudent;
+  const stuId = stu ? String(stu.id) : 'guest';
+  const subId = `${stuId}_${activeShadowAssign ? activeShadowAssign.id : 'shadow'}`;
+  const existingSub = SUBMISSIONS.find(x => String(x.id) === subId);
+  const prevDetailsMap = {};
+  if (existingSub && Array.isArray(existingSub.lineDetails)) {
+    existingSub.lineDetails.forEach(item => { prevDetailsMap[item.id] = item; });
+  }
+
+  const blobEntries = Object.entries(state.speechBlobs || {}).filter(([, b]) => b instanceof Blob && b.size > 0);
+  const uploadedUrls = {};
+  if (blobEntries.length > 0) {
+    showToast('Đang tải bản ghi âm lên...');
+    try {
+      await Promise.all(blobEntries.map(async ([lineId, blob]) => {
+        const url = await uploadAudioToCloudinary(blob, `shadow_${stuId}_${lineId}.webm`);
+        if (!url) throw new Error('Cloudinary không trả về secure_url.');
+        uploadedUrls[lineId] = url;
+        delete state.speechBlobs[lineId];
+      }));
+    } catch (upErr) {
+      showToast('Lỗi tải audio lên Cloudinary: ' + (upErr.message || upErr));
+      return;
+    }
+  }
+
   let totalPct = 0;
   let counted = 0;
   const lineDetails = activeLines.map(ln => {
@@ -2340,18 +2500,18 @@ async function submitShadowingWork() {
     const sRes = state.speechResults[ln.id] || (sText.trim() ? compareWords(ln.en, sText) : null);
     const bestPct = Math.max(dRes ? dRes.pct : 0, sRes ? sRes.pct : 0);
     if (dRes || sRes) { totalPct += bestPct; counted++; }
+    const audioUrl = uploadedUrls[ln.id] || prevDetailsMap[ln.id]?.audioUrl || '';
     return {
       id: ln.id, en: ln.en,
       dictText: dText, dictPct: dRes ? dRes.pct : 0, dictMissed: dRes ? dRes.missed : [],
-      speechText: sText, speechPct: sRes ? sRes.pct : 0, speechMissed: sRes ? sRes.missed : []
+      speechText: sText, speechPct: sRes ? sRes.pct : 0, speechMissed: sRes ? sRes.missed : [],
+      audioUrl
     };
   });
   const finalScore = counted ? ((totalPct / Math.max(1, activeLines.length)) / 10).toFixed(1) : '0.0';
   const scoreNum = Number(finalScore);
 
-  const stu = state.currentStudent;
   if (stu) {
-    const subId = `${stu.id}_${activeShadowAssign ? activeShadowAssign.id : 'shadow'}`;
     const subDoc = {
       id: subId,
       assignmentId: activeShadowAssign ? String(activeShadowAssign.id) : 'shadow',
@@ -2525,7 +2685,7 @@ function openSingleClassPushModal(clsId, weekName) {
         <input id="spDocxFile" type="file" accept=".docx,.txt" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:text-xs file:font-medium" />
       </div>
       <div id="spAudioBox" class="hidden p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2">
-        <label class="block text-xs font-medium text-slate-700">Upload file ghi âm (.mp3 / .wav dưới 700KB) hoặc dán link:</label>
+        <label class="block text-xs font-medium text-slate-700">Upload file ghi âm (.mp3 / .wav / .m4a) hoặc dán link:</label>
         <input id="spAudioFile" type="file" accept="audio/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-slate-300 file:bg-white file:text-xs file:font-medium" />
         <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive (để trống = giọng đọc tự động)..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-xs bg-white" />
       </div>
@@ -2542,25 +2702,19 @@ async function confirmSingleClassPush(clsId) {
   const audioInput = document.getElementById('spAudioFile')?.files?.[0];
   const audioLink = (document.getElementById('spAudioLink')?.value || '').trim();
 
-  if (audioInput && audioInput.size > 700 * 1024) {
-    showToast('File audio vượt quá 700KB! Vui lòng dán link Google Drive vào ô bên dưới.');
-    return;
-  }
-
-  showToast('Đang đọc file & lưu bài tập...');
   try {
     let f = '';
     let contentText = '';
     let audioFile = audioLink;
-    let audioDataUrl = '';
     if (wordInput) {
+      showToast('Đang đọc file Word...');
       const parsed = await extractDocxText(wordInput);
       f = parsed.name;
       contentText = parsed.contentText;
     }
     if (audioInput) {
-      audioFile = audioInput.name;
-      audioDataUrl = await readFileAsDataUrl(audioInput);
+      showToast('Đang tải audio lên Cloudinary...');
+      audioFile = await uploadAudioToCloudinary(audioInput, audioInput.name);
     }
 
     let parsedQs = [];
@@ -2581,8 +2735,8 @@ async function confirmSingleClassPush(clsId) {
       wordUrl: '',
       contentText,
       audioFile,
-      audioDataUrl,
-      audioUrl: audioLink,
+      audioDataUrl: '',
+      audioUrl: audioFile,
       due: '30/11 · 21:00',
       open: true,
       questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
@@ -2635,9 +2789,16 @@ async function confirmMultiPush() {
       wordFile = parsed.name;
       contentText = parsed.contentText;
     }
+    if (audioInput) {
+      showToast('Đang tải audio lên Cloudinary...');
+      audioFile = await uploadAudioToCloudinary(audioInput, audioInput.name);
+    }
     let parsedQs = [];
+    let parsedLines = [];
     if (tp === 'Trắc nghiệm' && contentText) {
       parsedQs = parseWordWorksheet(contentText);
+    } else if (tp === 'Nghe & Shadowing' && contentText) {
+      parsedLines = parseShadowingLines(contentText);
     }
     const newAssign = {
       id: String(Date.now()),
@@ -2649,11 +2810,11 @@ async function confirmMultiPush() {
       wordUrl: '',
       contentText,
       audioFile,
-      audioUrl: '',
+      audioUrl: audioFile,
       due: '30/11 · 21:00',
       open: true,
       questions: tp === 'Trắc nghiệm' ? (parsedQs.length > 0 ? parsedQs : DEFAULT_EXAM_QUESTIONS) : [],
-      shadowingLines: tp === 'Nghe & Shadowing' ? DEFAULT_SHADOWING_LINES : []
+      lines: tp === 'Nghe & Shadowing' ? (parsedLines.length > 0 ? parsedLines : DEFAULT_SHADOWING_LINES) : []
     };
     await createAssignment(newAssign);
     ASSIGNMENTS.unshift(newAssign);
@@ -2873,6 +3034,7 @@ Object.assign(window, {
   getActiveExamQuestions,
   parseWordWorksheet,
   startShadowing,
+  reviewSubmittedWork,
   updateExamNav,
   submitExam,
   compareWords,
@@ -2896,7 +3058,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795849106').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1795852989').catch(() => {});
 }
 </script>
 </body>
