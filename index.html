@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796015517" />
+  <link rel="manifest" href="./manifest.json?v=1796016319" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -145,7 +145,7 @@
   </div>
 
   <div id="appShell" class="hidden min-h-screen flex w-full bg-[#F5F5F7]">
-    <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:static inset-y-0 left-0 z-50 transition-all duration-200 select-none">
+    <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-all duration-200 select-none">
       <div class="px-4 h-14 border-b border-black/[0.05] flex items-center justify-between">
         <div id="sidebarBrand" class="min-w-0">
           <div class="text-sm font-semibold text-[#1D1D1F] tracking-[-0.02em] truncate">Tiếng Anh cô Vân</div>
@@ -264,7 +264,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796015517';
+} from './firebase-service.js?v=1796016319';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -4512,7 +4512,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796015517').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796016319').catch(() => {});
 }
 </script>
 </body>
