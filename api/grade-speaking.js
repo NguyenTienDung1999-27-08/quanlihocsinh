@@ -5,7 +5,7 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'GROQ_API_KEY is not configured' });
+    return res.status(500).json({ error: 'Thiếu GROQ_API_KEY trên Vercel' });
   }
 
   try {

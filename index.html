@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796026582" />
+  <link rel="manifest" href="./manifest.json?v=1796027580" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -267,7 +267,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796026582';
+} from './firebase-service.js?v=1796027580';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -2700,7 +2700,115 @@ function renderStudent() {
   const mobMenu = document.getElementById('mobileMenuBtn');
   if (mobMenu) mobMenu.classList.add('hidden');
   if (state.stuPageMode === 'home') {
+    if (state.stuPageMode === 'dictation_qa') {
     if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
+    const sbEl = document.getElementById('appSidebar');
+    if (sbEl) { sbEl.style.display = ''; sbEl.classList.add('hidden'); }
+    const mBar = document.getElementById('mobileStudentTabBar');
+    if (mBar) mBar.classList.add('hidden');
+
+    const dqAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.activeDictQaId)) || ASSIGNMENTS.find(x => x.type === 'Nghe chép & Trả lời' || x.type === 'dictation_qa') || ASSIGNMENTS[0];
+    if (!dqAssign) { state.stuPageMode = 'home'; renderStudent(); return; }
+    const spAssignId = String(dqAssign.id);
+    bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-[#1D1D1F] font-medium">← Bài tập của tôi</button><span>/</span><span class="font-medium text-[#1D1D1F] truncate">${escapeHtml(dqAssign.title)}</span>`;
+
+    const qCount = dqAssign.qaCount || (Array.isArray(dqAssign.speakingQuestions) && dqAssign.speakingQuestions.length) || 3;
+    const spQs = Array.from({ length: qCount }, (_, i) => (dqAssign.speakingQuestions && dqAssign.speakingQuestions[i]) || ('Câu hỏi ' + (i + 1) + ' trong Audio'));
+    if (!state.dictQaTexts) state.dictQaTexts = {};
+    if (!state.speakingRecords) state.speakingRecords = {};
+    if (!state.speakingSubmitted) state.speakingSubmitted = {};
+    if (!state.speakingGrades) state.speakingGrades = {};
+
+    const qaSubId = `qa_${stu.id}_${spAssignId}`;
+    const existingQaSub = (stu.subs || []).find(sb => String(sb.id) === qaSubId) || SUBMISSIONS.find(x => String(x.id) === qaSubId);
+    const isLocked = !!(state.speakingSubmitted[spAssignId] || (existingQaSub && existingQaSub.locked));
+    const recs = state.speakingRecords[spAssignId] || {};
+    const grades = existingQaSub?.qaGrades || state.speakingGrades[spAssignId] || {};
+    const dictVal = existingQaSub?.dictText ?? (state.dictQaTexts[spAssignId] || '');
+    const refTranscript = dqAssign.transcriptText || dqAssign.contentText || '';
+    const dictDiff = (isLocked && refTranscript) ? compareWords(refTranscript, dictVal) : null;
+    const dqAudioSrc = dqAssign.audioDataUrl || dqAssign.audioUrl || dqAssign.audioFile || '';
+
+    root.innerHTML = `
+      <div class="max-w-3xl space-y-5">
+        <div class="apple-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 class="text-lg font-bold tracking-[-0.02em] text-[#1D1D1F]">${escapeHtml(dqAssign.title)}</h1>
+              <div class="text-xs text-[#86868B] mt-0.5">${isLocked ? 'Đã nộp và khóa bài' : 'Nghe Audio → Chép chính tả & Ghi âm trả lời (tối đa 1 phút/câu)'}</div>
+            </div>
+            ${!isLocked
+              ? `<button type="button" onclick="submitSpeakingQA('${spAssignId}', ${spQs.length})" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Nộp bài &amp; Chấm điểm</button>`
+              : `<span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 text-xs font-semibold">Đã nộp · Đã khóa${existingQaSub?.score ? ` (${existingQaSub.score})` : ''}</span>`}
+          </div>
+          ${dqAudioSrc && (dqAudioSrc.startsWith('data:') || dqAudioSrc.startsWith('http')) ? `<audio controls src="${dqAudioSrc}" class="w-full h-10"></audio>` : (refTranscript ? `
+            <div class="flex items-center gap-3 bg-[#F5F5F7] rounded-2xl px-4 py-2.5">
+              <button type="button" onclick="speakText('${refTranscript.replace(/'/g, "\\'")}', 1)" class="px-3.5 py-1.5 rounded-full bg-[#0071E3] text-white text-xs font-semibold">▶ Nghe Audio đề bài</button>
+              <span class="text-xs text-[#86868B]">${escapeHtml(dqAssign.audioFile || 'Giọng đọc tự động')}</span>
+            </div>
+          ` : '')}
+        </div>
+
+        <div class="apple-card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-[#1D1D1F]">1. Nghe &amp; Chép chính tả</span>
+            ${dictDiff ? `<span class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold tabular-nums">${dictDiff.matched}/${dictDiff.total} từ (${dictDiff.pct}%)</span>` : ''}
+          </div>
+          <textarea rows="4" ${isLocked ? 'disabled' : ''} oninput="state.dictQaTexts['${spAssignId}']=this.value;" placeholder="Chép lại những gì bạn nghe được..." class="w-full p-3.5 rounded-2xl bg-[#F5F5F7] focus:bg-white border border-transparent focus:border-[#0071E3] text-sm focus:outline-none transition">${escapeHtml(dictVal)}</textarea>
+          ${dictDiff ? `
+            <div class="rounded-2xl bg-[#F5F5F7] p-3.5 text-xs space-y-1.5">
+              <div class="font-semibold text-[#1D1D1F]">So khớp chính tả:</div>
+              <div>${renderWordDiffHtml(dictDiff)}</div>
+              <div class="pt-1 text-[#86868B]">Đáp án chuẩn: <span class="text-[#1D1D1F]">${escapeHtml(refTranscript)}</span></div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="space-y-3">
+          <div class="px-1 text-sm font-semibold text-[#1D1D1F]">2. Trả lời câu hỏi trong Audio bằng ghi âm</div>
+          ${spQs.map((qText, idx) => {
+            const rec = recs[idx];
+            const gr = grades[idx];
+            const isRecNow = state.activeRecKey === (spAssignId + '_' + idx);
+            return `
+              <div class="apple-card p-5 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="text-[14px] font-semibold text-[#1D1D1F]">${escapeHtml(qText)}</div>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 tabular-nums ${gr ? 'bg-emerald-500/10 text-emerald-700' : (rec ? 'bg-[#0071E3]/10 text-[#0071E3]' : 'bg-black/[0.05] text-[#86868B]')}">
+                    ${gr ? escapeHtml(gr.score) + '/10' : (rec ? rec.durText : 'Chưa ghi')}
+                  </span>
+                </div>
+                ${rec && rec.url ? `<audio controls src="${rec.url}" class="w-full h-9"></audio>` : ''}
+                ${!isLocked ? `
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    ${isRecNow ? `
+                      <button type="button" onclick="stopSpeakingQARecord()" class="px-4 py-2 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-2 min-h-[42px]">
+                        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                        <span>Dừng (<span id="recTimer_${spAssignId}_${idx}" class="tabular-nums">00:00</span> / 01:00)</span>
+                      </button>
+                    ` : `
+                      <button type="button" onclick="startSpeakingQARecord('${spAssignId}', ${idx})" class="px-4 py-2 rounded-full ${rec ? 'bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F]' : 'bg-[#0071E3] hover:bg-[#0077ED] text-white'} text-xs font-semibold min-h-[42px] transition">
+                        ${rec ? '↻ Ghi âm lại' : '🎙 Bắt đầu ghi âm (1:00)'}
+                      </button>
+                    `}
+                  </div>
+                ` : ''}
+                ${gr ? `
+                  <div class="rounded-2xl bg-[#F5F5F7] p-3.5 text-xs space-y-1.5">
+                    <div class="font-semibold text-[#1D1D1F]">Nội dung nghe được: <span class="font-normal text-[#424245]">"${escapeHtml(gr.transcript)}"</span></div>
+                    <div class="text-[#424245]"><strong class="text-[#0071E3]">Nhận xét:</strong> ${escapeHtml(gr.feedback)}</div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
     const sbEl = document.getElementById('appSidebar');
     if (sbEl) { sbEl.style.display = ''; sbEl.classList.add('hidden'); }
     const labels = { tasks: 'Bài tập của tôi', scores: 'Lịch sử & Điểm số', rank: 'Bảng xếp hạng' };
@@ -2719,19 +2827,26 @@ function renderStudent() {
 
     if (state.stuTab === 'tasks') {
       if (!state.stuAssignFilter) state.stuAssignFilter = 'all';
-      const isShadowFn = a => (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow') || !!(a.audioUrl || a.audioFile);
+      const isDictQaFn = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
+      const isShadowFn = a => isDictQaFn(a) || (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow') || !!(a.audioUrl || a.audioFile);
       const stuFilter = state.stuAssignFilter;
       const renderStuItem = (a, idx) => {
+        const dqa = isDictQaFn(a);
         const sh = isShadowFn(a);
-        const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
-        const maxAtt = Number(a.maxAttempts) || 3;
+        const subIdLookup = dqa ? `qa_${stu.id}_${a.id}` : null;
+        const sub = dqa
+          ? ((stu.subs || []).find(sb => String(sb.id) === subIdLookup) || SUBMISSIONS.find(x => String(x.id) === subIdLookup))
+          : (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
+        const maxAtt = dqa ? 1 : (Number(a.maxAttempts) || 3);
         const usedAtt = sub ? (Number(sub.attemptsCount) || 1) : 0;
         const isLocked = !!(sub && (sub.locked || usedAtt >= maxAtt));
-        const onGo = sub ? `reviewSubmittedWork('${a.id}')` : (sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`);
-        const badgeLabel = sub ? (isLocked ? 'Đã khóa' : `${sub.score}`) : (sh ? 'Luyện tập' : 'Làm bài');
+        const onGo = dqa
+          ? `state.stuPageMode='dictation_qa';state.activeDictQaId='${a.id}';renderStudent();`
+          : (sub ? `reviewSubmittedWork('${a.id}')` : (sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`));
+        const badgeLabel = sub ? (isLocked ? (sub.score ? `${sub.score} · Đã khóa` : 'Đã khóa') : `${sub.score}`) : (dqa ? 'Nghe chép & Trả lời' : (sh ? 'Shadowing' : 'Làm bài'));
         const badgeCls = sub
           ? (isLocked ? 'bg-black/[0.06] text-[#86868B]' : 'bg-emerald-500/10 text-emerald-700')
-          : (sh ? 'bg-purple-500/10 text-purple-700' : 'bg-[#0071E3]/10 text-[#0071E3]');
+          : (dqa ? 'bg-emerald-500/10 text-emerald-700' : (sh ? 'bg-purple-500/10 text-purple-700' : 'bg-[#0071E3]/10 text-[#0071E3]'));
         return `
           <div onclick="${onGo}" class="cursor-pointer w-full text-left py-3 px-3.5 rounded-2xl bg-[#F5F5F7]/70 hover:bg-[#0071E3]/[0.07] active:scale-[0.99] transition flex items-center justify-between gap-3 min-h-[54px]">
             <div class="min-w-0">
@@ -2739,10 +2854,10 @@ function renderStudent() {
                 <span class="text-xs font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
                 <span class="font-semibold text-[14px] text-[#1D1D1F] truncate">${escapeHtml(a.title)}</span>
               </div>
-              <div class="text-[11px] text-[#86868B] mt-0.5 tabular-nums">Hạn: ${a.due || '—'} · ${usedAtt}/${maxAtt} lượt</div>
+              <div class="text-[11px] text-[#86868B] mt-0.5 tabular-nums">Hạn: ${a.due || '—'} · ${dqa ? (sub ? '1/1 lượt' : '1 lượt nộp') : `${usedAtt}/${maxAtt} lượt`}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              ${sub && !isLocked ? `<button type="button" onclick="event.stopPropagation();${sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded-full bg-white text-[11px] font-medium text-[#1D1D1F] border border-black/[0.08] hover:bg-[#F2F2F7]">Làm lại</button>` : ''}
+              ${sub && !isLocked && !dqa ? `<button type="button" onclick="event.stopPropagation();${sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded-full bg-white text-[11px] font-medium text-[#1D1D1F] border border-black/[0.08] hover:bg-[#F2F2F7]">Làm lại</button>` : ''}
               <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${badgeCls}">${badgeLabel}</span>
             </div>
           </div>
@@ -3055,6 +3170,114 @@ function renderStudent() {
               ? '<div><span class="inline-block w-2.5 h-2.5 rounded bg-emerald-600 mr-1.5"></span>Làm đúng</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#FF3B30] mr-1.5"></span>Làm sai</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#F2F2F7] mr-1.5"></span>Bỏ trống</div>'
               : '<div><span class="inline-block w-2.5 h-2.5 rounded bg-[#0071E3] mr-1.5"></span>Đã trả lời</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#F2F2F7] mr-1.5"></span>Chưa làm</div>'}
           </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.stuPageMode === 'dictation_qa') {
+    if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
+    const sbEl = document.getElementById('appSidebar');
+    if (sbEl) { sbEl.style.display = ''; sbEl.classList.add('hidden'); }
+    const mBar = document.getElementById('mobileStudentTabBar');
+    if (mBar) mBar.classList.add('hidden');
+
+    const dqAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.activeDictQaId)) || ASSIGNMENTS.find(x => x.type === 'Nghe chép & Trả lời' || x.type === 'dictation_qa') || ASSIGNMENTS[0];
+    if (!dqAssign) { state.stuPageMode = 'home'; renderStudent(); return; }
+    const spAssignId = String(dqAssign.id);
+    bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-[#1D1D1F] font-medium">← Bài tập của tôi</button><span>/</span><span class="font-medium text-[#1D1D1F] truncate">${escapeHtml(dqAssign.title)}</span>`;
+
+    const qCount = dqAssign.qaCount || (Array.isArray(dqAssign.speakingQuestions) && dqAssign.speakingQuestions.length) || 3;
+    const spQs = Array.from({ length: qCount }, (_, i) => (dqAssign.speakingQuestions && dqAssign.speakingQuestions[i]) || ('Câu hỏi ' + (i + 1) + ' trong Audio'));
+    if (!state.dictQaTexts) state.dictQaTexts = {};
+    if (!state.speakingRecords) state.speakingRecords = {};
+    if (!state.speakingSubmitted) state.speakingSubmitted = {};
+    if (!state.speakingGrades) state.speakingGrades = {};
+
+    const qaSubId = `qa_${stu.id}_${spAssignId}`;
+    const existingQaSub = (stu.subs || []).find(sb => String(sb.id) === qaSubId) || SUBMISSIONS.find(x => String(x.id) === qaSubId);
+    const isLocked = !!(state.speakingSubmitted[spAssignId] || (existingQaSub && existingQaSub.locked));
+    const recs = state.speakingRecords[spAssignId] || {};
+    const grades = existingQaSub?.qaGrades || state.speakingGrades[spAssignId] || {};
+    const dictVal = existingQaSub?.dictText ?? (state.dictQaTexts[spAssignId] || '');
+    const refTranscript = dqAssign.transcriptText || dqAssign.contentText || '';
+    const dictDiff = (isLocked && refTranscript) ? compareWords(refTranscript, dictVal) : null;
+    const dqAudioSrc = dqAssign.audioDataUrl || dqAssign.audioUrl || dqAssign.audioFile || '';
+
+    root.innerHTML = `
+      <div class="max-w-3xl space-y-5">
+        <div class="apple-card p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 class="text-lg font-bold tracking-[-0.02em] text-[#1D1D1F]">${escapeHtml(dqAssign.title)}</h1>
+              <div class="text-xs text-[#86868B] mt-0.5">${isLocked ? 'Đã nộp và khóa bài' : 'Nghe Audio → Chép chính tả & Ghi âm trả lời (tối đa 1 phút/câu)'}</div>
+            </div>
+            ${!isLocked
+              ? `<button type="button" onclick="submitSpeakingQA('${spAssignId}', ${spQs.length})" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Nộp bài &amp; Chấm điểm</button>`
+              : `<span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 text-xs font-semibold">Đã nộp · Đã khóa${existingQaSub?.score ? ` (${existingQaSub.score})` : ''}</span>`}
+          </div>
+          ${dqAudioSrc && (dqAudioSrc.startsWith('data:') || dqAudioSrc.startsWith('http')) ? `<audio controls src="${dqAudioSrc}" class="w-full h-10"></audio>` : (refTranscript ? `
+            <div class="flex items-center gap-3 bg-[#F5F5F7] rounded-2xl px-4 py-2.5">
+              <button type="button" onclick="speakText('${refTranscript.replace(/'/g, "\\'")}', 1)" class="px-3.5 py-1.5 rounded-full bg-[#0071E3] text-white text-xs font-semibold">▶ Nghe Audio đề bài</button>
+              <span class="text-xs text-[#86868B]">${escapeHtml(dqAssign.audioFile || 'Giọng đọc tự động')}</span>
+            </div>
+          ` : '')}
+        </div>
+
+        <div class="apple-card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-[#1D1D1F]">1. Nghe &amp; Chép chính tả</span>
+            ${dictDiff ? `<span class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold tabular-nums">${dictDiff.matched}/${dictDiff.total} từ (${dictDiff.pct}%)</span>` : ''}
+          </div>
+          <textarea rows="4" ${isLocked ? 'disabled' : ''} oninput="state.dictQaTexts['${spAssignId}']=this.value;" placeholder="Chép lại những gì bạn nghe được..." class="w-full p-3.5 rounded-2xl bg-[#F5F5F7] focus:bg-white border border-transparent focus:border-[#0071E3] text-sm focus:outline-none transition">${escapeHtml(dictVal)}</textarea>
+          ${dictDiff ? `
+            <div class="rounded-2xl bg-[#F5F5F7] p-3.5 text-xs space-y-1.5">
+              <div class="font-semibold text-[#1D1D1F]">So khớp chính tả:</div>
+              <div>${renderWordDiffHtml(dictDiff)}</div>
+              <div class="pt-1 text-[#86868B]">Đáp án chuẩn: <span class="text-[#1D1D1F]">${escapeHtml(refTranscript)}</span></div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="space-y-3">
+          <div class="px-1 text-sm font-semibold text-[#1D1D1F]">2. Trả lời câu hỏi trong Audio bằng ghi âm</div>
+          ${spQs.map((qText, idx) => {
+            const rec = recs[idx];
+            const gr = grades[idx];
+            const isRecNow = state.activeRecKey === (spAssignId + '_' + idx);
+            return `
+              <div class="apple-card p-5 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="text-[14px] font-semibold text-[#1D1D1F]">${escapeHtml(qText)}</div>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 tabular-nums ${gr ? 'bg-emerald-500/10 text-emerald-700' : (rec ? 'bg-[#0071E3]/10 text-[#0071E3]' : 'bg-black/[0.05] text-[#86868B]')}">
+                    ${gr ? escapeHtml(gr.score) + '/10' : (rec ? rec.durText : 'Chưa ghi')}
+                  </span>
+                </div>
+                ${rec && rec.url ? `<audio controls src="${rec.url}" class="w-full h-9"></audio>` : ''}
+                ${!isLocked ? `
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    ${isRecNow ? `
+                      <button type="button" onclick="stopSpeakingQARecord()" class="px-4 py-2 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-2 min-h-[42px]">
+                        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                        <span>Dừng (<span id="recTimer_${spAssignId}_${idx}" class="tabular-nums">00:00</span> / 01:00)</span>
+                      </button>
+                    ` : `
+                      <button type="button" onclick="startSpeakingQARecord('${spAssignId}', ${idx})" class="px-4 py-2 rounded-full ${rec ? 'bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F]' : 'bg-[#0071E3] hover:bg-[#0077ED] text-white'} text-xs font-semibold min-h-[42px] transition">
+                        ${rec ? '↻ Ghi âm lại' : '🎙 Bắt đầu ghi âm (1:00)'}
+                      </button>
+                    `}
+                  </div>
+                ` : ''}
+                ${gr ? `
+                  <div class="rounded-2xl bg-[#F5F5F7] p-3.5 text-xs space-y-1.5">
+                    <div class="font-semibold text-[#1D1D1F]">Nội dung nghe được: <span class="font-normal text-[#424245]">"${escapeHtml(gr.transcript)}"</span></div>
+                    <div class="text-[#424245]"><strong class="text-[#0071E3]">Nhận xét:</strong> ${escapeHtml(gr.feedback)}</div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
@@ -3694,11 +3917,12 @@ async function submitSpeakingQA(assignId, qLen) {
   if (!confirm('Sau khi nộp bài sẽ khóa và không thể làm lại. Bạn chắc chắn muốn nộp?')) return;
 
   const activeAssign = ASSIGNMENTS.find(x => String(x.id) === String(assignId)) || null;
-  const spQs = (activeAssign && Array.isArray(activeAssign.speakingQuestions) && activeAssign.speakingQuestions.length > 0)
-    ? activeAssign.speakingQuestions
-    : ['What is the main problem mentioned in the audio?', 'What should you do first to stop the water from overflowing?', 'Which tools do you need to fix it?'];
+  const qCount = activeAssign?.qaCount || (Array.isArray(activeAssign?.speakingQuestions) && activeAssign.speakingQuestions.length) || qLen || 3;
+  const spQs = Array.from({ length: qCount }, (_, i) => (activeAssign?.speakingQuestions && activeAssign.speakingQuestions[i]) || ('Câu hỏi ' + (i + 1) + ' trong Audio'));
   const activeLines = getShadowingLinesForAssignment(activeAssign);
-  const transcriptContext = activeLines.map(l => l.en).join(' ');
+  const transcriptContext = activeAssign?.transcriptText || activeAssign?.contentText || activeLines.map(l => l.en).join(' ');
+  const dictText = (state.dictQaTexts && state.dictQaTexts[assignId]) || '';
+  const dictDiff = activeAssign?.transcriptText ? compareWords(activeAssign.transcriptText, dictText) : null;
 
   if (!state.speakingSubmitted) state.speakingSubmitted = {};
   if (!state.speakingGrades) state.speakingGrades = {};
@@ -3750,9 +3974,11 @@ async function submitSpeakingQA(assignId, qLen) {
         studentEmail: (stu.email || state.userEmail || '').toLowerCase(),
         classId: stu.classId,
         type: 'speaking_qa',
-        title: (activeAssign ? activeAssign.title : 'Speaking Q&A') + ' (Trả lời câu hỏi)',
+        title: (activeAssign ? activeAssign.title : 'Nghe chép & Trả lời'),
         score: `${avgNum.toFixed(1)}/10`,
         scoreNum: avgNum,
+        dictText,
+        dictPct: dictDiff ? dictDiff.pct : null,
         qaGrades: state.speakingGrades[assignId],
         attemptsCount: 1,
         locked: true
@@ -4193,15 +4419,20 @@ function confirmAddSession(weekName) {
 function setPushModalMode(prefix, mode) {
   const tpEl = document.getElementById(prefix + 'Type');
   if (tpEl) tpEl.value = mode;
-  const quizBtn = document.getElementById(prefix + 'ModeBtnQuiz');
-  const shadowBtn = document.getElementById(prefix + 'ModeBtnShadow');
+  const btns = {
+    'Trắc nghiệm': document.getElementById(prefix + 'ModeBtnQuiz'),
+    'Nghe & Shadowing': document.getElementById(prefix + 'ModeBtnShadow'),
+    'Nghe chép & Trả lời': document.getElementById(prefix + 'ModeBtnDictQa')
+  };
+  Object.entries(btns).forEach(([k, el]) => {
+    if (el) el.className = `apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 ${mode === k ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}`;
+  });
   const quizPane = document.getElementById(prefix + 'QuizPane');
   const shadowPane = document.getElementById(prefix + 'ShadowPane');
-  const isQuiz = mode === 'Trắc nghiệm';
-  if (quizBtn) quizBtn.className = `apple-seg-btn px-3 py-2 text-xs text-center ${isQuiz ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}`;
-  if (shadowBtn) shadowBtn.className = `apple-seg-btn px-3 py-2 text-xs text-center ${!isQuiz ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}`;
-  if (quizPane) quizPane.classList.toggle('hidden', !isQuiz);
-  if (shadowPane) shadowPane.classList.toggle('hidden', isQuiz);
+  const dictQaPane = document.getElementById(prefix + 'DictQaPane');
+  if (quizPane) quizPane.classList.toggle('hidden', mode !== 'Trắc nghiệm');
+  if (shadowPane) shadowPane.classList.toggle('hidden', mode !== 'Nghe & Shadowing');
+  if (dictQaPane) dictQaPane.classList.toggle('hidden', mode !== 'Nghe chép & Trả lời');
 }
 
 function onPushFilePick(inputEl, labelId, titleInputId) {
@@ -4233,9 +4464,10 @@ function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
 
     <div class="space-y-4 mb-6">
       <input id="spType" type="hidden" value="Trắc nghiệm" />
-      <div class="apple-seg grid grid-cols-2 gap-1">
-        <button id="spModeBtnQuiz" type="button" onclick="setPushModalMode('sp', 'Trắc nghiệm')" class="apple-seg-btn px-3 py-2 text-xs text-center active font-semibold">📝 Trắc nghiệm &amp; Điền từ</button>
-        <button id="spModeBtnShadow" type="button" onclick="setPushModalMode('sp', 'Nghe & Shadowing')" class="apple-seg-btn px-3 py-2 text-xs text-center text-[#6E6E73] hover:text-[#1D1D1F] font-medium">🎧 Nghe &amp; Shadowing</button>
+      <div class="apple-seg flex gap-1 overflow-x-auto">
+        <button id="spModeBtnQuiz" type="button" onclick="setPushModalMode('sp', 'Trắc nghiệm')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 active font-semibold">Trắc nghiệm</button>
+        <button id="spModeBtnShadow" type="button" onclick="setPushModalMode('sp', 'Nghe & Shadowing')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe &amp; Shadowing</button>
+        <button id="spModeBtnDictQa" type="button" onclick="setPushModalMode('sp', 'Nghe chép & Trả lời')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe chép &amp; Trả lời</button>
       </div>
 
       <input id="spTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
@@ -4290,6 +4522,29 @@ function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
         <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive..." class="w-full px-3.5 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs" />
         <textarea id="spShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
       </div>
+
+      <div id="spDictQaPane" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
+            <input id="spDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'spDictQaAudioName', 'spTitle')" />
+            <div id="spDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio bài nghe (.mp3 / .wav)</div>
+          </label>
+          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
+            <input id="spDictQaDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spDictQaDocxName', 'spTitle')" />
+            <div id="spDictQaDocxName" class="text-xs font-semibold text-[#1D1D1F] truncate">Đáp án chính tả (.docx)</div>
+          </label>
+        </div>
+        <textarea id="spDictQaPaste" rows="2" placeholder="Dán đáp án chính tả (nếu không chọn file Word)" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+        <div class="flex items-center gap-3">
+          <label class="text-xs font-medium text-[#1D1D1F] shrink-0">Số câu hỏi trong Audio:</label>
+          <select id="spDictQaCount" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="3" selected>3 câu (1 phút/câu)</option>
+            <option value="2">2 câu (1 phút/câu)</option>
+            <option value="4">4 câu (1 phút/câu)</option>
+            <option value="5">5 câu (1 phút/câu)</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <div class="flex justify-end gap-2.5">
@@ -4307,16 +4562,20 @@ async function confirmSingleClassPush(clsId) {
   const maxAttempts = Number(document.getElementById('spMaxAttempts')?.value) || 3;
   const durationMin = Number(document.getElementById('spDuration')?.value) || 0;
   const isQuiz = tp === 'Trắc nghiệm';
+  const isDictQa = tp === 'Nghe chép & Trả lời';
   const wordInput = isQuiz
     ? document.getElementById('spDocxFile')?.files?.[0]
-    : document.getElementById('spShadowDocxFile')?.files?.[0];
+    : (isDictQa ? document.getElementById('spDictQaDocx')?.files?.[0] : document.getElementById('spShadowDocxFile')?.files?.[0]);
   const audioInput = isQuiz
     ? document.getElementById('spQuizAudioFile')?.files?.[0]
-    : document.getElementById('spAudioFile')?.files?.[0];
+    : (isDictQa ? document.getElementById('spDictQaAudio')?.files?.[0] : document.getElementById('spAudioFile')?.files?.[0]);
   const audioLink = (isQuiz
     ? document.getElementById('spQuizAudioLink')?.value
-    : document.getElementById('spAudioLink')?.value || '').trim();
-  const shadowTextFallback = (!isQuiz ? (document.getElementById('spShadowText')?.value || '').trim() : '');
+    : (isDictQa ? '' : document.getElementById('spAudioLink')?.value) || '').trim();
+  const shadowTextFallback = isDictQa
+    ? (document.getElementById('spDictQaPaste')?.value || '').trim()
+    : (!isQuiz ? (document.getElementById('spShadowText')?.value || '').trim() : '');
+  const qaCount = isDictQa ? (Number(document.getElementById('spDictQaCount')?.value) || 3) : 0;
 
   try {
     let f = '';
@@ -4353,6 +4612,9 @@ async function confirmSingleClassPush(clsId) {
       wordFile: f || (tp === 'Trắc nghiệm' ? 'De-bai.docx' : 'Transcript.docx'),
       wordUrl: '',
       contentText,
+      transcriptText: isDictQa ? contentText : '',
+      qaCount: isDictQa ? qaCount : 0,
+      speakingQuestions: [],
       audioFile,
       audioDataUrl: '',
       audioUrl: audioFile,
@@ -4442,9 +4704,10 @@ function openMultiPushModal() {
 
     <div class="space-y-4 mb-6">
       <input id="mpType" type="hidden" value="Trắc nghiệm" />
-      <div class="apple-seg grid grid-cols-2 gap-1">
-        <button id="mpModeBtnQuiz" type="button" onclick="setPushModalMode('mp', 'Trắc nghiệm')" class="apple-seg-btn px-3 py-2 text-xs text-center active font-semibold">📝 Trắc nghiệm &amp; Điền từ</button>
-        <button id="mpModeBtnShadow" type="button" onclick="setPushModalMode('mp', 'Nghe & Shadowing')" class="apple-seg-btn px-3 py-2 text-xs text-center text-[#6E6E73] hover:text-[#1D1D1F] font-medium">🎧 Nghe &amp; Shadowing</button>
+      <div class="apple-seg flex gap-1 overflow-x-auto">
+        <button id="mpModeBtnQuiz" type="button" onclick="setPushModalMode('mp', 'Trắc nghiệm')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 active font-semibold">Trắc nghiệm</button>
+        <button id="mpModeBtnShadow" type="button" onclick="setPushModalMode('mp', 'Nghe & Shadowing')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe &amp; Shadowing</button>
+        <button id="mpModeBtnDictQa" type="button" onclick="setPushModalMode('mp', 'Nghe chép & Trả lời')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe chép &amp; Trả lời</button>
       </div>
 
       <input id="mpTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
@@ -4497,6 +4760,29 @@ function openMultiPushModal() {
         <textarea id="mpShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
       </div>
 
+      <div id="mpDictQaPane" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
+            <input id="mpDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'mpDictQaAudioName', 'mpTitle')" />
+            <div id="mpDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio bài nghe (.mp3 / .wav)</div>
+          </label>
+          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
+            <input id="mpDictQaDocx" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpDictQaDocxName', 'mpTitle')" />
+            <div id="mpDictQaDocxName" class="text-xs font-semibold text-[#1D1D1F] truncate">Đáp án chính tả (.docx)</div>
+          </label>
+        </div>
+        <textarea id="mpDictQaPaste" rows="2" placeholder="Dán đáp án chính tả (nếu không chọn file Word)" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+        <div class="flex items-center gap-3">
+          <label class="text-xs font-medium text-[#1D1D1F] shrink-0">Số câu hỏi trong Audio:</label>
+          <select id="mpDictQaCount" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="3" selected>3 câu (1 phút/câu)</option>
+            <option value="2">2 câu (1 phút/câu)</option>
+            <option value="4">4 câu (1 phút/câu)</option>
+            <option value="5">5 câu (1 phút/câu)</option>
+          </select>
+        </div>
+      </div>
+
       ${classesGroupedHtml}
     </div>
 
@@ -4516,13 +4802,17 @@ async function confirmMultiPush() {
   const ids = Array.from(document.querySelectorAll('.mp-cls:checked')).map(x => x.value);
   if (ids.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
   const isQuiz = tp === 'Trắc nghiệm';
+  const isDictQa = tp === 'Nghe chép & Trả lời';
   const wordInput = isQuiz
     ? document.getElementById('mpWordInput')?.files?.[0]
-    : document.getElementById('mpShadowWordInput')?.files?.[0];
+    : (isDictQa ? document.getElementById('mpDictQaDocx')?.files?.[0] : document.getElementById('mpShadowWordInput')?.files?.[0]);
   const audioInput = isQuiz
     ? document.getElementById('mpQuizAudioInput')?.files?.[0]
-    : document.getElementById('mpAudioInput')?.files?.[0];
-  const shadowTextFallback = (!isQuiz ? (document.getElementById('mpShadowText')?.value || '').trim() : '');
+    : (isDictQa ? document.getElementById('mpDictQaAudio')?.files?.[0] : document.getElementById('mpAudioInput')?.files?.[0]);
+  const shadowTextFallback = isDictQa
+    ? (document.getElementById('mpDictQaPaste')?.value || '').trim()
+    : (!isQuiz ? (document.getElementById('mpShadowText')?.value || '').trim() : '');
+  const qaCount = isDictQa ? (Number(document.getElementById('mpDictQaCount')?.value) || 3) : 0;
 
   showToast('Đang giao bài...');
   try {
@@ -4555,6 +4845,9 @@ async function confirmMultiPush() {
       wordFile,
       wordUrl: '',
       contentText,
+      transcriptText: isDictQa ? contentText : '',
+      qaCount: isDictQa ? qaCount : 0,
+      speakingQuestions: [],
       audioFile,
       audioUrl: audioFile,
       due: '30/11 · 21:00',
@@ -4846,7 +5139,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796026582').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796027580').catch(() => {});
 }
 </script>
 </body>
