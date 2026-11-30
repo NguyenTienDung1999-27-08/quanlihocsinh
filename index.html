@@ -7,23 +7,74 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1795967967" />
+  <link rel="manifest" href="./manifest.json?v=1796012605" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --apple-bg: #F5F5F7;
+      --apple-surface: #FFFFFF;
+      --apple-text: #1D1D1F;
+      --apple-sub: #86868B;
+      --apple-blue: #0071E3;
+      --apple-blue-hover: #0077ED;
+      --apple-ease: cubic-bezier(0.25, 1, 0.5, 1);
+    }
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #F8FAFC;
-      color: #0F172A;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      background-color: var(--apple-bg);
+      color: var(--apple-text);
       font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
-    .panel-enter { animation: fadeSlide 0.15s ease-out; }
+    .apple-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      border: 1px solid rgba(0, 0, 0, 0.045);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 0, 0, 0.025);
+      transition: transform 0.25s var(--apple-ease), box-shadow 0.25s var(--apple-ease), border-color 0.25s var(--apple-ease);
+    }
+    .apple-card-hover:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(0, 0, 0, 0.04);
+      border-color: rgba(0, 113, 227, 0.18);
+    }
+    .apple-seg {
+      background: rgba(118, 118, 128, 0.12);
+      padding: 4px;
+      border-radius: 12px;
+    }
+    .apple-seg-btn {
+      border-radius: 9px;
+      transition: all 0.22s var(--apple-ease);
+    }
+    .apple-seg-btn.active {
+      background: #FFFFFF;
+      color: #1D1D1F;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
+    }
+    .hover-actions {
+      transition: opacity 0.18s var(--apple-ease), transform 0.18s var(--apple-ease);
+    }
+    @media (hover: hover) {
+      .hover-row .hover-actions {
+        opacity: 0;
+        transform: translateX(4px);
+      }
+      .hover-row:hover .hover-actions,
+      .hover-row:focus-within .hover-actions {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+    .panel-enter { animation: fadeSlide 0.2s var(--apple-ease); }
     @keyframes fadeSlide {
-      from { transform: translateX(8px); opacity: 0; }
-      to { transform: translateX(0); opacity: 1; }
+      from { transform: translateY(4px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
     }
   </style>
 
@@ -32,15 +83,15 @@
 
   <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
 
-  <div id="loginView" class="hidden min-h-screen bg-slate-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-9">
+  <div id="loginView" class="hidden min-h-screen bg-[#F5F5F7] flex items-center justify-center p-4">
+    <div class="apple-card max-w-md w-full p-9">
       <div class="mb-6">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
         <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
         <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
       </div>
 
-      <div id="authTabsBox" class="grid grid-cols-2 bg-slate-100 p-0.5 rounded-md mb-5">
+      <div class="grid grid-cols-2 apple-seg mb-6">
         <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
         <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Tạo tài khoản</button>
       </div>
@@ -58,7 +109,7 @@
           <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
         </div>
         <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleLogin()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Đăng nhập</button>
+        <button type="button" onclick="handleLogin()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Đăng nhập</button>
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
       </div>
 
@@ -82,7 +133,7 @@
           </div>
         </div>
         <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
         <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
         <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
       </div>
@@ -93,20 +144,20 @@
     </div>
   </div>
 
-  <div id="appShell" class="hidden min-h-screen flex w-full bg-slate-50">
-    <aside id="appSidebar" class="w-60 shrink-0 bg-[#0B162C] text-slate-300 flex flex-col relative transition-all duration-200 select-none">
-      <div class="px-4 h-14 border-b border-slate-800/80 flex items-center justify-between">
+  <div id="appShell" class="hidden min-h-screen flex w-full bg-[#F5F5F7]">
+    <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:static inset-y-0 left-0 z-50 transition-all duration-200 select-none">
+      <div class="px-4 h-14 border-b border-black/[0.05] flex items-center justify-between">
         <div id="sidebarBrand" class="min-w-0">
-          <div class="text-sm font-semibold text-white truncate">Tiếng Anh cô Vân</div>
-          <div id="sidebarSubRole" class="text-[11px] text-slate-400 truncate">Admin Portal</div>
+          <div class="text-sm font-semibold text-[#1D1D1F] tracking-[-0.02em] truncate">Tiếng Anh cô Vân</div>
+          <div id="sidebarSubRole" class="text-[11px] text-[#86868B] truncate">Admin Portal</div>
         </div>
-        <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-6 h-6 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs transition shrink-0">
+        <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-xs transition shrink-0">
           <span id="sidebarToggleIcon">‹</span>
         </button>
       </div>
-      <nav id="sidebarNav" class="flex-1 p-2.5 space-y-5 overflow-y-auto"></nav>
-      <div class="p-3 border-t border-slate-800/80">
-        <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition">
+      <nav id="sidebarNav" class="flex-1 p-3 space-y-5 overflow-y-auto"></nav>
+      <div class="p-3 border-t border-black/[0.05]">
+        <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#86868B] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
           <span class="sidebar-label">Đăng xuất</span>
         </button>
@@ -114,12 +165,15 @@
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
-      <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
-        <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-slate-500 min-w-0"></div>
-        <div class="flex items-center gap-2.5 shrink-0">
-          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-2.5 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700 transition">Xem giao diện Học viên</button>
-          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-2.5 py-1 rounded hover:bg-slate-100 text-xs font-medium text-slate-700 transition"></button>
-          <button type="button" onclick="logout()" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition">Đăng xuất</button>
+      <header class="h-14 bg-white/80 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" onclick="document.getElementById('appSidebar').classList.toggle('hidden')" class="md:hidden px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] shrink-0">☰ Menu</button>
+          <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-[#86868B] min-w-0 truncate"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-3 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Xem giao diện Học viên</button>
+          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-3 py-1.5 rounded-full hover:bg-black/[0.04] text-xs font-medium text-[#1D1D1F] transition"></button>
+          <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#424245] transition">Đăng xuất</button>
         </div>
       </header>
 
@@ -210,7 +264,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1795967967';
+} from './firebase-service.js?v=1796012605';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1173,17 +1227,17 @@ function renderSidebarNav(groups, activeId, onClickFnName) {
   const nav = document.getElementById('sidebarNav');
   nav.innerHTML = groups.map(g => `
     <div>
-      <div class="sidebar-label px-2.5 mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">${g.group}</div>
+      <div class="sidebar-label px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#86868B]">${g.group}</div>
       <div class="space-y-0.5">
         ${g.items.map(it => {
           const active = activeId === it.id;
           return `
-            <button type="button" onclick="${onClickFnName}('${it.id}')" title="${it.label}" class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-sm font-medium transition ${active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-800/50 hover:text-white'}">
+            <button type="button" onclick="${onClickFnName}('${it.id}')" title="${it.label}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] transition ${active ? 'bg-[#0071E3]/10 text-[#0071E3] font-semibold' : 'text-[#424245] font-medium hover:bg-black/[0.04] hover:text-[#1D1D1F]'}">
               <span class="flex items-center gap-2.5 min-w-0">
                 ${it.icon}
                 <span class="sidebar-label truncate">${it.label}</span>
               </span>
-              ${it.badge ? `<span class="sidebar-label px-1.5 py-0.5 rounded text-xs font-semibold bg-rose-500/20 text-rose-300">${it.badge}</span>` : ''}
+              ${it.badge ? `<span class="sidebar-label px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FF3B30]/10 text-[#FF3B30]">${it.badge}</span>` : ''}
             </button>
           `;
         }).join('')}
@@ -1518,31 +1572,31 @@ function renderTeacher() {
           <span class="text-sm font-semibold text-slate-500 uppercase tracking-wider">Lịch hôm nay (${TODAY_CODE})</span>
           <span class="h-3.5 w-px bg-slate-200"></span>
           ${todayClasses.length === 0 ? '<span class="text-sm text-slate-400">Không có lịch dạy hôm nay</span>' : todayClasses.map(c => `
-            <button type="button" onclick="openClassPage('${c.id}')" class="px-2.5 py-1 rounded bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-sm font-medium text-slate-800 transition">
-              ${c.name} <span class="text-slate-400">· ${c.time || ''}</span>
+            <button type="button" onclick="openClassPage('${c.id}')" class="px-3 py-1 rounded-full bg-[#F5F5F7] hover:bg-[#0071E3]/10 hover:text-[#0071E3] text-xs font-medium text-[#1D1D1F] transition">
+              ${c.name} <span class="text-[#86868B]">· ${c.time || ''}</span>
             </button>
           `).join('')}
         </div>
         ${isAdm ? `
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" onclick="openMultiPushModal()" class="px-3.5 py-2 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-sm font-medium text-slate-700 transition">+ Giao bài</button>
-            <button type="button" onclick="openCreateClassModal()" class="px-3.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">+ Thêm lớp mới</button>
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" onclick="openMultiPushModal()" class="px-4 py-2 rounded-full bg-[#E8E8ED] hover:bg-[#DCDCE3] text-xs font-medium text-[#1D1D1F] transition">+ Giao bài</button>
+            <button type="button" onclick="openCreateClassModal()" class="px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-medium transition shadow-sm">+ Thêm lớp mới</button>
           </div>
         ` : ''}
       </div>
 
-      <div class="flex flex-col lg:flex-row gap-6 items-start">
+      <div class="flex flex-col lg:flex-row gap-7 items-start">
         <div class="w-full lg:w-72 shrink-0">
-          <div class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Danh sách Level</div>
-          <div class="space-y-2">
-            ${pagedLevels.length === 0 ? '<div class="bg-white rounded-lg border border-slate-200 p-4 text-sm text-slate-400">Chưa có Level nào.</div>' : pagedLevels.map(lv => {
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách Level (Rê chuột để xem lớp)</div>
+          <div class="apple-card p-1.5 space-y-1">
+            ${pagedLevels.length === 0 ? '<div class="p-4 text-xs text-[#86868B]">Chưa có Level nào.</div>' : pagedLevels.map(lv => {
               const cnt = vis.filter(c => c.levelId === lv.id).length;
               const active = selectedLv.id === lv.id;
               return `
-                <button type="button" onclick="state.selectedLevelId='${lv.id}';state.classGridPage=1;renderTeacher();" class="w-full text-left bg-white rounded-lg border px-4 py-3.5 transition ${active ? 'border-blue-600 ring-1 ring-blue-600/20' : 'border-slate-200 hover:border-slate-300'}">
+                <button type="button" onmouseenter="hoverLevel('${lv.id}')" onmouseleave="cancelHoverLevel()" onclick="state.selectedLevelId='${lv.id}';state.classGridPage=1;renderTeacher();" class="w-full text-left rounded-xl px-3.5 py-3 transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'text-[#1D1D1F] hover:bg-black/[0.035]'}">
                   <div class="flex items-center justify-between">
-                    <span class="font-semibold text-sm text-slate-900">${lv.name}</span>
-                    <span class="text-sm font-medium text-slate-500 tabular-nums">${cnt} lớp</span>
+                    <span class="font-semibold text-[13.5px] tracking-[-0.01em]">${lv.name}</span>
+                    <span class="text-xs font-medium ${active ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums">${cnt} lớp</span>
                   </div>
                 </button>
               `;
@@ -1550,34 +1604,34 @@ function renderTeacher() {
           </div>
           ${lvTotalPages > 1 ? `
             <div class="mt-3 flex items-center justify-center gap-1">
-              ${Array.from({length: lvTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.levelPage=${p};renderTeacher();" class="w-7 h-7 rounded text-sm font-medium ${p===state.levelPage?'bg-slate-900 text-white':'bg-white border border-slate-200 text-slate-600'}">${p}</button>`).join('')}
+              ${Array.from({length: lvTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.levelPage=${p};renderTeacher();" class="w-7 h-7 rounded-full text-xs font-medium ${p===state.levelPage?'bg-[#0071E3] text-white':'bg-white text-[#86868B] hover:text-[#1D1D1F]'}">${p}</button>`).join('')}
             </div>
           ` : ''}
         </div>
 
         <div class="flex-1 min-w-0 w-full">
-          <div class="flex items-center justify-between mb-2.5">
-            <div class="text-sm font-semibold uppercase tracking-wider text-slate-400">Các lớp trong ${selectedLv.id || 'Level'} (${lvClassesAll.length})</div>
+          <div class="flex items-center justify-between px-1 mb-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Các lớp trong ${selectedLv.id || 'Level'} (${lvClassesAll.length})</div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            ${pagedClasses.length === 0 ? '<div class="col-span-3 bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-slate-400">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
+            ${pagedClasses.length === 0 ? '<div class="col-span-3 apple-card p-10 text-center text-xs text-[#86868B]">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
               const st = computeStatus(c);
-              const pill = st === 'active' ? 'bg-emerald-50 text-emerald-700' : st === 'upcoming' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600';
+              const pill = st === 'active' ? 'bg-emerald-500/10 text-emerald-700' : st === 'upcoming' ? 'bg-amber-500/10 text-amber-700' : 'bg-black/[0.05] text-[#86868B]';
               const label = st === 'active' ? 'Đang dạy' : st === 'upcoming' ? 'Sắp mở' : 'Đã đóng';
               return `
-                <div onclick="openClassPage('${c.id}')" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-4 hover:border-blue-500 transition">
-                  <div class="flex items-center justify-between mb-2">
-                    <span class="font-semibold text-sm text-slate-900">${c.name}</span>
-                    <span class="px-2 py-0.5 rounded text-xs font-medium ${pill}">${label}</span>
+                <div onclick="openClassPage('${c.id}')" class="cursor-pointer apple-card apple-card-hover p-5">
+                  <div class="flex items-center justify-between mb-2.5">
+                    <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${c.name}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${pill}">${label}</span>
                   </div>
-                  <div class="text-sm text-slate-500">${(c.days || []).join(', ')} · ${c.time || ''} · ${c.students} HS</div>
+                  <div class="text-xs text-[#86868B] tabular-nums">${(c.days || []).join(', ')} · ${c.time || ''} · ${c.students} HS</div>
                 </div>
               `;
             }).join('')}
           </div>
           ${clsTotalPages > 1 ? `
             <div class="mt-4 flex items-center justify-center gap-1">
-              ${Array.from({length: clsTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.classGridPage=${p};renderTeacher();" class="w-7 h-7 rounded text-sm font-medium ${p===state.classGridPage?'bg-slate-900 text-white':'bg-white border border-slate-200 text-slate-600'}">${p}</button>`).join('')}
+              ${Array.from({length: clsTotalPages}, (_, i) => i + 1).map(p => `<button type="button" onclick="state.classGridPage=${p};renderTeacher();" class="w-7 h-7 rounded-full text-xs font-medium ${p===state.classGridPage?'bg-[#0071E3] text-white':'bg-white text-[#86868B]'}">${p}</button>`).join('')}
             </div>
           ` : ''}
         </div>
@@ -1621,11 +1675,11 @@ function renderTeacher() {
       ` : '';
 
       rightPaneHtml = `
-        <div class="panel-enter space-y-3">
+        <div class="panel-enter space-y-4">
           ${draftBar}
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="text-sm font-semibold text-slate-900">Bài tập đã giao theo Tuần &amp; Buổi học</h2>
-            <button type="button" onclick="openCreateWeekModal()" class="px-3 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">+ Tạo tuần mới</button>
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">Bài tập đã giao theo Tuần &amp; Buổi học</h2>
+            <button type="button" onclick="openCreateWeekModal()" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F2F2F7] text-xs font-medium text-[#0071E3] shadow-sm border border-black/[0.05] transition">+ Tạo tuần mới</button>
           </div>
           ${WEEKS_LIST.map(w => {
             const items = clsAssigns.filter(a => a.week === w);
@@ -1636,53 +1690,50 @@ function renderTeacher() {
             const sessionNames = Array.from(sessionNamesSet);
 
             return `
-              <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-                  <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                    <span>${open ? '▾' : '▸'}</span>
+              <div class="apple-card overflow-hidden">
+                <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#FBFBFD]">
+                  <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2.5 text-[13.5px] font-semibold text-[#1D1D1F]">
+                    <span class="text-[#86868B] text-xs">${open ? '▾' : '▸'}</span>
                     <span>${w}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#86868B] text-[11px] font-medium tabular-nums">${items.length}</span>
                   </button>
-                  <button type="button" onclick="openAddSessionModal('${w}')" class="text-sm font-medium text-slate-600 hover:text-slate-900">+ Thêm buổi</button>
+                  <button type="button" onclick="openAddSessionModal('${w}')" class="text-xs font-medium text-[#0071E3] hover:underline">+ Thêm buổi</button>
                 </div>
                 ${open ? `
-                  <div class="border-t border-slate-200 divide-y divide-slate-200">
+                  <div class="border-t border-black/[0.05] divide-y divide-black/[0.05]">
                     ${sessionNames.map(sn => {
                       const sItems = items.filter(a => (a.sessionName || 'Buổi 1') === sn);
                       return `
                         <div>
-                          <div class="px-4 py-2 bg-slate-50/40 flex items-center justify-between text-xs">
-                            <span class="font-semibold text-slate-600 uppercase tracking-wider">${sn}</span>
-                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-blue-600 hover:underline font-medium">+ Thêm bài</button>
+                          <div class="px-5 py-2 bg-[#F5F5F7]/50 flex items-center justify-between text-xs">
+                            <span class="font-semibold text-[#86868B] uppercase tracking-wider">${sn}</span>
+                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-[#0071E3] hover:underline font-medium">+ Thêm bài</button>
                           </div>
-                          <table class="w-full text-left text-sm">
-                            <tbody class="divide-y divide-slate-100">
-                              ${sItems.length === 0 ? '<tr><td class="px-4 py-2.5 text-slate-400">Chưa có bài tập trong buổi này.</td></tr>' : sItems.map(a => {
-                                const isDel = a._draftStatus === 'deleted';
-                                const isNew = a._draftStatus === 'new';
-                                const isEd = a._draftStatus === 'edited';
-                                return `
-                                  <tr class="${isDel ? 'bg-rose-50/70' : 'hover:bg-slate-50'}">
-                                    <td class="px-4 py-2.5 font-medium ${isDel ? 'line-through text-rose-700' : 'text-slate-900'}">
-                                      <span>${a.title}</span>
-                                      ${isNew ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-xs font-semibold">Mới (Chưa lưu)</span>' : ''}
-                                      ${isEd ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
-                                      ${isDel ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-semibold">Chờ xóa</span>' : ''}
-                                    </td>
-                                    <td class="px-4 py-2.5 whitespace-nowrap space-x-2">
-                                      ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-medium hover:bg-blue-100">File Word</button>` : ''}
-                                      ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2 py-0.5 rounded bg-violet-50 text-violet-700 text-xs font-medium hover:bg-violet-100">Audio MP3</a>` : ''}
-                                    </td>
-                                    <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
-                                      ${isDel
-                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-2.5 py-1 rounded border border-blue-200 bg-white text-blue-600 text-xs font-medium hover:bg-blue-50">Khôi phục</button>`
-                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">Xem / Sửa</button>
-                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium">Xóa</button>`}
-                                    </td>
-                                  </tr>
-                                `;
-                              }).join('')}
-                            </tbody>
-                          </table>
+                          <div class="divide-y divide-black/[0.05]">
+                            ${sItems.length === 0 ? '<div class="px-5 py-3.5 text-xs text-[#86868B]">Chưa có bài tập trong buổi này.</div>' : sItems.map(a => {
+                              const isDel = a._draftStatus === 'deleted';
+                              const isNew = a._draftStatus === 'new';
+                              const isEd = a._draftStatus === 'edited';
+                              return `
+                                <div class="hover-row px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${isDel ? 'bg-rose-50/70' : 'hover:bg-[#F5F5F7]/60'} transition">
+                                  <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                                    <span class="font-medium text-[13.5px] ${isDel ? 'line-through text-rose-700' : 'text-[#1D1D1F]'}">${a.title}</span>
+                                    ${isNew ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">Mới (Chưa lưu)</span>' : ''}
+                                    ${isEd ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[11px] font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
+                                    ${isDel ? '<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">Chờ xóa</span>' : ''}
+                                    ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/[0.08] text-[#0071E3] text-[11px] font-medium hover:bg-[#0071E3]/15 transition">File Word</button>` : ''}
+                                    ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] font-medium hover:bg-purple-500/15 transition">Audio MP3</a>` : ''}
+                                  </div>
+                                  <div class="hover-actions flex items-center gap-2 shrink-0">
+                                    ${isDel
+                                      ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Khôi phục</button>`
+                                      : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Xem / Sửa</button>
+                                         <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa</button>`}
+                                  </div>
+                                </div>
+                              `;
+                            }).join('')}
+                          </div>
                         </div>
                       `;
                     }).join('')}
@@ -1805,45 +1856,45 @@ function renderTeacher() {
       }) : [];
 
       rightPaneHtml = `
-        <div class="panel-enter space-y-3">
-          <div class="bg-white rounded-lg border border-slate-200 px-4 py-2.5 flex flex-wrap items-center gap-3 text-sm">
-            <span class="font-semibold text-slate-500 uppercase tracking-wider text-xs">Lọc nhanh:</span>
-            <select onchange="state.analyticsWeekFilter=this.value;state.analyticsSessionFilter='ALL';renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 bg-white text-sm">
+        <div class="panel-enter space-y-4">
+          <div class="apple-card px-5 py-3 flex flex-wrap items-center gap-3 text-sm">
+            <span class="font-semibold text-[#86868B] uppercase tracking-wider text-[11px]">Lọc nhanh:</span>
+            <select onchange="state.analyticsWeekFilter=this.value;state.analyticsSessionFilter='ALL';renderTeacher();" class="px-3 py-1.5 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/70 text-xs font-medium text-[#1D1D1F] focus:outline-none">
               <option value="ALL" ${selectedWeekVal==='ALL'?'selected':''}>Tất cả các tuần</option>
               ${WEEKS_LIST.map(w => `<option value="${w}" ${selectedWeekVal===w?'selected':''}>${w}</option>`).join('')}
             </select>
-            <select onchange="state.analyticsSessionFilter=this.value;renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 bg-white text-sm">
+            <select onchange="state.analyticsSessionFilter=this.value;renderTeacher();" class="px-3 py-1.5 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/70 text-xs font-medium text-[#1D1D1F] focus:outline-none">
               <option value="ALL" ${state.analyticsSessionFilter==='ALL'?'selected':''}>Tất cả buổi</option>
               ${sessionOpts.map(sn => `<option value="${sn}" ${state.analyticsSessionFilter===sn?'selected':''}>${sn}</option>`).join('')}
             </select>
           </div>
 
-          <div class="flex flex-wrap xl:flex-nowrap gap-4 items-start">
-            <div class="w-full sm:w-60 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
-              <div class="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Nhóm học lực</div>
+          <div class="flex flex-wrap xl:flex-nowrap gap-5 items-start">
+            <div class="w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
+              <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nhóm học lực</div>
               ${tiers.map(t => {
                 const active = state.tierFilter === t.id;
                 return `
-                  <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left flex items-center justify-between text-sm transition ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'}">
-                    <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
-                    <span class="font-semibold tabular-nums">${t.count}</span>
+                  <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-[13px] transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3] font-semibold' : 'hover:bg-black/[0.035] text-[#1D1D1F] font-medium'}">
+                    <span class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
+                    <span class="tabular-nums ${active ? 'text-[#0071E3]' : 'text-[#86868B]'}">${t.count}</span>
                   </button>
                 `;
               }).join('')}
             </div>
 
             ${state.tierFilter ? `
-              <div class="panel-enter w-full sm:w-64 shrink-0 bg-white rounded-lg border border-slate-200 p-3 space-y-1.5">
-                <div class="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Học viên (${filteredStu.length})</div>
-                ${filteredStu.length === 0 ? '<div class="px-2 py-3 text-sm text-slate-400">Không có học viên.</div>' : filteredStu.map(s => {
+              <div class="panel-enter w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
+                <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Học viên (${filteredStu.length})</div>
+                ${filteredStu.length === 0 ? '<div class="px-3 py-3 text-xs text-[#86868B]">Không có học viên.</div>' : filteredStu.map(s => {
                   const active = stu && String(stu.id) === String(s.id);
                   return `
-                    <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2 rounded-md border text-left transition ${active ? 'border-blue-600 bg-blue-50/50 text-slate-900' : 'border-slate-200 hover:bg-slate-50 text-slate-800'}">
-                      <div class="flex items-center justify-between gap-2 text-sm">
+                    <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${s.id}'`};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
+                      <div class="flex items-center justify-between gap-2 text-[13px]">
                         <span class="font-medium truncate min-w-0">${s.name}</span>
-                        <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? 'text-slate-900' : 'text-rose-600'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                        <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? '' : 'text-[#FF3B30]'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
                       </div>
-                      ${s.flagNote ? `<div class="mt-1 inline-block px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-xs font-semibold">${s.flagNote}</div>` : ''}
+                      ${s.flagNote ? `<div class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[10px] font-semibold">${s.flagNote}</div>` : ''}
                     </button>
                   `;
                 }).join('')}
@@ -1851,16 +1902,16 @@ function renderTeacher() {
             ` : ''}
 
             ${stu ? `
-              <div class="panel-enter flex-1 min-w-[260px] bg-white rounded-lg border border-slate-200 p-4 space-y-3">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="panel-enter flex-1 min-w-[260px] apple-card overflow-hidden">
+                <div class="px-5 py-4 flex items-center justify-between border-b border-black/[0.05]">
                   <div>
-                    <span class="font-semibold text-sm text-slate-900">${stu.name}</span>
-                    <div class="text-xs text-slate-400">${stu.email}</div>
+                    <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${stu.name}</span>
+                    <div class="text-xs text-[#86868B]">${stu.email}</div>
                   </div>
-                  <span class="text-sm font-semibold text-blue-600 tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+                  <span class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-xs font-semibold text-[#0071E3] tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
                 </div>
-                <div class="space-y-3">
-                  ${stuFilteredSubs.length === 0 ? '<div class="text-sm text-slate-400 py-2">Không có bài nộp nào trong bộ lọc hiện tại.</div>' : (() => {
+                <div class="divide-y divide-black/[0.05]">
+                  ${stuFilteredSubs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Không có bài nộp nào trong bộ lọc hiện tại.</div>' : (() => {
                     const grouped = new Map();
                     stuFilteredSubs.forEach(sb => {
                       const assignRef = ASSIGNMENTS.find(a => String(a.id) === String(sb.assignmentId));
@@ -1869,26 +1920,29 @@ function renderTeacher() {
                       grouped.get(sn).push({ sb, assignRef, sn });
                     });
                     return Array.from(grouped.entries()).map(([sn, items]) => `
-                      <div class="space-y-1.5">
-                        <div class="text-sm font-semibold uppercase tracking-wider text-slate-500 px-1">${sn}</div>
-                        ${items.map(({ sb, assignRef }) => {
-                          const maxAtt = assignRef ? (assignRef.maxAttempts || 3) : 3;
-                          const usedAtt = sb.attemptsCount || 1;
-                          const hasAudio = sb.type === 'shadow' && Array.isArray(sb.lineDetails) && sb.lineDetails.some(d => !!d.audioUrl);
-                          return `
-                            <button type="button" onclick="openFullSubmissionPage('${stu.id}', '${sb.id}')" class="w-full text-left px-3.5 py-2.5 rounded border border-slate-200 hover:border-blue-500 text-sm transition flex items-center justify-between gap-3">
-                              <div class="min-w-0 flex items-center gap-2">
-                                <span class="font-medium text-slate-900 truncate">${sb.title}</span>
-                                ${sb.flag ? `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-600 text-sm font-semibold shrink-0">⚠ Bừa</span>` : ''}
-                                ${hasAudio ? `<span class="px-2 py-0.5 rounded bg-violet-50 text-violet-700 text-sm shrink-0">Có ghi âm</span>` : ''}
-                              </div>
-                              <div class="flex items-center gap-3 shrink-0 tabular-nums">
-                                <span class="text-sm text-slate-500">${usedAtt}/${maxAtt} lượt</span>
-                                <span class="font-semibold text-blue-600">${sb.score}</span>
-                              </div>
-                            </button>
-                          `;
-                        }).join('')}
+                      <div>
+                        <div class="px-5 py-2 bg-[#F5F5F7]/50 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">${sn}</div>
+                        <div class="divide-y divide-black/[0.05]">
+                          ${items.map(({ sb, assignRef }) => {
+                            const maxAtt = assignRef ? (assignRef.maxAttempts || 3) : 3;
+                            const usedAtt = sb.attemptsCount || 1;
+                            const hasAudio = sb.type === 'shadow' && Array.isArray(sb.lineDetails) && sb.lineDetails.some(d => !!d.audioUrl);
+                            return `
+                              <button type="button" onclick="openFullSubmissionPage('${stu.id}', '${sb.id}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
+                                <div class="min-w-0 flex items-center gap-2">
+                                  <span class="font-medium text-[#1D1D1F] truncate">${sb.title}</span>
+                                  ${sb.flag ? `<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold shrink-0">⚠ Bừa</span>` : ''}
+                                  ${hasAudio ? `<span class="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] shrink-0">Có ghi âm</span>` : ''}
+                                </div>
+                                <div class="flex items-center gap-3 shrink-0 tabular-nums">
+                                  <span class="text-xs text-[#86868B]">${usedAtt}/${maxAtt} lượt</span>
+                                  <span class="font-semibold text-[#0071E3]">${sb.score}</span>
+                                  <span class="hover-actions text-xs text-[#0071E3] font-medium">Soi bài →</span>
+                                </div>
+                              </button>
+                            `;
+                          }).join('')}
+                        </div>
                       </div>
                     `).join('');
                   })()}
@@ -1903,18 +1957,18 @@ function renderTeacher() {
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" onclick="state.page='overview';renderTeacher();" class="px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700">← Quay lại</button>
-          <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">${cls.name}</h1>
-          <span class="text-sm text-slate-500 whitespace-nowrap">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</span>
+          <button type="button" onclick="state.page='overview';renderTeacher();" class="px-3.5 py-1.5 rounded-full bg-[#E8E8ED] hover:bg-[#DCDCE3] text-xs font-medium text-[#1D1D1F] transition">← Quay lại</button>
+          <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">${cls.name}</h1>
+          <span class="text-xs font-medium text-[#86868B] tabular-nums whitespace-nowrap">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</span>
         </div>
-        <div class="flex gap-2">
-          ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-sm font-medium text-rose-600 transition">Xóa lớp</button>` : ''}
-          <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${WEEKS_LIST[0]}')" class="px-3.5 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition">+ Giao bài</button>
+        <div class="flex items-center gap-2">
+          ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa lớp</button>` : ''}
+          <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${WEEKS_LIST[0]}')" class="px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-medium transition shadow-sm">+ Giao bài</button>
         </div>
       </div>
 
-      <div class="space-y-5">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="space-y-6">
+        <div class="apple-seg grid grid-cols-2 lg:grid-cols-4 gap-1">
           ${[
             { id: 'assignments', label: 'Bài tập đã giao', count: clsAssigns.length + ' bài' },
             { id: 'students', label: 'Học viên', count: cls.students + ' HS' },
@@ -1923,9 +1977,9 @@ function renderTeacher() {
           ].map(m => {
             const active = state.classSection === m.id;
             return `
-              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="w-full px-4 py-3 rounded-lg border text-left flex items-center justify-between gap-2 text-sm transition ${active ? 'bg-slate-900 border-slate-900 text-white font-semibold' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 font-medium'}">
+              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="apple-seg-btn px-4 py-2.5 text-left flex items-center justify-between text-[13px] ${active ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
                 <span class="whitespace-nowrap">${m.label}</span>
-                <span class="${active ? 'text-slate-300' : 'text-slate-400'} tabular-nums whitespace-nowrap">${m.count}</span>
+                <span class="text-[11px] ${active ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums whitespace-nowrap">${m.count}</span>
               </button>
             `;
           }).join('')}
@@ -2756,7 +2810,7 @@ function renderStudent() {
       const val = state.examAnswers[q.id] || '';
       const ok = isReadOnly && isQCorrect(q);
       return `
-        <div id="qcard-${q.id}" class="bg-white rounded-lg border ${isReadOnly ? (ok ? 'border-emerald-300' : 'border-rose-300') : 'border-slate-200'} p-4">
+        <div id="qcard-${q.id}" class="apple-card p-5 ${isReadOnly ? (ok ? 'ring-1 ring-emerald-500/30' : 'ring-1 ring-[#FF3B30]/30') : ''}">
           <div class="flex justify-between items-center mb-2">
             <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Câu ${globalIdx + 1}</span>
             ${isReadOnly ? `<span class="text-xs font-semibold ${ok?'text-emerald-600':'text-rose-600'}">${ok ? 'Đúng' : (q.ans ? 'Sai (Đáp án: '+escapeHtml(q.ans)+')' : 'Chưa có đáp án')}</span>` : ''}
@@ -2786,41 +2840,54 @@ function renderStudent() {
     };
 
     root.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-4 bg-white rounded-lg border border-slate-200 px-5 py-3 mb-4">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span class="font-semibold text-base text-slate-900">${assign ? escapeHtml(assign.title) : 'Bài kiểm tra'} (${activeQs.length} câu)</span>
-          <span class="px-2.5 py-0.5 rounded bg-slate-100 text-xs font-medium text-slate-600">${escapeHtml(curSec.title)}</span>
-          <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium tabular-nums">Lượt làm: ${usedExamAtt} / ${maxExamAtt}</span>
-          ${isExamLocked ? '<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-xs font-semibold">Đã nộp - Đã khóa</span>' : '<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-medium">Đang mở</span>'}
+      <div class="sticky top-14 z-20 bg-[#F5F5F7]/85 backdrop-blur-xl pt-2 pb-3 -mx-2 px-2 space-y-2.5">
+        <div class="apple-card flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <span class="font-semibold text-sm sm:text-base text-[#1D1D1F] truncate">${assign ? escapeHtml(assign.title) : 'Bài kiểm tra'} (${activeQs.length} câu)</span>
+            <span class="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-black/[0.05] text-xs font-medium text-[#6E6E73]">${escapeHtml(curSec.title)}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[#424245] text-xs font-medium tabular-nums">Lượt làm: ${usedExamAtt} / ${maxExamAtt}</span>
+            ${isExamLocked ? '<span class="px-2.5 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Đã nộp - Đã khóa</span>' : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-xs font-medium">Đang mở</span>'}
+          </div>
+          <div class="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm shrink-0">
+            <button type="button" onclick="document.getElementById('mobileExamGridDrawer').classList.toggle('hidden')" class="lg:hidden px-3 py-1 rounded-full bg-[#F2F2F7] font-medium text-[#1D1D1F]">Câu ${answeredCount}/${activeQs.length}</button>
+            <span class="hidden lg:inline text-[#86868B] tabular-nums">Đã làm: <strong class="text-[#1D1D1F]">${answeredCount}/${activeQs.length}</strong></span>
+            <span id="examTimerText" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] font-semibold text-[#1D1D1F] tabular-nums">${mins}:${secs}</span>
+            ${!isReadOnly ? `<button type="button" onclick="submitExam()" class="px-4 py-1.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-medium text-xs transition shadow-sm">Nộp bài</button>` : ''}
+          </div>
         </div>
-        <div class="flex items-center gap-4 text-sm">
-          <span class="text-slate-500 tabular-nums">Đã làm: <strong class="text-slate-900">${answeredCount}/${activeQs.length}</strong></span>
-          <span id="examTimerText" class="px-2.5 py-1 rounded bg-slate-100 font-semibold text-slate-800 tabular-nums">${mins}:${secs}</span>
-          ${!isReadOnly ? `<button type="button" onclick="submitExam()" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Nộp bài</button>` : ''}
+
+        ${sections.length > 1 ? `
+          <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
+            ${sections.map((sec, idx) => `
+              <button type="button" onclick="state.examSectionIdx=${idx};renderStudent();window.scrollTo(0,0);" class="apple-seg-btn px-4 py-1.5 text-xs whitespace-nowrap ${idx === state.examSectionIdx ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
+                Part ${idx + 1} (${sec.items.length} câu)
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <div id="mobileExamGridDrawer" class="hidden lg:hidden apple-card p-3">
+          <div class="grid grid-cols-6 gap-1.5">
+            ${activeQs.map((q, idx) => {
+              const has = (state.examAnswers[q.id] || '').trim() !== '';
+              const secIdx = sections.findIndex(s => s.key === (q.section || 'part 1'));
+              return `<button type="button" onclick="state.examSectionIdx=${Math.max(0,secIdx)};renderStudent();setTimeout(()=>document.getElementById('qcard-${q.id}')?.scrollIntoView({behavior:'smooth',block:'center'}),40);" class="h-8 rounded-lg text-xs font-semibold ${has ? 'bg-[#0071E3] text-white' : 'bg-[#F2F2F7] text-[#424245]'}">${idx + 1}</button>`;
+            }).join('')}
+          </div>
         </div>
       </div>
 
-      ${sections.length > 1 ? `
-        <div class="flex flex-wrap gap-2 mb-4">
-          ${sections.map((sec, idx) => `
-            <button type="button" onclick="state.examSectionIdx=${idx};renderStudent();" class="px-3.5 py-1.5 rounded-md text-xs font-semibold border transition ${idx === state.examSectionIdx ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-              Part ${idx + 1} (${sec.items.length} câu)
-            </button>
-          `).join('')}
-        </div>
-      ` : ''}
-
       ${isReadOnly ? `
-        <div class="bg-white rounded-lg border border-slate-200 p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="apple-card p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="text-base font-semibold text-slate-900">Kết quả: <span class="text-blue-600 tabular-nums">${((rightCount/Math.max(1,activeQs.length))*10).toFixed(1)} / 10</span> <span class="text-sm font-normal text-slate-500">(${rightCount}/${activeQs.length} câu đúng)</span></div>
-            ${isExamLocked ? '<div class="text-xs text-slate-500 mt-1">Bài tập đã được nộp và khóa. Bạn đang ở chế độ xem lại kết quả &amp; Đáp án.</div>' : ''}
+            <div class="text-base font-semibold text-[#1D1D1F]">Kết quả: <span class="text-[#0071E3] tabular-nums">${((rightCount/Math.max(1,activeQs.length))*10).toFixed(1)} / 10</span> <span class="text-sm font-normal text-[#86868B]">(${rightCount}/${activeQs.length} câu đúng)</span></div>
+            ${isExamLocked ? '<div class="text-xs text-[#86868B] mt-1">Bài tập đã được nộp và khóa. Bạn đang ở chế độ xem lại kết quả &amp; Đáp án.</div>' : ''}
           </div>
           <div class="flex gap-2 text-xs">
-            <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='all'?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">Tất cả</button>
-            <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-700'}">Đúng</button>
-            <button type="button" onclick="state.examFilter='wrong';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='wrong'?'bg-rose-600 text-white':'bg-slate-100 text-slate-700'}">Sai</button>
-            ${!isExamLocked ? `<button type="button" onclick="startExam('${assign ? assign.id : ''}');" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>` : ''}
+            <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded-full ${state.examFilter==='all'?'bg-[#1D1D1F] text-white':'bg-[#F2F2F7] text-[#424245]'}">Tất cả</button>
+            <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded-full ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-[#F2F2F7] text-[#424245]'}">Đúng</button>
+            <button type="button" onclick="state.examFilter='wrong';renderStudent();" class="px-3 py-1.5 rounded-full ${state.examFilter==='wrong'?'bg-[#FF3B30] text-white':'bg-[#F2F2F7] text-[#424245]'}">Sai</button>
+            ${!isExamLocked ? `<button type="button" onclick="startExam('${assign ? assign.id : ''}');" class="px-3 py-1.5 rounded-full bg-[#0071E3] text-white font-medium">Làm lại</button>` : ''}
           </div>
         </div>
       ` : ''}
@@ -2829,9 +2896,9 @@ function renderStudent() {
         <div class="lg:col-span-9">
           ${curSec.passage ? `
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-              <div class="bg-white rounded-lg border border-slate-200 p-5 xl:sticky xl:top-20">
-                <div class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-2">Đoạn văn / Bài đọc</div>
-                <div class="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">${escapeHtml(curSec.passage)}</div>
+              <div class="apple-card p-5 max-h-56 xl:max-h-[70vh] overflow-y-auto xl:sticky xl:top-40">
+                <div class="text-xs font-semibold uppercase tracking-wider text-[#0071E3] mb-2">Đoạn văn / Bài đọc</div>
+                <div class="text-sm text-[#1D1D1F] whitespace-pre-wrap leading-relaxed">${escapeHtml(curSec.passage)}</div>
               </div>
               <div class="space-y-3">
                 ${visibleItems.map(q => renderQCard(q, activeQs.indexOf(q))).join('')}
@@ -2845,30 +2912,30 @@ function renderStudent() {
 
           ${sections.length > 1 ? `
             <div class="mt-5 flex justify-between items-center">
-              <button type="button" ${state.examSectionIdx === 0 ? 'disabled' : ''} onclick="state.examSectionIdx--;renderStudent();window.scrollTo(0,0);" class="px-4 py-2 rounded-md border border-slate-300 bg-white text-xs font-medium disabled:opacity-40">← Phần trước</button>
-              <button type="button" ${state.examSectionIdx >= sections.length - 1 ? 'disabled' : ''} onclick="state.examSectionIdx++;renderStudent();window.scrollTo(0,0);" class="px-4 py-2 rounded-md bg-slate-900 text-white text-xs font-medium disabled:opacity-40">Phần tiếp theo →</button>
+              <button type="button" ${state.examSectionIdx === 0 ? 'disabled' : ''} onclick="state.examSectionIdx--;renderStudent();window.scrollTo(0,0);" class="px-4 py-2 rounded-full bg-white border border-black/[0.08] text-xs font-medium disabled:opacity-40">← Phần trước</button>
+              <button type="button" ${state.examSectionIdx >= sections.length - 1 ? 'disabled' : ''} onclick="state.examSectionIdx++;renderStudent();window.scrollTo(0,0);" class="px-4 py-2 rounded-full bg-[#0071E3] text-white text-xs font-medium disabled:opacity-40">Phần tiếp theo →</button>
             </div>
           ` : ''}
         </div>
 
-        <div class="lg:col-span-3 bg-white rounded-lg border border-slate-200 p-4 sticky top-20">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Bảng câu hỏi</div>
+        <div class="hidden lg:block lg:col-span-3 apple-card p-4 sticky top-40">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[#86868B] mb-3">Bảng câu hỏi</div>
           <div id="examGridBtns" class="grid grid-cols-5 gap-1.5 mb-4">
             ${activeQs.map((q, idx) => {
               const has = (state.examAnswers[q.id] || '').trim() !== '';
               const ok = isReadOnly && isQCorrect(q);
               const cls = isReadOnly
-                ? (ok ? 'bg-emerald-600 text-white' : (has ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-600'))
-                : (has ? 'bg-blue-600 text-white' : 'bg-white border border-slate-300 text-slate-700');
+                ? (ok ? 'bg-emerald-600 text-white' : (has ? 'bg-[#FF3B30] text-white' : 'bg-[#F2F2F7] text-[#86868B]'))
+                : (has ? 'bg-[#0071E3] text-white' : 'bg-[#F2F2F7] text-[#1D1D1F]');
               const secIdx = sections.findIndex(s => s.key === (q.section || 'part 1'));
-              return `<button type="button" onclick="state.examSectionIdx=${Math.max(0,secIdx)};renderStudent();setTimeout(()=>document.getElementById('qcard-${q.id}')?.scrollIntoView({behavior:'smooth',block:'center'}),40);" class="h-8 rounded text-xs font-semibold ${cls}">${idx + 1}</button>`;
+              return `<button type="button" onclick="state.examSectionIdx=${Math.max(0,secIdx)};renderStudent();setTimeout(()=>document.getElementById('qcard-${q.id}')?.scrollIntoView({behavior:'smooth',block:'center'}),40);" class="h-8 rounded-lg text-xs font-semibold ${cls}">${idx + 1}</button>`;
             }).join('')}
           </div>
-          ${!isReadOnly ? `<button type="button" onclick="submitExam()" class="w-full py-2 mb-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs">Nộp bài &amp; Chấm điểm</button>` : ''}
-          <div class="text-[11px] text-slate-500 space-y-1 pt-3 border-t border-slate-100">
+          ${!isReadOnly ? `<button type="button" onclick="submitExam()" class="w-full py-2 mb-3 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white font-medium text-xs transition shadow-sm">Nộp bài &amp; Chấm điểm</button>` : ''}
+          <div class="text-[11px] text-[#86868B] space-y-1 pt-3 border-t border-black/[0.05]">
             ${isReadOnly
-              ? '<div><span class="inline-block w-2.5 h-2.5 rounded bg-emerald-600 mr-1.5"></span>Làm đúng</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-rose-600 mr-1.5"></span>Làm sai</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-slate-200 mr-1.5"></span>Bỏ trống</div>'
-              : '<div><span class="inline-block w-2.5 h-2.5 rounded bg-blue-600 mr-1.5"></span>Đã trả lời</div><div><span class="inline-block w-2.5 h-2.5 rounded border border-slate-300 mr-1.5"></span>Chưa làm</div>'}
+              ? '<div><span class="inline-block w-2.5 h-2.5 rounded bg-emerald-600 mr-1.5"></span>Làm đúng</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#FF3B30] mr-1.5"></span>Làm sai</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#F2F2F7] mr-1.5"></span>Bỏ trống</div>'
+              : '<div><span class="inline-block w-2.5 h-2.5 rounded bg-[#0071E3] mr-1.5"></span>Đã trả lời</div><div><span class="inline-block w-2.5 h-2.5 rounded bg-[#F2F2F7] mr-1.5"></span>Chưa làm</div>'}
           </div>
         </div>
       </div>
@@ -3554,6 +3621,19 @@ function speakText(text, rate = 1.0) {
 
 function openClassPage(id) { state.classId = id; state.page = 'class'; state.classSection = null; renderTeacher(); }
 function openClassFromMonitor(id) { state.classId = id; state.page = 'class'; state.classSection = 'analytics'; state.tierFilter = 'yeu'; state.selectedStudentId = null; renderTeacher(); }
+let _hoverLvTimer = null;
+function hoverLevel(lvId) {
+  if (state.selectedLevelId === lvId) return;
+  clearTimeout(_hoverLvTimer);
+  _hoverLvTimer = setTimeout(() => {
+    state.selectedLevelId = lvId;
+    state.classGridPage = 1;
+    renderTeacher();
+  }, 140);
+}
+function cancelHoverLevel() {
+  clearTimeout(_hoverLvTimer);
+}
 function openAssignmentPage(id) { state.assignId = id; state.assignEditMode = false; state.page = 'assignment'; renderTeacher(); }
 function openFullSubmissionPage(stuId, subId) { state.selectedStudentId = stuId; state.selectedSubId = subId; state.page = 'submission'; renderTeacher(); }
 
@@ -4116,6 +4196,8 @@ Object.assign(window, {
   recomputeDerivedStats,
   openClassPage,
   openClassFromMonitor,
+  hoverLevel,
+  cancelHoverLevel,
   openAssignmentPage,
   openFullSubmissionPage,
   deleteAssignment,
@@ -4203,7 +4285,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1795967967').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796012605').catch(() => {});
 }
 </script>
 </body>
