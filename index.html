@@ -1,231 +1,450 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+
   <meta charset="UTF-8" />
+
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
   <title>Tiếng Anh cô Vân — Hệ thống Quản lý &amp; Luyện tập</title>
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796016319" />
+  <link rel="manifest" href="./manifest.json?v=1796016665" />
+
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
   <style>
+
     :root {
+
       --apple-bg: #F5F5F7;
+
       --apple-surface: #FFFFFF;
+
       --apple-text: #1D1D1F;
+
       --apple-sub: #86868B;
+
       --apple-blue: #0071E3;
+
       --apple-blue-hover: #0077ED;
+
       --apple-ease: cubic-bezier(0.25, 1, 0.5, 1);
+
     }
+
     body {
+
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+
       background-color: var(--apple-bg);
+
       color: var(--apple-text);
+
       font-size: 15px;
+
       -webkit-font-smoothing: antialiased;
+
       -moz-osx-font-smoothing: grayscale;
+
     }
+
     .tabular-nums { font-variant-numeric: tabular-nums; }
+
     .apple-card {
+
       background: #FFFFFF;
+
       border-radius: 18px;
+
       border: 1px solid rgba(0, 0, 0, 0.045);
+
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 24px rgba(0, 0, 0, 0.025);
+
       transition: transform 0.25s var(--apple-ease), box-shadow 0.25s var(--apple-ease), border-color 0.25s var(--apple-ease);
+
     }
+
     .apple-card-hover:hover {
+
       transform: translateY(-1px);
+
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(0, 0, 0, 0.04);
+
       border-color: rgba(0, 113, 227, 0.18);
+
     }
+
     .apple-seg {
+
       background: rgba(118, 118, 128, 0.12);
+
       padding: 4px;
+
       border-radius: 12px;
+
     }
+
     .apple-seg-btn {
+
       border-radius: 9px;
+
       transition: all 0.22s var(--apple-ease);
+
     }
+
     .apple-seg-btn.active {
+
       background: #FFFFFF;
+
       color: #1D1D1F;
+
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04);
+
     }
+
     .hover-actions {
+
       transition: opacity 0.18s var(--apple-ease), transform 0.18s var(--apple-ease);
+
     }
+
     @media (hover: hover) {
+
       .hover-row .hover-actions {
+
         opacity: 0;
+
         transform: translateX(4px);
+
       }
+
       .hover-row:hover .hover-actions,
+
       .hover-row:focus-within .hover-actions {
+
         opacity: 1;
+
         transform: translateX(0);
+
       }
+
     }
+
     .panel-enter { animation: fadeSlide 0.2s var(--apple-ease); }
+
     @keyframes fadeSlide {
+
       from { transform: translateY(4px); opacity: 0; }
+
       to { transform: translateY(0); opacity: 1; }
+
     }
+
   </style>
+
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script></head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
+
+
   <div id="authSplash" class="min-h-screen bg-slate-50 flex items-center justify-center p-4"><div class="text-xs font-medium text-slate-500">Đang kiểm tra đăng nhập...</div></div>
 
   <div id="loginView" class="hidden min-h-screen bg-[#F5F5F7] flex items-center justify-center p-4">
+
     <div class="apple-card max-w-md w-full p-9">
+
       <div class="mb-6">
+
         <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
+
         <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
+
         <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
+
       </div>
+
+
 
       <div class="grid grid-cols-2 apple-seg mb-6">
+
         <button id="tabAuthLogin" type="button" class="py-1.5 rounded text-xs font-semibold bg-white text-slate-900 border border-slate-200/70">Đăng nhập</button>
+
         <button id="tabAuthReg" type="button" class="py-1.5 rounded text-xs font-medium text-slate-600">Tạo tài khoản</button>
+
       </div>
+
+
 
       <div id="formAuthLogin" class="space-y-3.5">
+
         <div>
+
           <label class="block text-xs font-medium text-slate-700 mb-1">Gmail tài khoản</label>
+
           <input id="loginEmail" type="email" placeholder="name@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
         </div>
+
         <div>
+
           <div class="flex items-center justify-between mb-1">
+
             <label class="text-xs font-medium text-slate-700">Mật khẩu</label>
+
             <button type="button" onclick="handleForgotPassword()" class="text-xs font-medium text-blue-600 hover:underline">Quên mật khẩu?</button>
+
           </div>
+
           <input id="loginPassword" type="password" placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
         </div>
+
         <p id="loginError" class="hidden text-xs text-rose-600 font-medium"></p>
+
         <button type="button" onclick="handleLogin()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Đăng nhập</button>
+
         <button id="btnGoogleLogin" type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Đăng nhập bằng Google / Gmail</button>
+
       </div>
+
+
 
       <div id="formAuthReg" class="hidden space-y-3.5">
+
         <div>
+
           <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+
           <input id="regStuName" type="text" placeholder="Nguyễn Văn A" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
         </div>
+
         <div>
+
           <label class="block text-xs font-medium text-slate-700 mb-1">Email (Gmail) *</label>
+
           <input id="regStuEmail" type="email" placeholder="tenban@gmail.com" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
         </div>
+
         <div class="grid grid-cols-2 gap-2.5">
+
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (&ge;6 ký tự) *</label>
+
+            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (≥6 ký tự) *</label>
+
             <input id="regStuPass" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
           </div>
+
           <div>
+
             <label class="block text-xs font-medium text-slate-700 mb-1">Nhập lại mật khẩu *</label>
+
             <input id="regStuPass2" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
+
           </div>
+
         </div>
+
         <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
+
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Tạo tài khoản & Tiếp tục</button>
+
         <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
+
         <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
+
       </div>
+
+
 
       <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
+
         Hỗ trợ: <span id="loginTeacherPhone" class="font-medium text-slate-700">0912.888.999</span>
+
       </div>
+
     </div>
+
   </div>
+
+
 
   <div id="appShell" class="hidden min-h-screen flex w-full bg-[#F5F5F7]">
+
     <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-all duration-200 select-none">
+
       <div class="px-4 h-14 border-b border-black/[0.05] flex items-center justify-between">
+
         <div id="sidebarBrand" class="min-w-0">
+
           <div class="text-sm font-semibold text-[#1D1D1F] tracking-[-0.02em] truncate">Tiếng Anh cô Vân</div>
+
           <div id="sidebarSubRole" class="text-[11px] text-[#86868B] truncate">Admin Portal</div>
+
         </div>
+
         <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-xs transition shrink-0">
+
           <span id="sidebarToggleIcon">‹</span>
+
         </button>
+
       </div>
+
       <nav id="sidebarNav" class="flex-1 p-3 space-y-5 overflow-y-auto"></nav>
+
       <div class="p-3 border-t border-black/[0.05]">
+
         <button type="button" onclick="logout()" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#86868B] hover:text-[#1D1D1F] hover:bg-black/[0.04] transition">
+
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+
           <span class="sidebar-label">Đăng xuất</span>
+
         </button>
+
       </div>
+
     </aside>
 
+
+
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+
       <header class="h-14 bg-white/80 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-4 sticky top-0 z-30">
+
         <div class="flex items-center gap-2.5 min-w-0">
+
           <button type="button" onclick="document.getElementById('appSidebar').classList.toggle('hidden')" class="md:hidden px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] shrink-0">☰ Menu</button>
+
           <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-[#86868B] min-w-0 truncate"></div>
+
         </div>
+
         <div class="flex items-center gap-2 shrink-0">
+
           <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-3 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Xem giao diện Học viên</button>
+
           <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-3 py-1.5 rounded-full hover:bg-black/[0.04] text-xs font-medium text-[#1D1D1F] transition"></button>
+
           <button type="button" onclick="logout()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#424245] transition">Đăng xuất</button>
+
         </div>
+
       </header>
 
+
+
       <main id="teacherView" class="hidden flex-1 p-6"></main>
+
       <main id="studentView" class="hidden flex-1 p-6"></main>
+
       <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
+
         <div class="bg-white rounded-lg border border-slate-200 max-w-md w-full p-7 space-y-4">
+
           <div>
+
             <div id="pendingStatusBadge" class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Chưa vào lớp học</div>
+
             <h2 class="text-lg font-semibold text-slate-900">Gửi yêu cầu xin vào lớp</h2>
+
             <p class="text-xs text-slate-500 mt-1">Tài khoản: <strong id="pendingWaitEmail" class="text-slate-800"></strong></p>
+
           </div>
+
           <div id="joinClassForm" class="space-y-3">
+
             <div>
+
               <label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
+
               <input id="joinName" type="text" placeholder="Nhập họ tên của bạn" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+
             </div>
+
             <div>
+
               <label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo *</label>
+
               <input id="joinPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+
             </div>
+
             <div>
+
               <label class="block text-xs font-medium text-slate-700 mb-1">Chọn lớp muốn xin vào</label>
+
               <select id="joinClassSelect" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white"></select>
+
             </div>
+
             <button type="button" onclick="submitJoinClassRequest()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium">Gửi yêu cầu vào lớp</button>
+
           </div>
+
           <p id="joinSentNotice" class="hidden p-3 rounded-md bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">Đã gửi yêu cầu thành công! Màn hình sẽ tự động mở lớp ngay khi cô giáo bấm Duyệt.</p>
+
         </div>
+
       </main>
+
     </div>
+
   </div>
+
+
 
   <div id="floatingContact" class="hidden fixed bottom-4 right-4 z-40 flex flex-col gap-1.5">
+
     <button type="button" onclick="showToast('Đang mở Fanpage: Tiếng Anh cô Vân')" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
+
       <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+
       <span>Fanpage: Tiếng Anh cô Vân</span>
+
     </button>
+
     <button type="button" onclick="showToast('Đang mở Zalo cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-medium text-slate-700 transition">
+
       <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+
       <span>Zalo: <strong id="floatZaloPhone" class="text-slate-900">0912.888.999</strong></span>
+
     </button>
+
     <button type="button" onclick="showToast('Đang gọi cô Vân: ' + TEACHER_CONTACT.phone)" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white rounded-md px-3 py-1.5 text-xs font-medium transition">
+
       <span>Hotline: <strong id="floatHotline">0912.888.999</strong></span>
+
     </button>
+
   </div>
+
+
 
   <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+
     <div id="modalBox" class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 border border-black/[0.06] shadow-2xl"></div>
+
   </div>
 
+
+
   <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
+
+
 
 <script type="module">
 import {
@@ -264,7 +483,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796016319';
+} from './firebase-service.js?v=1796016665';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1718,34 +1937,47 @@ function renderTeacher() {
                             </button>
                             <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${wEsc}', '${snEsc}')" class="text-[#0071E3] hover:underline font-medium">+ Thêm bài</button>
                           </div>
-                          ${sessOpen ? `
-                            <div class="pl-5 sm:pl-7 divide-y divide-black/[0.05]">
-                              ${sItems.length === 0 ? '<div class="py-2.5 px-2 text-xs text-[#86868B]">Chưa có bài tập trong buổi này.</div>' : sItems.map((a, aIdx) => {
-                                const isDel = a._draftStatus === 'deleted';
-                                const isNew = a._draftStatus === 'new';
-                                const isEd = a._draftStatus === 'edited';
-                                return `
-                                  <div class="hover-row px-3 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-3 ${isDel ? 'bg-rose-50/70' : 'hover:bg-[#F5F5F7]/70'} transition">
-                                    <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                                      <span class="text-xs font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${aIdx + 1}:</span>
-                                      <span class="font-medium text-[13.5px] ${isDel ? 'line-through text-rose-700' : 'text-[#1D1D1F]'}">${a.title}</span>
-                                      ${isNew ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">Mới (Chưa lưu)</span>' : ''}
-                                      ${isEd ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[11px] font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
-                                      ${isDel ? '<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">Chờ xóa</span>' : ''}
-                                      ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/[0.08] text-[#0071E3] text-[11px] font-medium hover:bg-[#0071E3]/15 transition">Word</button>` : ''}
-                                      ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] font-medium hover:bg-purple-500/15 transition">Audio MP3</a>` : ''}
-                                    </div>
-                                    <div class="hover-actions flex items-center gap-2 shrink-0">
-                                      ${isDel
-                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Khôi phục</button>`
-                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Xem / Sửa</button>
-                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa</button>`}
-                                    </div>
+                          ${sessOpen ? (() => {
+                            const isShadow = a => (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow') || !!(a.audioUrl || a.audioFile);
+                            const quizItems = sItems.filter(a => !isShadow(a));
+                            const shadowItems = sItems.filter(a => isShadow(a));
+                            const renderAssignRow = (a, aIdx) => {
+                              const isDel = a._draftStatus === 'deleted';
+                              const isNew = a._draftStatus === 'new';
+                              const isEd = a._draftStatus === 'edited';
+                              return `
+                                <div class="hover-row py-2 px-3 rounded-xl flex flex-wrap items-center justify-between gap-2 ${isDel ? 'bg-rose-50/70' : 'hover:bg-[#F5F5F7]'} transition">
+                                  <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                    <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${aIdx + 1}:</span>
+                                    <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] ${isDel ? 'line-through text-rose-700' : 'text-[#1D1D1F] hover:text-[#0071E3]'} truncate text-left">${a.title}</button>
+                                    ${isNew ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[10px] font-semibold">Mới</span>' : ''}
+                                    ${isEd ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[10px] font-semibold">Đã sửa</span>' : ''}
+                                    ${isDel ? '<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[10px] font-semibold">Chờ xóa</span>' : ''}
+                                    ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2 py-0.5 rounded-full bg-[#0071E3]/[0.08] text-[#0071E3] text-[10px] font-medium hover:bg-[#0071E3]/15 transition">Word</button>` : ''}
+                                    ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[10px] font-medium hover:bg-purple-500/15 transition">MP3</a>` : ''}
                                   </div>
-                                `;
-                              }).join('')}
-                            </div>
-                          ` : ''}
+                                  <div class="hover-actions flex items-center gap-1 shrink-0">
+                                    ${isDel
+                                      ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[11px] font-medium text-[#0071E3]">Khôi phục</button>`
+                                      : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
+                                         <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>`}
+                                  </div>
+                                </div>
+                              `;
+                            };
+                            return `
+                              <div class="pl-5 sm:pl-7 pt-1 grid grid-cols-1 md:grid-cols-2 gap-8">
+                                <div class="space-y-1">
+                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Điền từ</div>
+                                  ${quizItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : quizItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                                </div>
+                                <div class="space-y-1">
+                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe &amp; Shadowing</div>
+                                  ${shadowItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : shadowItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                                </div>
+                              </div>
+                            `;
+                          })() : ''}
                         </div>
                       `;
                     }).join('')}
@@ -2687,7 +2919,8 @@ function renderStudent() {
 
   const bc = document.getElementById('topBreadcrumb');
   if (state.stuPageMode === 'home') {
-    document.getElementById('appSidebar')?.classList.remove('hidden');
+    const sbEl = document.getElementById('appSidebar');
+    if (sbEl) { sbEl.style.display = ''; sbEl.classList.remove('hidden'); }
     const labels = { tasks: 'Bài tập của tôi', scores: 'Lịch sử & Điểm số', rank: 'Bảng xếp hạng' };
     bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.stuTab]}</span>`;
 
@@ -2782,7 +3015,8 @@ function renderStudent() {
   }
 
   if (state.stuPageMode === 'exam') {
-    document.getElementById('appSidebar')?.classList.add('hidden');
+    const sbEl = document.getElementById('appSidebar');
+    if (sbEl) sbEl.style.display = 'none';
     const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
     const activeQs = getActiveExamQuestions();
     const existingExamSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(assign?.id));
@@ -2791,7 +3025,7 @@ function renderStudent() {
     const isExamLocked = !!(existingExamSub && (existingExamSub.locked || usedExamAtt >= maxExamAtt));
     const isReadOnly = state.examSubmitted || isExamLocked;
 
-    bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);document.getElementById('appSidebar')?.classList.remove('hidden');state.stuPageMode='home';renderStudent();" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">← Thoát phòng thi</button><span>/</span><span class="font-medium text-slate-900">${assign ? escapeHtml(assign.title) : 'Phòng thi trực tuyến'}</span>`;
+    bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);const sbEl=document.getElementById('appSidebar');if(sbEl){sbEl.style.display='';sbEl.classList.remove('hidden');}state.stuPageMode='home';renderStudent();" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">← Thoát phòng thi</button><span>/</span><span class="font-medium text-[#1D1D1F] truncate">${assign ? escapeHtml(assign.title) : 'Phòng thi trực tuyến'}</span>`;
     const answeredCount = activeQs.filter(q => (state.examAnswers[q.id] || '').trim() !== '').length;
     const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
     const secs = String(state.examSeconds % 60).padStart(2, '0');
@@ -2955,7 +3189,8 @@ function renderStudent() {
     return;
   }
 
-  document.getElementById('appSidebar')?.classList.remove('hidden');
+  const sbEl = document.getElementById('appSidebar');
+  if (sbEl) { sbEl.style.display = ''; sbEl.classList.remove('hidden'); }
 
   const activeShadowAssign = ASSIGNMENTS.find(a => String(a.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
   const existingShadowSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(activeShadowAssign?.id));
@@ -4512,7 +4747,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796016319').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796016665').catch(() => {});
 }
 </script>
 </body>
