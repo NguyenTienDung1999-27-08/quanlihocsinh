@@ -118,6 +118,7 @@ function recomputeDerivedStats() {
   });
 
   window.STUDENTS.forEach(stu => {
+    if (!stu || typeof stu !== 'object') return;
     const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
     const mySubs = subsByStu[String(stu.id)] || [];
     stu.subs = mySubs;
@@ -271,10 +272,11 @@ async function resolveUserSession(user) {
       window.state.userName = stu.name || user.displayName || email;
       window.state.stuClassId = stu.classId || '';
       window.state.currentStudent = stu;
-      const sData = await loadStudentPortalData(stu.classId);
-      replaceArr(window.CLASSES, sData.classes);
+      const sData = await loadStudentPortalData(stu);
+      if (sData.classes?.length) replaceArr(window.CLASSES, sData.classes);
+      else if (sData.cls && !window.CLASSES.some(c => c.id === sData.cls.id)) window.CLASSES.push(sData.cls);
       replaceArr(window.ASSIGNMENTS, sData.assignments);
-      replaceArr(window.STUDENTS, sData.classmates);
+      replaceArr(window.STUDENTS, (sData.classmates || []).filter(x => x && typeof x === 'object'));
       replaceArr(window.SUBMISSIONS, sData.submissions);
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
@@ -299,10 +301,11 @@ async function resolveUserSession(user) {
         window.state.stuClassId = freshStu.classId || '';
         window.state.userName = freshStu.name || window.state.userName;
         if (classChanged) {
-          const nextData = await loadStudentPortalData(freshStu.classId);
-          replaceArr(window.CLASSES, nextData.classes);
+          const nextData = await loadStudentPortalData(freshStu);
+          if (nextData.classes?.length) replaceArr(window.CLASSES, nextData.classes);
+          else if (nextData.cls && !window.CLASSES.some(c => c.id === nextData.cls.id)) window.CLASSES.push(nextData.cls);
           replaceArr(window.ASSIGNMENTS, nextData.assignments);
-          replaceArr(window.STUDENTS, nextData.classmates);
+          replaceArr(window.STUDENTS, (nextData.classmates || []).filter(x => x && typeof x === 'object'));
           replaceArr(window.SUBMISSIONS, nextData.submissions);
           recomputeDerivedStats();
           window.renderStudent();

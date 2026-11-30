@@ -257,8 +257,9 @@ export async function loadTeacherPortalData() {
 }
 
 export async function loadStudentPortalData(student) {
-  const classId = student.classId;
-  const cleanEmail = (student.email || student.id || '').trim().toLowerCase();
+  const stuObj = (student && typeof student === 'object') ? student : { classId: String(student || '') };
+  const classId = stuObj.classId;
+  const cleanEmail = (stuObj.email || stuObj.id || '').trim().toLowerCase();
 
   const safeRun = async (label, promise, fallback) => {
     try {
@@ -285,7 +286,7 @@ export async function loadStudentPortalData(student) {
 
   return {
     cls: classSnap && classSnap.exists() ? { id: classSnap.id, ...classSnap.data() } : null,
-    classmates: classmatesSnap ? classmatesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [student],
+    classmates: classmatesSnap ? classmatesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : ((stuObj.id || stuObj.email) ? [stuObj] : []),
     assignments: assignmentsSnap ? assignmentsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     submissions: submissionsSnap ? submissionsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : null
