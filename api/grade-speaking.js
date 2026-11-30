@@ -1,42 +1,45 @@
-export default async function handler(req, res) {
+function pickExtension(mimeType) {
+  const m = String(mimeType || '').toLowerCase();
+  if (m.includes('mp4') || m.includes('m4a')) return 'm4a';
+  if (m.includes('ogg')) return 'ogg';
+  if (m.includes('wav')) return 'wav';
+  if (m.includes('mpeg') || m.includes('mp3')) return 'mp3';
+  return 'webm';
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    return res.status(204).end();
+  }
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+    return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'Thiếu GROQ_API_KEY trên Vercel' });
+    return res.status(500).json({ error: 'Thiếu cấu hình GROQ_API_KEY trên server.' });
   }
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-    const { audioBase64, mimeType = 'audio/webm', question = '', transcriptContext = '' } = body;
-
+    const { audioBase64, mimeType, question, transcriptContext } = body;
     if (!audioBase64 || typeof audioBase64 !== 'string') {
-      return res.status(400).json({ error: 'Missing audioBase64' });
+      return res.status(400).json({ error: 'Thiếu dữ liệu audioBase64.' });
     }
 
-    const cleanBase64 = audioBase64.includes(',') ? audioBase64.split(',').pop() : audioBase64;
-    const buffer = Buffer.from(cleanBase64, 'base64');
-    if (!buffer.length) {
-      return res.status(400).json({ error: 'Empty audio data' });
+    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, '').trim();
+    const audioBuffer = Buffer.from(cleanBase64, 'base64');
+    if (!audioBuffer.length) {
+      return res.status(400).json({ error: 'File ghi âm rỗng.' });
     }
 
-    const cleanMime = String(mimeType || 'audio/webm').split(';')[0].trim();
-    const extMap = {
-      'audio/webm': 'webm',
-      'audio/mp4': 'm4a',
-      'audio/x-m4a': 'm4a',
-      'audio/mpeg': 'mp3',
-      'audio/mp3': 'mp3',
-      'audio/wav': 'wav',
-      'audio/ogg': 'ogg'
-    };
-    const ext = extMap[cleanMime] || 'webm';
-    const audioBlob = new Blob([buffer], { type: cleanMime });
-
+    const safeMime = (mimeType || 'audio/webm').split(';')[0].trim();
+    const ext = pickExtension(safeMime);
     const formData = new FormData();
-    formData.append('file', audioBlob, `answer.${ext}`);
+    formData.append('file', new Blob([audioBuffer], { type: safeMime }), `answer.${ext}`);
     formData.append('model', 'whisper-large-v3-turbo');
     formData.append('language', 'en');
 
@@ -45,34 +48,33 @@ export default async function handler(req, res) {
       headers: { Authorization: `Bearer ${apiKey}` },
       body: formData
     });
-
     if (!sttRes.ok) {
       const errText = await sttRes.text();
-      return res.status(502).json({ error: `Whisper error (${sttRes.status}): ${errText}` });
+      return res.status(sttRes.status).json({ error: `Groq Whisper error: ${errText}` });
     }
-
     const sttData = await sttRes.json();
-    const transcript = (sttData.text || '').trim();
+    const transcript = String(sttData?.text || '').trim();
 
     if (!transcript) {
       return res.status(200).json({
         score: '0.0',
         transcript: '(Không nghe rõ nội dung)',
-        feedback: 'Chưa nhận diện được câu trả lời rõ ràng, em hãy nói to và rõ hơn nhé.'
+        feedback: 'Không nhận diện được lời nói trong bản ghi âm. Em hãy thử nói to và rõ hơn nhé.'
       });
     }
 
     const systemPrompt = [
       'Bạn là giáo viên tiếng Anh chấm bài nói (Speaking Q&A) của học viên.',
-      'Chấm điểm trên thang 0 đến 10 (1 chữ số thập phân, ví dụ 8.5) dựa trên mức độ trả lời đúng trọng tâm câu hỏi, ngữ pháp và từ vựng.',
-      'Trả về DUY NHẤT JSON hợp lệ dạng {"score": 8.5, "feedback": "..."} với feedback ngắn gọn bằng tiếng Việt (1-2 câu).'
+      'Hãy chấm điểm trên thang 0 đến 10 (số thập phân 1 chữ số, ví dụ 8.5) và viết nhận xét ngắn gọn (1-2 câu) bằng tiếng Việt.',
+      'Đánh giá dựa trên mức độ trả lời đúng trọng tâm câu hỏi, ngữ pháp và từ vựng liên quan tới ngữ cảnh bài nghe.',
+      'Luôn trả về JSON hợp lệ dạng: {"score": 8.5, "feedback": "..."}'
     ].join(' ');
 
     const userPrompt = [
       `Câu hỏi: ${question || '(Không có)'}`,
-      transcriptContext ? `Ngữ cảnh bài nghe:\n${transcriptContext}` : '',
-      `Câu trả lời của học viên (gỡ băng): "${transcript}"`
-    ].filter(Boolean).join('\n\n');
+      `Ngữ cảnh bài nghe (Transcript): ${transcriptContext || '(Không có)'}`,
+      `Câu trả lời học viên nói được: "${transcript}"`
+    ].join('\n');
 
     const chatRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -82,8 +84,8 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
-        temperature: 0.2,
         response_format: { type: 'json_object' },
+        temperature: 0.3,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
@@ -93,7 +95,7 @@ export default async function handler(req, res) {
 
     if (!chatRes.ok) {
       const errText = await chatRes.text();
-      return res.status(502).json({ error: `Grading error (${chatRes.status}): ${errText}` });
+      return res.status(chatRes.status).json({ error: `Groq Chat error: ${errText}` });
     }
 
     const chatData = await chatRes.json();
@@ -102,17 +104,17 @@ export default async function handler(req, res) {
     try {
       parsed = JSON.parse(rawContent);
     } catch (_) {
-      const numMatch = rawContent.match(/(\d+(?:\.\d+)?)/);
-      parsed = { score: numMatch ? Number(numMatch[1]) : 5.0, feedback: rawContent };
+      parsed = { score: 7.0, feedback: rawContent };
     }
 
-    const rawScore = Number(parsed.score);
-    const clamped = Number.isFinite(rawScore) ? Math.min(10, Math.max(0, rawScore)) : 5.0;
-    const score = clamped.toFixed(1);
-    const feedback = String(parsed.feedback || 'Đã hoàn thành câu trả lời.').trim();
+    const numScore = Number(parsed.score);
+    const clampedScore = Number.isFinite(numScore) ? Math.min(10, Math.max(0, numScore)) : 0;
+    const score = clampedScore.toFixed(1);
+    const feedback = String(parsed.feedback || 'Đã chấm điểm câu trả lời.').trim();
 
     return res.status(200).json({ score, transcript, feedback });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Internal server error' });
+    console.error('grade-speaking error:', err);
+    return res.status(500).json({ error: err?.message || 'Lỗi xử lý chấm điểm Speaking.' });
   }
-}
+};

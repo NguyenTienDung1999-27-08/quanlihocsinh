@@ -310,13 +310,6 @@ export async function createClass(cls) {
   });
 }
 
-export async function updateClass(clsId, data) {
-  await setDoc(doc(db, 'classes', clsId), {
-    ...data,
-    updatedAt: serverTimestamp()
-  }, { merge: true });
-}
-
 export async function deleteClass(clsId) {
   await deleteDoc(doc(db, 'classes', clsId));
 }
