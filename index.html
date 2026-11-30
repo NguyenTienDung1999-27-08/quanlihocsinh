@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796041974" />
+  <link rel="manifest" href="./manifest.json?v=1796044643" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@ const TODAY_CODE = DAY_NAMES[TODAY.getDay()];
 const TODAY_STR = TODAY.toISOString().slice(0, 10);
 
 let ADMIN_PASSWORD = '1111';
-let TEACHER_CONTACT = { phone: '0912.888.999', autoDeleteAudioDays: 7 };
+var TEACHER_CONTACT = { phone: '0912.888.999', autoDeleteAudioDays: 7 };
 
 const NAV_ICONS = {
   layers: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>',
@@ -247,13 +247,13 @@ const NAV_ICONS = {
   award: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0"/></svg>'
 };
 
-const LEVELS = [
+var LEVELS = [
   { id: 'LV1', name: 'LV1 · Tiếng Anh Nền tảng' },
   { id: 'LV2', name: 'LV2 · Giao tiếp & Phản xạ' },
   { id: 'LV3', name: 'LV3 · IELTS & Luyện thi' }
 ];
 
-const CLASSES = [
+var CLASSES = [
   { id: 'A1', levelId: 'LV1', name: 'Lớp 10A1', days: ['T2', 'T4'], time: '19:30', students: 42, submitted: 87, avg: 8.6, unsubmitted: 5, flagged: 1, startDate: '2026-09-01', endDate: '2026-12-30', pinned: true },
   { id: 'A2', levelId: 'LV1', name: 'Lớp 10A2', days: ['T3', 'T5'], time: '19:30', students: 38, submitted: 74, avg: 7.4, unsubmitted: 10, flagged: 2, startDate: '2026-09-01', endDate: '2026-12-30', pinned: false },
   { id: 'A6', levelId: 'LV1', name: 'Lớp 10A6', days: ['T2', 'T6'], time: '18:00', students: 30, submitted: 52, avg: 6.1, unsubmitted: 14, flagged: 4, startDate: '2026-09-01', endDate: '2026-12-30', pinned: false },
@@ -262,20 +262,20 @@ const CLASSES = [
   { id: 'A4', levelId: 'LV3', name: 'Lớp 12A4 · IELTS', days: ['T4', 'T6'], time: '18:00', students: 27, submitted: 58, avg: 6.4, unsubmitted: 11, flagged: 3, startDate: '2026-09-15', endDate: '2027-02-01', pinned: false }
 ];
 
-const STAFF_PERMISSIONS = [
+var STAFF_PERMISSIONS = [
   { email: 'covan@gmail.com', name: 'Cô Vân', role: 'Admin', allowedClasses: ['ALL'] },
   { email: 'colan@gmail.com', name: 'Cô Lan', role: 'Giáo viên phụ', allowedClasses: ['A1', 'A3'] },
   { email: 'tathu@gmail.com', name: 'Trợ giảng Thư', role: 'Trợ giảng', allowedClasses: ['A1'] }
 ];
 
-const PENDING_STUDENTS = [
+var PENDING_STUDENTS = [
   { id: 'p1', name: 'Hoàng Gia Bảo', email: 'giabao@gmail.com', phone: '0988.112.233', targetClass: 'A1' },
   { id: 'p2', name: 'Đỗ Khánh Linh', email: 'khanhlinh@gmail.com', phone: '0977.445.566', targetClass: 'A2' }
 ];
 
-const WEEKS_LIST = ['Tuần 5 (Đang diễn ra)', 'Tuần 4 (Đã đóng)'];
+var WEEKS_LIST = ['Tuần 5 (Đang diễn ra)', 'Tuần 4 (Đã đóng)'];
 
-const EXAM_QUESTIONS = [
+var EXAM_QUESTIONS = [
   { id: 1, prompt: 'Look! That car has lost ______ front bumper.', type: 'fill', ans: 'its', explain: 'Đứng trước danh từ "front bumper" nên dùng TTSH "its".' },
   { id: 2, prompt: 'Is this ______ notebook, or is it ______?', type: 'mc', opts: ['A. your / my', 'B. yours / mine', 'C. your / mine', 'D. yours / my'], ans: 'C', explain: 'Trước danh từ "notebook" dùng "your"; đứng một mình dùng "mine".' },
   { id: 3, prompt: 'Mary and John forgot to bring ______ tickets to the concert.', type: 'fill', ans: 'their', explain: 'Chủ ngữ số nhiều → TTSH "their".' },
@@ -288,7 +288,7 @@ const EXAM_QUESTIONS = [
   { id: 10, prompt: 'Whose phone is ringing? I think it is ______.', type: 'mc', opts: ['A. him', 'B. he', 'C. his', 'D. himself'], ans: 'C', explain: 'ĐTSH "his" đứng một mình cuối câu.' }
 ];
 
-const SHADOWING_LINES = [
+var SHADOWING_LINES = [
   { id: 1, en: "Closing the toilet lid before flushing helps stop germs from spreading.", vi: "Đậy nắp bồn cầu trước khi xả nước giúp ngăn vi khuẩn phát tán." },
   { id: 2, en: "I'll show you how to deal with your clogged toilet.", vi: "Tôi sẽ chỉ bạn cách xử lý bồn cầu bị tắc." },
   { id: 3, en: "First, don't keep flushing because the water might overflow.", vi: "Đầu tiên, đừng xả nước liên tục vì nước có thể tràn ra ngoài." },
@@ -299,14 +299,14 @@ const SHADOWING_LINES = [
   { id: 8, en: "Finally, flush once to make sure the water drains smoothly.", vi: "Cuối cùng, xả nước một lần để chắc chắn nước rút trơn tru." }
 ];
 
-const ASSIGNMENTS = [
+var ASSIGNMENTS = [
   { id: 1, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A2'], type: 'Trắc nghiệm', title: 'Bài tập TTSH vs ĐTSH (10 câu)', wordFile: 'BAI-TAP-TTSH-VS-DTSH.docx', audioFile: '', due: '27/11 · 21:00', done: '28/42 HS', open: true },
   { id: 2, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A3'], type: 'Nghe & Shadowing', title: 'Listening: Dealing with a Clogged Toilet', wordFile: 'Dap-an-file-nghe.docx', audioFile: 'clogged-toilet.mp3', due: '28/11 · 21:00', done: '25/42 HS', open: true },
   { id: 4, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1'], type: 'Nghe chép & Trả lời', title: 'Nghe chép & Trả lời câu hỏi Audio (3 câu)', wordFile: 'Dap-an-nghe-chep.docx', audioFile: 'audio-bai-nghe.mp3', transcriptText: "Closing the toilet lid before flushing helps stop germs from spreading. I'll show you how to deal with your clogged toilet. First, don't keep flushing because the water might overflow.", qaCount: 3, speakingQuestions: [], due: '29/11 · 21:00', done: '12/42 HS', open: true },
   { id: 3, week: 'Tuần 4 (Đã đóng)', classIds: ['A1'], type: 'Trắc nghiệm', title: 'Thì quá khứ đơn & Quá khứ tiếp diễn', wordFile: 'Past-Simple-Continuous.docx', audioFile: '', due: '20/11 · 21:00', done: '40/42 HS', open: false }
 ];
 
-const STUDENTS = [
+var STUDENTS = [
   { id: 1, classId: 'A1', name: 'Nguyễn Minh Anh', email: 'minhanh@gmail.com', phone: '0911.222.333', done: '18/18', avg: 9.2, tier: 'gioi', present: 15, absent: 0, totalSessions: 15, todayAtt: 'present', flagNote: '', subs: [
     { id: 's1', type: 'exam', title: 'Bài tập TTSH vs ĐTSH (10 câu)', score: '9.0/10', duration: '06:15', flag: '', answers: { 1:'its', 2:'C', 3:'their', 4:'C', 5:'its', 6:'B', 7:'mine', 8:'B', 9:'our', 10:'C' } },
     { id: 's2', type: 'shadow', title: 'Listening: Dealing with a Clogged Toilet', score: '9.5/10', audioSavedDaysLeft: 5, lineScores: [98, 95, 92, 96, 94, 91, 97, 96] }
@@ -324,7 +324,7 @@ const STUDENTS = [
   { id: 6, classId: 'A1', name: 'Đặng Thảo Vy', email: 'thaovy@gmail.com', phone: '0966.777.888', done: '0/18', avg: 0, tier: 'chualam', present: 12, absent: 3, totalSessions: 15, todayAtt: 'present', flagNote: '', subs: [] }
 ];
 
-let state = {
+var state = {
   userRole: null, userName: '', userEmail: '',
   sidebarCollapsed: false,
   previewStudent: false,
@@ -2650,6 +2650,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796041974"></script>
+<script type="module" src="./app-backend.js?v=1796044643"></script>
 </body>
 </html>

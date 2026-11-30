@@ -44,6 +44,7 @@ let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
+window.SUBMISSIONS = window.SUBMISSIONS || [];
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
@@ -108,14 +109,14 @@ function blobToBase64(blob) {
 
 function recomputeDerivedStats() {
   const subsByStu = {};
-  SUBMISSIONS.forEach(sub => {
+  window.SUBMISSIONS.forEach(sub => {
     const sid = String(sub.studentId || '');
     if (!subsByStu[sid]) subsByStu[sid] = [];
     subsByStu[sid].push(sub);
   });
 
-  STUDENTS.forEach(stu => {
-    const clsAssigns = ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
+  window.STUDENTS.forEach(stu => {
+    const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
     const mySubs = subsByStu[String(stu.id)] || [];
     stu.subs = mySubs;
     const doneCount = new Set(mySubs.map(x => String(x.assignmentId))).size;
@@ -133,8 +134,8 @@ function recomputeDerivedStats() {
     stu.flagNote = hasFlag ? 'Nghi làm bừa' : '';
   });
 
-  CLASSES.forEach(c => {
-    const cStus = STUDENTS.filter(s => s.classId === c.id);
+  window.CLASSES.forEach(c => {
+    const cStus = window.STUDENTS.filter(s => s.classId === c.id);
     c.students = cStus.length;
     const withSub = cStus.filter(s => (s.subs || []).length > 0);
     c.submitted = cStus.length ? Math.round((withSub.length / cStus.length) * 100) : 0;
@@ -147,8 +148,8 @@ function recomputeDerivedStats() {
 function renderRegisterClassOptions() {
   const sel = document.getElementById('regStuClass');
   if (!sel) return;
-  if (CLASSES.length > 0) {
-    sel.innerHTML = CLASSES.map(c => `<option value="${c.id}">Xin vào ${c.name}</option>`).join('');
+  if (window.CLASSES.length > 0) {
+    sel.innerHTML = window.CLASSES.map(c => `<option value="${c.id}">Xin vào ${c.name}</option>`).join('');
   }
 }
 
@@ -157,28 +158,28 @@ function showLoggedInShell() {
   document.getElementById('loginView')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
   const badge = document.getElementById('headerUserBadge');
-  if (badge) badge.textContent = state.userName;
+  if (badge) badge.textContent = window.state.userName;
   const subRole = document.getElementById('sidebarSubRole');
-  const cls = CLASSES.find(c => c.id === state.currentStudent?.classId);
+  const cls = window.CLASSES.find(c => c.id === window.state.currentStudent?.classId);
   if (subRole) {
-    subRole.textContent = state.userRole === 'student'
+    subRole.textContent = window.state.userRole === 'student'
       ? `Học viên · ${cls ? cls.name : 'Chưa xếp lớp'}`
-      : (state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ');
+      : (window.state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ');
   }
 
   const btnPrev = document.getElementById('btnPreviewStudent');
-  if (state.userRole === 'student') {
+  if (window.state.userRole === 'student') {
     btnPrev?.classList.add('hidden');
     document.getElementById('teacherView')?.classList.add('hidden');
     document.getElementById('studentView')?.classList.remove('hidden');
     document.getElementById('floatingContact')?.classList.remove('hidden');
-    renderStudent();
+    window.renderStudent();
   } else {
     document.getElementById('studentView')?.classList.add('hidden');
     document.getElementById('floatingContact')?.classList.add('hidden');
     btnPrev?.classList.remove('hidden');
     document.getElementById('teacherView')?.classList.remove('hidden');
-    renderTeacher();
+    window.renderTeacher();
   }
 }
 
@@ -186,114 +187,114 @@ async function resolveUserSession(user) {
   cleanupRealtimeListeners();
   currentAuthUser = user || null;
   if (!user) {
-    state.userRole = null;
-    state.currentStudent = null;
+    window.state.userRole = null;
+    window.state.currentStudent = null;
     document.getElementById('authSplash')?.classList.add('hidden');
     document.getElementById('appShell')?.classList.add('hidden');
     document.getElementById('loginView')?.classList.remove('hidden');
     try {
       const boot = await loadPublicBootstrap();
-      if (boot.classes?.length) replaceArr(CLASSES, boot.classes);
+      if (boot.classes?.length) replaceArr(window.CLASSES, boot.classes);
       renderRegisterClassOptions();
     } catch (_) {}
     return;
   }
 
   const email = (user.email || '').trim().toLowerCase();
-  state.userEmail = email;
+  window.state.userEmail = email;
 
   try {
     const staff = await getStaffPermission(email);
     if (staff) {
-      state.userRole = staff.role === 'Admin' ? 'admin' : 'coteacher';
-      state.userName = staff.name || user.displayName || email;
-      state.userPhone = staff.phone || '';
+      window.state.userRole = staff.role === 'Admin' ? 'admin' : 'coteacher';
+      window.state.userName = staff.name || user.displayName || email;
+      window.state.userPhone = staff.phone || '';
       const data = await loadTeacherPortalData();
-      replaceArr(LEVELS, data.levels);
-      replaceArr(CLASSES, data.classes);
-      replaceArr(STAFF_PERMISSIONS, data.staff);
-      replaceArr(PENDING_STUDENTS, data.pending);
-      replaceArr(ASSIGNMENTS, data.assignments);
-      replaceArr(STUDENTS, data.students);
-      replaceArr(SUBMISSIONS, data.submissions);
+      replaceArr(window.LEVELS, data.levels);
+      replaceArr(window.CLASSES, data.classes);
+      replaceArr(window.STAFF_PERMISSIONS, data.staff);
+      replaceArr(window.PENDING_STUDENTS, data.pending);
+      replaceArr(window.ASSIGNMENTS, data.assignments);
+      replaceArr(window.STUDENTS, data.students);
+      replaceArr(window.SUBMISSIONS, data.submissions);
       ATTENDANCE_DOCS = data.attendance || [];
-      if (LEVELS.length && !LEVELS.some(l => l.id === state.selectedLevelId)) {
-        state.selectedLevelId = LEVELS[0].id;
+      if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
+        window.state.selectedLevelId = window.LEVELS[0].id;
       }
       recomputeDerivedStats();
       showLoggedInShell();
 
       unsubscribeTeacherAll = subscribeTeacherCollections({
-        onClasses: (list) => { replaceArr(CLASSES, list); recomputeDerivedStats(); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); },
-        onStudents: (list) => { replaceArr(STUDENTS, list); recomputeDerivedStats(); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); },
-        onPending: (list) => { replaceArr(PENDING_STUDENTS, list); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); },
-        onAssignments: (list) => { replaceArr(ASSIGNMENTS, list); recomputeDerivedStats(); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); },
-        onSubmissions: (list) => { replaceArr(SUBMISSIONS, list); recomputeDerivedStats(); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); },
-        onStaff: (list) => { replaceArr(STAFF_PERMISSIONS, list); if (state.userRole !== 'student' && !state.previewStudent) renderTeacher(); }
+        onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onStudents: (list) => { replaceArr(window.STUDENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onPending: (list) => { replaceArr(window.PENDING_STUDENTS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
       });
       return;
     }
 
     const stu = await getStudentByEmail(email);
     if (stu) {
-      state.userRole = 'student';
-      state.userName = stu.name || user.displayName || email;
-      state.currentStudent = stu;
+      window.state.userRole = 'student';
+      window.state.userName = stu.name || user.displayName || email;
+      window.state.currentStudent = stu;
       const sData = await loadStudentPortalData(stu.classId);
-      replaceArr(CLASSES, sData.classes);
-      replaceArr(ASSIGNMENTS, sData.assignments);
-      replaceArr(STUDENTS, sData.classmates);
-      replaceArr(SUBMISSIONS, sData.submissions);
+      replaceArr(window.CLASSES, sData.classes);
+      replaceArr(window.ASSIGNMENTS, sData.assignments);
+      replaceArr(window.STUDENTS, sData.classmates);
+      replaceArr(window.SUBMISSIONS, sData.submissions);
       recomputeDerivedStats();
-      const me = STUDENTS.find(x => String(x.id) === String(stu.id));
-      if (me) state.currentStudent = me;
+      const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
+      if (me) window.state.currentStudent = me;
 
       // Khôi phục trạng thái bài Speaking Q&A đã nộp từ Firestore
-      SUBMISSIONS.filter(sb => String(sb.studentId) === String(stu.id) && sb.type === 'speaking_qa').forEach(sb => {
-        if (!state.speakingSubmitted) state.speakingSubmitted = {};
-        if (!state.speakingGrades) state.speakingGrades = {};
-        if (!state.dictQaTexts) state.dictQaTexts = {};
-        state.speakingSubmitted[sb.assignmentId] = true;
-        if (sb.grades) state.speakingGrades[sb.assignmentId] = sb.grades;
-        if (sb.dictationText) state.dictQaTexts[sb.assignmentId] = sb.dictationText;
+      window.SUBMISSIONS.filter(sb => String(sb.studentId) === String(stu.id) && sb.type === 'speaking_qa').forEach(sb => {
+        if (!window.state.speakingSubmitted) window.state.speakingSubmitted = {};
+        if (!window.state.speakingGrades) window.state.speakingGrades = {};
+        if (!window.state.dictQaTexts) window.state.dictQaTexts = {};
+        window.state.speakingSubmitted[sb.assignmentId] = true;
+        if (sb.grades) window.state.speakingGrades[sb.assignmentId] = sb.grades;
+        if (sb.dictationText) window.state.dictQaTexts[sb.assignmentId] = sb.dictationText;
       });
 
       showLoggedInShell();
 
       unsubscribeStudentDoc = subscribeToStudentDoc(email, async (freshStu) => {
         if (!freshStu) return;
-        const classChanged = freshStu.classId !== state.currentStudent?.classId;
-        state.currentStudent = { ...(state.currentStudent || {}), ...freshStu };
-        state.userName = freshStu.name || state.userName;
+        const classChanged = freshStu.classId !== window.state.currentStudent?.classId;
+        window.state.currentStudent = { ...(window.state.currentStudent || {}), ...freshStu };
+        window.state.userName = freshStu.name || window.state.userName;
         if (classChanged) {
           const nextData = await loadStudentPortalData(freshStu.classId);
-          replaceArr(CLASSES, nextData.classes);
-          replaceArr(ASSIGNMENTS, nextData.assignments);
-          replaceArr(STUDENTS, nextData.classmates);
-          replaceArr(SUBMISSIONS, nextData.submissions);
+          replaceArr(window.CLASSES, nextData.classes);
+          replaceArr(window.ASSIGNMENTS, nextData.assignments);
+          replaceArr(window.STUDENTS, nextData.classmates);
+          replaceArr(window.SUBMISSIONS, nextData.submissions);
           recomputeDerivedStats();
-          renderStudent();
+          window.renderStudent();
         }
       });
       return;
     }
 
     // Học viên mới đăng nhập nhưng chưa được xếp lớp
-    state.userRole = 'student';
-    state.userName = user.displayName || email;
-    state.currentStudent = null;
+    window.state.userRole = 'student';
+    window.state.userName = user.displayName || email;
+    window.state.currentStudent = null;
     const classesList = await loadClassesList();
-    replaceArr(CLASSES, classesList);
-    replaceArr(ASSIGNMENTS, []);
-    replaceArr(STUDENTS, []);
+    replaceArr(window.CLASSES, classesList);
+    replaceArr(window.ASSIGNMENTS, []);
+    replaceArr(window.STUDENTS, []);
     showLoggedInShell();
     const pending = await getPendingByEmail(email);
     if (pending) {
-      showToast('Tài khoản đang chờ Admin duyệt xếp lớp (' + (pending.targetClass || '') + ').');
+      window.showToast('Tài khoản đang chờ Admin duyệt xếp lớp (' + (pending.targetClass || '') + ').');
     }
   } catch (err) {
     console.error('resolveUserSession error:', err);
-    showToast('Lỗi tải dữ liệu Firebase: ' + (err.message || err.code || err));
+    window.showToast('Lỗi tải dữ liệu Firebase: ' + (err.message || err.code || err));
   }
 }
 
@@ -344,16 +345,16 @@ window.handleForgotPassword = async function () {
   if (!email) {
     const msg = 'Vui lòng nhập Gmail của bạn vào ô trên trước rồi bấm Quên mật khẩu!';
     if (err) { err.textContent = msg; err.classList.remove('hidden'); }
-    showToast(msg);
+    window.showToast(msg);
     return;
   }
   try {
     await sendResetPassword(email);
-    showToast('Đã gửi link đặt lại mật khẩu tới ' + email);
+    window.showToast('Đã gửi link đặt lại mật khẩu tới ' + email);
   } catch (e) {
     const msg = 'Lỗi gửi email đặt lại mật khẩu: ' + (e.message || e.code);
     if (err) { err.textContent = msg; err.classList.remove('hidden'); }
-    showToast(msg);
+    window.showToast(msg);
   }
 };
 
@@ -362,7 +363,7 @@ window.handleStudentRegister = async function () {
   const e = document.getElementById('regStuEmail')?.value.trim().toLowerCase();
   const pw = document.getElementById('regStuPass')?.value || '';
   const pw2 = document.getElementById('regStuPass2')?.value || '';
-  const clsId = document.getElementById('regStuClass')?.value || CLASSES[0]?.id || 'A1';
+  const clsId = document.getElementById('regStuClass')?.value || window.CLASSES[0]?.id || 'A1';
   const errBox = document.getElementById('regErrorBox');
   if (errBox) errBox.classList.add('hidden');
   if (!n || !e || !pw) {
@@ -380,7 +381,7 @@ window.handleStudentRegister = async function () {
   try {
     await registerStudentAccount(e, pw, n);
     await addPendingStudent({ name: n, email: e, phone: '', targetClass: clsId });
-    showToast('Đã tạo tài khoản cho ' + n + ' và gửi yêu cầu chờ duyệt!');
+    window.showToast('Đã tạo tài khoản cho ' + n + ' và gửi yêu cầu chờ duyệt!');
   } catch (err) {
     if (errBox) {
       errBox.textContent = 'Lỗi tạo tài khoản: ' + (err.message || err.code);
@@ -390,16 +391,16 @@ window.handleStudentRegister = async function () {
 };
 
 window.submitJoinClassRequest = async function () {
-  const n = (document.getElementById('joinName')?.value || state.userName || '').trim();
+  const n = (document.getElementById('joinName')?.value || window.state.userName || '').trim();
   const p = (document.getElementById('joinPhone')?.value || '').trim();
-  const clsId = document.getElementById('joinClassSel')?.value || CLASSES[0]?.id || 'A1';
-  if (!n || !p) { showToast('Vui lòng nhập Họ tên và SĐT/Zalo!'); return; }
+  const clsId = document.getElementById('joinClassSel')?.value || window.CLASSES[0]?.id || 'A1';
+  if (!n || !p) { window.showToast('Vui lòng nhập Họ tên và SĐT/Zalo!'); return; }
   try {
-    await addPendingStudent({ name: n, email: state.userEmail, phone: p, targetClass: clsId });
+    await addPendingStudent({ name: n, email: window.state.userEmail, phone: p, targetClass: clsId });
     document.getElementById('joinSentNotice')?.classList.remove('hidden');
-    showToast('Đã gửi yêu cầu vào lớp!');
+    window.showToast('Đã gửi yêu cầu vào lớp!');
   } catch (err) {
-    showToast('Lỗi gửi yêu cầu: ' + (err.message || err.code));
+    window.showToast('Lỗi gửi yêu cầu: ' + (err.message || err.code));
   }
 };
 
@@ -411,29 +412,29 @@ window.logout = async function () {
 window.saveProfile = async function () {
   const n = (document.getElementById('profName')?.value || '').trim();
   const p = (document.getElementById('profPhone')?.value || '').trim();
-  if (!n) { showToast('Tên không được để trống!'); return; }
-  const isStaff = state.userRole === 'admin' || state.userRole === 'coteacher';
+  if (!n) { window.showToast('Tên không được để trống!'); return; }
+  const isStaff = window.state.userRole === 'admin' || window.state.userRole === 'coteacher';
   try {
-    await updateCurrentUserProfile(n, p, isStaff, state.userEmail);
-    state.userName = n;
-    state.userPhone = p;
-    if (state.currentStudent) {
-      state.currentStudent.name = n;
-      state.currentStudent.phone = p;
+    await updateCurrentUserProfile(n, p, isStaff, window.state.userEmail);
+    window.state.userName = n;
+    window.state.userPhone = p;
+    if (window.state.currentStudent) {
+      window.state.currentStudent.name = n;
+      window.state.currentStudent.phone = p;
     }
     const badge = document.getElementById('headerUserBadge');
     if (badge) badge.textContent = n;
-    closeModal();
-    showToast('Đã cập nhật thông tin cá nhân!');
+    window.closeModal();
+    window.showToast('Đã cập nhật thông tin cá nhân!');
   } catch (err) {
-    showToast('Lỗi cập nhật hồ sơ: ' + (err.message || err.code));
+    window.showToast('Lỗi cập nhật hồ sơ: ' + (err.message || err.code));
   }
 };
 
 window.submitSmartPush = async function (ids) {
-  if (!ids || !ids.length) { showToast('Chọn ít nhất 1 lớp!'); return; }
+  if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
   const t = document.getElementById('pushTitle')?.value.trim() || 'Bài tập mới';
-  const w = document.getElementById('pushWeek')?.value || WEEKS_LIST[0];
+  const w = document.getElementById('pushWeek')?.value || window.WEEKS_LIST[0];
   const sess = document.getElementById('pushSession')?.value.trim() || 'Buổi 1';
   const mode = (document.getElementById('pushTabDictQa')?.classList.contains('active'))
     ? 'Nghe chép & Trả lời'
@@ -444,7 +445,7 @@ window.submitSmartPush = async function (ids) {
   const docxFile = document.getElementById(isShadow ? 'pushShadowDocx' : 'pushQuizDocx')?.files?.[0] || null;
   const audioFileObj = document.getElementById(isDictQa ? 'pushDictQaAudio' : 'pushShadowAudio')?.files?.[0] || null;
 
-  showToast('Đang xử lý & lưu bài tập lên Firebase...');
+  window.showToast('Đang xử lý & lưu bài tập lên Firebase...');
   try {
     let wordFile = isShadow || isDictQa ? '' : 'De-bai.docx';
     let contentText = '';
@@ -454,8 +455,8 @@ window.submitSmartPush = async function (ids) {
       const parsed = await extractDocxText(docxFile);
       wordFile = parsed.name;
       contentText = parsed.contentText;
-      if (mode === 'Trắc nghiệm' && contentText && typeof parseWordWorksheet === 'function') {
-        questions = parseWordWorksheet(contentText);
+      if (mode === 'Trắc nghiệm' && contentText && typeof window.parseWordWorksheet === 'function') {
+        questions = window.parseWordWorksheet(contentText);
       } else if (isShadow && contentText) {
         lines = parseShadowingLines(contentText);
       }
@@ -463,7 +464,7 @@ window.submitSmartPush = async function (ids) {
 
     let audioUrl = '';
     if (audioFileObj) {
-      showToast('Đang tải audio lên Cloudinary...');
+      window.showToast('Đang tải audio lên Cloudinary...');
       audioUrl = await uploadAudioToCloudinary(audioFileObj, audioFileObj.name);
     }
 
@@ -493,19 +494,19 @@ window.submitSmartPush = async function (ids) {
       open: true
     };
     await createAssignment(newAssign);
-    if (!ASSIGNMENTS.some(a => String(a.id) === newAssign.id)) {
-      ASSIGNMENTS.unshift(newAssign);
+    if (!window.ASSIGNMENTS.some(a => String(a.id) === newAssign.id)) {
+      window.ASSIGNMENTS.unshift(newAssign);
     }
-    state.expandedWeeks[w] = true;
-    if (!state.expandedSessions) state.expandedSessions = {};
-    state.expandedSessions[w + '::' + sess] = true;
-    closeModal();
+    window.state.expandedWeeks[w] = true;
+    if (!window.state.expandedSessions) window.state.expandedSessions = {};
+    window.state.expandedSessions[w + '::' + sess] = true;
+    window.closeModal();
     recomputeDerivedStats();
-    renderTeacher();
-    showToast(`Đã giao bài "${t}" cho ${ids.length} lớp!`);
+    window.renderTeacher();
+    window.showToast(`Đã giao bài "${t}" cho ${ids.length} lớp!`);
   } catch (err) {
     console.error('submitSmartPush error:', err);
-    showToast('Lỗi giao bài: ' + (err.message || err.code || err));
+    window.showToast('Lỗi giao bài: ' + (err.message || err.code || err));
   }
 };
 
@@ -514,45 +515,45 @@ window.deleteAssignment = async function (assignId) {
   try {
     await deleteAssignmentDoc(String(assignId));
     try { await deleteSubmissionsByAssignment(String(assignId)); } catch (_) {}
-    const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
-    if (idx >= 0) ASSIGNMENTS.splice(idx, 1);
-    state.page = 'class';
-    state.assignEditMode = false;
+    const idx = window.ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
+    if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+    window.state.page = 'class';
+    window.state.assignEditMode = false;
     recomputeDerivedStats();
-    renderTeacher();
-    showToast('Đã xóa bài tập!');
+    window.renderTeacher();
+    window.showToast('Đã xóa bài tập!');
   } catch (err) {
-    showToast('Lỗi xóa bài tập: ' + (err.message || err.code));
+    window.showToast('Lỗi xóa bài tập: ' + (err.message || err.code));
   }
 };
 
 window.saveAssignmentEdits = async function (assignId) {
-  const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
+  const a = window.ASSIGNMENTS.find(x => String(x.id) === String(assignId));
   if (!a) return;
   const title = (document.getElementById('assignEditTitle')?.value || a.title || '').trim();
   const contentText = (document.getElementById('assignEditContent')?.value ?? a.contentText ?? '').trim();
   const patch = { title, contentText };
-  if ((a.type || '').includes('Trắc nghiệm') && typeof parseWordWorksheet === 'function') {
-    patch.questions = parseWordWorksheet(contentText);
+  if ((a.type || '').includes('Trắc nghiệm') && typeof window.parseWordWorksheet === 'function') {
+    patch.questions = window.parseWordWorksheet(contentText);
   } else if ((a.type || '').includes('Shadowing')) {
     patch.lines = parseShadowingLines(contentText);
   }
   try {
     await updateAssignment(String(assignId), patch);
     Object.assign(a, patch);
-    state.assignEditMode = false;
-    renderTeacher();
-    showToast('Đã lưu thay đổi bài tập!');
+    window.state.assignEditMode = false;
+    window.renderTeacher();
+    window.showToast('Đã lưu thay đổi bài tập!');
   } catch (err) {
-    showToast('Lỗi lưu bài tập: ' + (err.message || err.code));
+    window.showToast('Lỗi lưu bài tập: ' + (err.message || err.code));
   }
 };
 
 window.saveEditClass = async function (clsId) {
-  const cls = CLASSES.find(c => c.id === clsId);
+  const cls = window.CLASSES.find(c => c.id === clsId);
   if (!cls) return;
   const n = document.getElementById('ecName')?.value.trim();
-  if (!n) { showToast('Tên lớp không được để trống!'); return; }
+  if (!n) { window.showToast('Tên lớp không được để trống!'); return; }
   const daysRaw = (document.getElementById('ecDays')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
   const nextDays = daysRaw.length ? daysRaw : cls.days;
   const nextTime = document.getElementById('ecTime')?.value.trim() || cls.time;
@@ -562,11 +563,11 @@ window.saveEditClass = async function (clsId) {
     cls.name = n;
     cls.days = nextDays;
     cls.time = nextTime;
-    closeModal();
-    renderTeacher();
-    showToast('Đã cập nhật lớp ' + n);
+    window.closeModal();
+    window.renderTeacher();
+    window.showToast('Đã cập nhật lớp ' + n);
   } catch (err) {
-    showToast('Lỗi cập nhật lớp: ' + (err.message || err.code));
+    window.showToast('Lỗi cập nhật lớp: ' + (err.message || err.code));
   }
 };
 
@@ -574,79 +575,79 @@ window.saveNewClass = async function () {
   const lvName = document.getElementById('ncLevel')?.value.trim() || 'LV1 · Tiếng Anh Nền tảng';
   const name = document.getElementById('ncName')?.value.trim();
   const time = document.getElementById('ncTime')?.value.trim() || '19:30';
-  if (!name) { showToast('Vui lòng nhập tên lớp!'); return; }
+  if (!name) { window.showToast('Vui lòng nhập tên lớp!'); return; }
   try {
-    let lv = LEVELS.find(l => l.name.toLowerCase() === lvName.toLowerCase());
+    let lv = window.LEVELS.find(l => l.name.toLowerCase() === lvName.toLowerCase());
     if (!lv) {
-      lv = { id: 'LV' + (LEVELS.length + 1), name: lvName };
+      lv = { id: 'LV' + (window.LEVELS.length + 1), name: lvName };
       await createLevel(lv);
-      LEVELS.push(lv);
+      window.LEVELS.push(lv);
     }
     const id = 'C' + Date.now().toString().slice(-4);
     const cls = { id, levelId: lv.id, name, days: ['T2', 'T4'], time, startDate: '2026-09-01', endDate: '2027-01-01', pinned: false };
     await createClass(cls);
-    CLASSES.push({ ...cls, students: 0, submitted: 0, avg: 0, unsubmitted: 0, flagged: 0 });
-    closeModal();
-    renderTeacher();
-    showToast('Đã tạo ' + name);
+    window.CLASSES.push({ ...cls, students: 0, submitted: 0, avg: 0, unsubmitted: 0, flagged: 0 });
+    window.closeModal();
+    window.renderTeacher();
+    window.showToast('Đã tạo ' + name);
   } catch (err) {
-    showToast('Lỗi tạo lớp: ' + (err.message || err.code));
+    window.showToast('Lỗi tạo lớp: ' + (err.message || err.code));
   }
 };
 
 window.approvePending = async function (pid) {
-  if (CLASSES.length === 0) {
-    showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
+  if (window.CLASSES.length === 0) {
+    window.showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
     return;
   }
   const sel = document.getElementById('sel-' + pid);
   const clsId = sel ? sel.value : '';
-  const clsExists = CLASSES.find(c => c.id === clsId);
-  if (!clsExists) { showToast('Lớp đã chọn không tồn tại!'); return; }
-  const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
+  const clsExists = window.CLASSES.find(c => c.id === clsId);
+  if (!clsExists) { window.showToast('Lớp đã chọn không tồn tại!'); return; }
+  const idx = window.PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
   if (idx < 0) return;
-  const p = PENDING_STUDENTS[idx];
+  const p = window.PENDING_STUDENTS[idx];
   try {
     const stuObj = { classId: clsId, name: p.name, email: p.email, phone: p.phone || '', totalSessions: 15 };
     const newId = await addStudent(stuObj);
     await deletePendingStudent(p.email || pid);
-    PENDING_STUDENTS.splice(idx, 1);
-    STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+    window.PENDING_STUDENTS.splice(idx, 1);
+    window.STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
     recomputeDerivedStats();
-    renderTeacher();
-    showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
+    window.renderTeacher();
+    window.showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
   } catch (err) {
-    showToast('Lỗi duyệt học viên: ' + (err.message || err.code));
+    window.showToast('Lỗi duyệt học viên: ' + (err.message || err.code));
   }
 };
 
 window.rejectPending = async function (pid) {
-  const idx = PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
+  const idx = window.PENDING_STUDENTS.findIndex(x => String(x.id) === String(pid));
   if (idx < 0) return;
-  const p = PENDING_STUDENTS[idx];
+  const p = window.PENDING_STUDENTS[idx];
   try {
     await deletePendingStudent(p.email || pid);
-    PENDING_STUDENTS.splice(idx, 1);
-    renderTeacher();
-    showToast('Đã từ chối yêu cầu của ' + p.name);
+    window.PENDING_STUDENTS.splice(idx, 1);
+    window.renderTeacher();
+    window.showToast('Đã từ chối yêu cầu của ' + p.name);
   } catch (err) {
-    showToast('Lỗi xóa yêu cầu: ' + (err.message || err.code));
+    window.showToast('Lỗi xóa yêu cầu: ' + (err.message || err.code));
   }
 };
 
 window.kickStudent = async function (id) {
-  const idx = STUDENTS.findIndex(s => String(s.id) === String(id));
+  const idx = window.STUDENTS.findIndex(s => String(s.id) === String(id));
   if (idx < 0) return;
-  const stu = STUDENTS[idx];
+  const stu = window.STUDENTS[idx];
   if (!confirm(`Xóa học viên ${stu.name} khỏi lớp?`)) return;
   try {
     await deleteStudent(stu.email || stu.id);
-    STUDENTS.splice(idx, 1);
+    window.STUDENTS.splice(idx, 1);
     recomputeDerivedStats();
-    renderTeacher();
-    showToast('Đã xóa ' + stu.name + ' khỏi lớp.');
+    window.renderTeacher();
+    window.showToast('Đã xóa ' + stu.name + ' khỏi lớp.');
   } catch (err) {
-    showToast('Lỗi xóa học viên: ' + (err.message || err.code));
+    window.showToast('Lỗi xóa học viên: ' + (err.message || err.code));
   }
 };
 
@@ -654,17 +655,17 @@ window.addManualStudent = async function () {
   const name = document.getElementById('addStuName')?.value.trim();
   const phone = document.getElementById('addStuPhone')?.value.trim() || '';
   const email = document.getElementById('addStuEmail')?.value.trim().toLowerCase();
-  const classId = document.getElementById('addStuClass')?.value || CLASSES[0]?.id;
-  if (!name || !email || !classId) { showToast('Vui lòng nhập đủ Họ tên, Gmail và Lớp!'); return; }
+  const classId = document.getElementById('addStuClass')?.value || window.CLASSES[0]?.id;
+  if (!name || !email || !classId) { window.showToast('Vui lòng nhập đủ Họ tên, Gmail và Lớp!'); return; }
   try {
     const stuObj = { classId, name, email, phone, totalSessions: 15 };
     const newId = await addStudent(stuObj);
-    STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
+    window.STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
     recomputeDerivedStats();
-    renderTeacher();
-    showToast('Đã thêm học viên ' + name);
+    window.renderTeacher();
+    window.showToast('Đã thêm học viên ' + name);
   } catch (err) {
-    showToast('Lỗi thêm học viên: ' + (err.message || err.code));
+    window.showToast('Lỗi thêm học viên: ' + (err.message || err.code));
   }
 };
 
@@ -672,56 +673,56 @@ window.addStaffPermission = async function () {
   const email = document.getElementById('stfEmail')?.value.trim().toLowerCase();
   const name = document.getElementById('stfName')?.value.trim() || email;
   const role = document.getElementById('stfRole')?.value || 'Giáo viên phụ';
-  if (!email) { showToast('Vui lòng nhập Gmail!'); return; }
-  const allowedClasses = role === 'Admin' ? ['ALL'] : [CLASSES[0]?.id || 'ALL'];
+  if (!email) { window.showToast('Vui lòng nhập Gmail!'); return; }
+  const allowedClasses = role === 'Admin' ? ['ALL'] : [window.CLASSES[0]?.id || 'ALL'];
   try {
     await upsertStaffPermission({ email, name, role, allowedClasses });
-    const ex = STAFF_PERMISSIONS.find(s => s.email.toLowerCase() === email);
+    const ex = window.STAFF_PERMISSIONS.find(s => s.email.toLowerCase() === email);
     if (ex) Object.assign(ex, { name, role, allowedClasses });
-    else STAFF_PERMISSIONS.push({ email, name, role, allowedClasses });
-    renderTeacher();
-    showToast('Đã cấp quyền cho ' + email);
+    else window.STAFF_PERMISSIONS.push({ email, name, role, allowedClasses });
+    window.renderTeacher();
+    window.showToast('Đã cấp quyền cho ' + email);
   } catch (err) {
-    showToast('Lỗi cấp quyền: ' + (err.message || err.code));
+    window.showToast('Lỗi cấp quyền: ' + (err.message || err.code));
   }
 };
 
 window.startExam = function (assignId) {
   if (assignId) {
-    state.examAssignId = assignId;
-    state.currentAssignId = assignId;
+    window.state.examAssignId = assignId;
+    window.state.currentAssignId = assignId;
   } else {
-    state.examAssignId = state.examAssignId || state.currentAssignId || ASSIGNMENTS[0]?.id || '';
+    window.state.examAssignId = window.state.examAssignId || window.state.currentAssignId || window.ASSIGNMENTS[0]?.id || '';
   }
-  state.stuPageMode = 'exam';
-  state.examAnswers = {};
-  state.examSubmitted = false;
-  state.examFilter = 'all';
-  state.examSeconds = 0;
-  state.examSectionIdx = 0;
-  clearInterval(state.examTimerRef);
-  state.examTimerRef = setInterval(() => {
-    state.examSeconds++;
+  window.state.stuPageMode = 'exam';
+  window.state.examAnswers = {};
+  window.state.examSubmitted = false;
+  window.state.examFilter = 'all';
+  window.state.examSeconds = 0;
+  window.state.examSectionIdx = 0;
+  clearInterval(window.state.examTimerRef);
+  window.state.examTimerRef = setInterval(() => {
+    window.state.examSeconds++;
     const el = document.getElementById('examTimerText');
-    if (el) el.textContent = String(Math.floor(state.examSeconds / 60)).padStart(2, '0') + ':' + String(state.examSeconds % 60).padStart(2, '0');
+    if (el) el.textContent = String(Math.floor(window.state.examSeconds / 60)).padStart(2, '0') + ':' + String(window.state.examSeconds % 60).padStart(2, '0');
   }, 1000);
-  renderStudent();
+  window.renderStudent();
 };
 
 window.submitExam = async function () {
-  const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
-  const stu = state.currentStudent;
+  const assign = window.ASSIGNMENTS.find(a => String(a.id) === String(window.state.examAssignId || window.state.currentAssignId)) || window.ASSIGNMENTS[0];
+  const stu = window.state.currentStudent;
   if (!confirm('Sau khi nộp bài sẽ khóa và không thể làm lại. Bạn chắc chắn muốn nộp?')) return;
 
-  clearInterval(state.examTimerRef);
-  state.examSubmitted = true;
+  clearInterval(window.state.examTimerRef);
+  window.state.examSubmitted = true;
 
-  const activeQs = getActiveExamQuestions();
+  const activeQs = window.getActiveExamQuestions();
   let rightCount = 0;
   let blankCount = 0;
   const compactAnswers = {};
   activeQs.forEach(q => {
-    const raw = (state.examAnswers[q.id] || '').trim();
+    const raw = (window.state.examAnswers[q.id] || '').trim();
     compactAnswers[q.id] = raw;
     if (!raw) blankCount++;
     if (q.ans && String(q.ans).trim() && raw.toLowerCase() === String(q.ans).trim().toLowerCase()) {
@@ -730,8 +731,8 @@ window.submitExam = async function () {
   });
 
   const scoreNum = Number(((rightCount / Math.max(1, activeQs.length)) * 10).toFixed(1));
-  const mins = String(Math.floor(state.examSeconds / 60)).padStart(2, '0');
-  const secs = String(state.examSeconds % 60).padStart(2, '0');
+  const mins = String(Math.floor(window.state.examSeconds / 60)).padStart(2, '0');
+  const secs = String(window.state.examSeconds % 60).padStart(2, '0');
 
   if (stu && assign) {
     try {
@@ -746,38 +747,38 @@ window.submitExam = async function () {
         type: 'exam',
         score: `${scoreNum}/10`,
         duration: `${mins}:${secs}`,
-        flag: state.examSeconds < 20 ? `Nộp trong ${state.examSeconds} giây` : '',
+        flag: window.state.examSeconds < 20 ? `Nộp trong ${window.state.examSeconds} giây` : '',
         answers: compactAnswers,
         locked: true,
         attemptsCount: 1
       };
       await saveSubmission(subDoc);
-      const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
-      else SUBMISSIONS.unshift(subDoc);
+      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
+      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
+      else window.SUBMISSIONS.unshift(subDoc);
       recomputeDerivedStats();
     } catch (err) {
       console.error('submitExam save error:', err);
-      showToast('Đã chấm điểm nhưng lỗi lưu Firestore: ' + (err.message || err.code));
+      window.showToast('Đã chấm điểm nhưng lỗi lưu Firestore: ' + (err.message || err.code));
     }
   }
 
-  renderStudent();
-  showToast(`Đã nộp bài: ${scoreNum}/10 điểm!`);
+  window.renderStudent();
+  window.showToast(`Đã nộp bài: ${scoreNum}/10 điểm!`);
 };
 
 window.submitShadowingWork = async function () {
-  const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId)) || ASSIGNMENTS.find(x => (x.type || '').includes('Shadowing')) || null;
+  const activeShadowAssign = window.ASSIGNMENTS.find(x => String(x.id) === String(window.state.shadowAssignId)) || window.ASSIGNMENTS.find(x => (x.type || '').includes('Shadowing')) || null;
   const activeLines = (activeShadowAssign && Array.isArray(activeShadowAssign.lines) && activeShadowAssign.lines.length > 0)
     ? activeShadowAssign.lines
-    : SHADOWING_LINES;
+    : window.SHADOWING_LINES;
   let totalPct = 0;
   let counted = 0;
   const lineDetails = activeLines.map(ln => {
-    const dText = state.dictationInputs[ln.id] || '';
-    const dRes = dText.trim() ? compareWords(ln.en, dText) : null;
-    const sText = state.speechInputs[ln.id] || '';
-    const sRes = state.speechResults[ln.id] || (sText.trim() ? compareWords(ln.en, sText) : null);
+    const dText = window.state.dictationInputs[ln.id] || '';
+    const dRes = dText.trim() ? window.compareWords(ln.en, dText) : null;
+    const sText = window.state.speechInputs[ln.id] || '';
+    const sRes = window.state.speechResults[ln.id] || (sText.trim() ? window.compareWords(ln.en, sText) : null);
     const bestPct = Math.max(dRes ? dRes.pct : 0, sRes ? sRes.pct : 0);
     if (dRes || sRes) { totalPct += bestPct; counted++; }
     return {
@@ -788,7 +789,7 @@ window.submitShadowingWork = async function () {
   });
   const finalScore = counted ? ((totalPct / activeLines.length) / 10).toFixed(1) : '0.0';
 
-  const stu = state.currentStudent;
+  const stu = window.state.currentStudent;
   if (stu && activeShadowAssign) {
     try {
       const subId = `${stu.id}_${activeShadowAssign.id}`;
@@ -805,39 +806,39 @@ window.submitShadowingWork = async function () {
         locked: true
       };
       await saveSubmission(subDoc);
-      const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
-      else SUBMISSIONS.unshift(subDoc);
+      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
+      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
+      else window.SUBMISSIONS.unshift(subDoc);
       recomputeDerivedStats();
     } catch (err) {
       console.error('submitShadowingWork save error:', err);
     }
   }
-  showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
+  window.showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
 };
 
 window.submitSpeakingQA = async function (assignId, qLen) {
-  const recs = (state.speakingRecords && state.speakingRecords[assignId]) || {};
+  const recs = (window.state.speakingRecords && window.state.speakingRecords[assignId]) || {};
   const count = Object.keys(recs).length;
-  if (count === 0) { showToast('Bạn chưa ghi âm câu nào!'); return; }
+  if (count === 0) { window.showToast('Bạn chưa ghi âm câu nào!'); return; }
 
-  const dqAssign = ASSIGNMENTS.find(x => String(x.id) === String(assignId)) || {};
+  const dqAssign = window.ASSIGNMENTS.find(x => String(x.id) === String(assignId)) || {};
   const spQs = Array.from({ length: qLen }, (_, i) => (dqAssign.speakingQuestions && dqAssign.speakingQuestions[i]) || ('Câu hỏi ' + (i + 1) + ' trong Audio'));
   const transcriptContext = dqAssign.transcriptText || '';
-  const dictVal = (state.dictQaTexts && state.dictQaTexts[assignId]) || '';
+  const dictVal = (window.state.dictQaTexts && window.state.dictQaTexts[assignId]) || '';
 
-  if (!state.speakingSubmitted) state.speakingSubmitted = {};
-  if (!state.speakingGrades) state.speakingGrades = {};
-  state.speakingGrades[assignId] = {};
+  if (!window.state.speakingSubmitted) window.state.speakingSubmitted = {};
+  if (!window.state.speakingGrades) window.state.speakingGrades = {};
+  window.state.speakingGrades[assignId] = {};
 
-  showToast('Đang gửi ghi âm tới AI Groq để chấm điểm...');
+  window.showToast('Đang gửi ghi âm tới AI Groq để chấm điểm...');
 
   try {
     let sumScore = 0;
     for (let i = 0; i < qLen; i++) {
       const rec = recs[i];
       if (!rec || !rec.blob) {
-        state.speakingGrades[assignId][i] = {
+        window.state.speakingGrades[assignId][i] = {
           score: '0.0',
           transcript: '(Chưa ghi âm)',
           feedback: 'Chưa có câu trả lời cho câu hỏi này.'
@@ -862,7 +863,7 @@ window.submitSpeakingQA = async function (assignId, qLen) {
       const sc = Number(data.score);
       const safeScore = Number.isFinite(sc) ? Math.min(10, Math.max(0, sc)).toFixed(1) : '0.0';
       sumScore += parseFloat(safeScore);
-      state.speakingGrades[assignId][i] = {
+      window.state.speakingGrades[assignId][i] = {
         score: safeScore,
         transcript: data.transcript || '(Không có nội dung)',
         feedback: data.feedback || ''
@@ -870,9 +871,9 @@ window.submitSpeakingQA = async function (assignId, qLen) {
     }
 
     const avgScore = (sumScore / Math.max(1, qLen)).toFixed(1);
-    state.speakingSubmitted[assignId] = true;
+    window.state.speakingSubmitted[assignId] = true;
 
-    const stu = state.currentStudent;
+    const stu = window.state.currentStudent;
     if (stu) {
       const subId = `${stu.id}_${assignId}`;
       const subDoc = {
@@ -885,20 +886,20 @@ window.submitSpeakingQA = async function (assignId, qLen) {
         type: 'speaking_qa',
         score: `${avgScore}/10`,
         dictationText: dictVal,
-        grades: state.speakingGrades[assignId],
+        grades: window.state.speakingGrades[assignId],
         locked: true
       };
       await saveSubmission(subDoc);
-      const exIdx = SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) SUBMISSIONS[exIdx] = subDoc;
-      else SUBMISSIONS.unshift(subDoc);
+      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
+      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
+      else window.SUBMISSIONS.unshift(subDoc);
       recomputeDerivedStats();
     }
 
-    renderStudent();
-    showToast(`Đã chấm xong (${avgScore}/10) và khóa bài thành công!`);
+    window.renderStudent();
+    window.showToast(`Đã chấm xong (${avgScore}/10) và khóa bài thành công!`);
   } catch (err) {
     console.error('submitSpeakingQA error:', err);
-    showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
+    window.showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
   }
 };
