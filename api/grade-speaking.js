@@ -60,7 +60,26 @@ module.exports = async function handler(req, res) {
       ],
       generationConfig: {
         responseMimeType: 'application/json',
-        maxOutputTokens: 350,
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            score: { type: 'NUMBER' },
+            transcript: { type: 'STRING' },
+            contentFeedback: { type: 'STRING' },
+            grammarFeedback: { type: 'STRING' },
+            pronunciationFeedback: { type: 'STRING' },
+            betterSentence: { type: 'STRING' }
+          },
+          required: [
+            'score',
+            'transcript',
+            'contentFeedback',
+            'grammarFeedback',
+            'pronunciationFeedback',
+            'betterSentence'
+          ]
+        },
+        maxOutputTokens: 900,
         temperature: 0.3
       }
     };
@@ -72,10 +91,19 @@ module.exports = async function handler(req, res) {
     for (let i = 0; i < GEMINI_MODELS.length; i++) {
       const model = GEMINI_MODELS[i];
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+      const modelPayload = model.includes('2.5')
+        ? {
+            ...payload,
+            generationConfig: {
+              ...payload.generationConfig,
+              thinkingConfig: { thinkingBudget: 0 }
+            }
+          }
+        : payload;
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(modelPayload)
       });
 
       if (resp.ok) {
@@ -92,7 +120,8 @@ module.exports = async function handler(req, res) {
     }
 
     const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    const cleanedJson = jsonMatch ? jsonMatch[0] : '{}';
     let parsed = {};
     try {
       parsed = JSON.parse(cleanedJson);
