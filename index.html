@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796051597" />
+  <link rel="manifest" href="./manifest.json?v=1796051918" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -656,8 +656,8 @@ function renderTeacher() {
                   <td class="px-3 py-2"><input id="manName" type="text" placeholder="+ Tên học viên..." class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#0071E3]" /></td>
                   <td class="px-3 py-2"><input id="manEmail" type="email" placeholder="Gmail..." class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#0071E3]" /></td>
                   <td class="px-3 py-2"><input id="manPhone" type="tel" placeholder="SĐT..." class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#0071E3]" /></td>
-                  <td class="px-3 py-2 text-xs text-[#86868B]">Tự theo lớp</td>
-                  <td class="px-3 py-2"><select id="manClass" class="px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs font-medium text-[#1D1D1F]">${CLASSES.map(c => `<option value="${c.id}" ${clsFilter===c.id?'selected':''}>${c.name}</option>`).join('')}</select></td>
+                  <td class="px-3 py-2"><select id="manLevel" onchange="syncManClassByLevel()" class="px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs font-medium text-[#1D1D1F]">${LEVELS.map(l => `<option value="${l.id}" ${(lvFilter!=='ALL'?lvFilter:(CLASSES.find(c=>c.id===clsFilter)?.levelId||LEVELS[0]?.id))===l.id?'selected':''}>${l.id}</option>`).join('')}</select></td>
+                  <td class="px-3 py-2"><select id="manClass" class="px-2.5 py-1.5 rounded-lg bg-white border border-black/[0.08] text-xs font-medium text-[#1D1D1F]">${(() => { const initLv = lvFilter!=='ALL'?lvFilter:(CLASSES.find(c=>c.id===clsFilter)?.levelId||LEVELS[0]?.id); return CLASSES.filter(c=>c.levelId===initLv).map(c => `<option value="${c.id}" ${clsFilter===c.id?'selected':''}>${c.name}</option>`).join(''); })()}</select></td>
                   <td class="px-3 py-2 text-right"><button type="button" onclick="addManualStudent()" class="px-3.5 py-1.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold whitespace-nowrap">+ Thêm</button></td>
                 </tr>
                 ${allFiltered.length === 0 ? '<tr><td colspan="6" class="p-6 text-center text-xs text-[#86868B]">Chưa có học viên nào.</td></tr>' : allFiltered.map(s => {
@@ -1455,6 +1455,14 @@ function exportStudentsCsv() {
   a.click();
   showToast('Đã xuất file Excel (.csv)!');
 }
+function syncManClassByLevel() {
+  const lvEl = document.getElementById('manLevel');
+  const clsEl = document.getElementById('manClass');
+  if (!lvEl || !clsEl) return;
+  const lvId = lvEl.value;
+  const list = CLASSES.filter(c => c.levelId === lvId);
+  clsEl.innerHTML = list.length ? list.map(c => `<option value="${c.id}">${c.name}</option>`).join('') : '<option value="">Chưa có lớp</option>';
+}
 function addManualStudent() {
   const name = document.getElementById('manName').value.trim();
   const phone = document.getElementById('manPhone').value.trim();
@@ -1462,7 +1470,8 @@ function addManualStudent() {
   let rawClass = document.getElementById('manClass').value.trim();
   if (rawClass === '__NEW__') rawClass = (document.getElementById('manNewClass')?.value || '').trim();
   if (!name || !phone || !email || !rawClass) { showToast('Vui lòng điền đủ Tên, SĐT, Gmail và Lớp!'); return; }
-  let cls = CLASSES.find(c => c.id === rawClass || c.name.toLowerCase() === rawClass.toLowerCase());
+  const selLv = (document.getElementById('manLevel')?.value || LEVELS[0]?.id || 'LV1');
+  let cls = CLASSES.find(c => (c.id === rawClass || c.name.toLowerCase() === rawClass.toLowerCase()) && (!selLv || c.levelId === selLv)) || CLASSES.find(c => c.id === rawClass);
   if (!cls) {
     const newId = 'C' + Date.now().toString().slice(-3);
     cls = { id: newId, levelId: LEVELS[0].id, name: rawClass, days: ['T2', 'T4'], time: '19:30', students: 1, submitted: 0, avg: 0, unsubmitted: 1, flagged: 0, startDate: '2026-09-01', endDate: '2027-01-01', pinned: false };
@@ -2747,6 +2756,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796051597"></script>
+<script type="module" src="./app-backend.js?v=1796051918"></script>
 </body>
 </html>
