@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796049217" />
+  <link rel="manifest" href="./manifest.json?v=1796049914" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -576,6 +576,13 @@ function renderTeacher() {
   }
 
   if (state.page === 'overview' && state.topTab === 'pending') {
+    const clsFilter = state.allStuClassFilter || 'ALL';
+    const qAll = (state.allStuSearch || '').toLowerCase();
+    const allFiltered = STUDENTS.filter(s => {
+      if (clsFilter !== 'ALL' && s.classId !== clsFilter) return false;
+      if (qAll && !s.name.toLowerCase().includes(qAll) && !s.email.toLowerCase().includes(qAll) && !(s.phone || '').includes(qAll)) return false;
+      return true;
+    });
     root.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Học viên &amp; Duyệt vào lớp</h1>
@@ -589,9 +596,14 @@ function renderTeacher() {
             <input id="manName" type="text" placeholder="Họ và tên *" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
             <input id="manPhone" type="tel" placeholder="Số điện thoại *" class="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
             <input id="manEmail" type="email" placeholder="Gmail học viên *" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
-            <input id="manClass" type="text" list="classSuggest" placeholder="Chọn hoặc gõ tên lớp..." class="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
-            <datalist id="classSuggest">${CLASSES.map(c => `<option value="${c.name}">`).join('')}</datalist>
+            <select id="manClass" onchange="const w=document.getElementById('manNewClassWrap');if(w)w.classList.toggle('hidden',this.value!=='__NEW__');" class="lg:col-span-2 px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none">
+              ${CLASSES.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+              <option value="__NEW__">+ Tạo lớp mới...</option>
+            </select>
             <button type="button" onclick="addManualStudent()" class="lg:col-span-2 py-2.5 px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Thêm vào lớp</button>
+          </div>
+          <div id="manNewClassWrap" class="hidden mt-2.5">
+            <input id="manNewClass" type="text" placeholder="Nhập tên lớp mới (VD: Lớp 10A8)..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
           </div>
         </div>
 
@@ -603,7 +615,7 @@ function renderTeacher() {
                 <tr><th class="px-5 py-3">Họ tên &amp; Gmail</th><th class="px-5 py-3">SĐT</th><th class="px-5 py-3">Xếp lớp</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
               </thead>
               <tbody class="divide-y divide-black/[0.05]">
-                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-xs text-[#86868B]">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
+                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-6 text-center text-xs text-[#86868B]">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
                   <tr class="hover:bg-[#F5F5F7]/60">
                     <td class="px-5 py-3.5">
                       <div class="font-semibold text-[#1D1D1F]">${p.name}</div>
@@ -617,6 +629,46 @@ function renderTeacher() {
                     </td>
                   </tr>
                 `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="apple-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-black/[0.05] flex flex-wrap items-center justify-between gap-3">
+            <span class="text-sm font-semibold text-[#1D1D1F]">Danh sách học viên các lớp (${allFiltered.length})</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="state.allStuClassFilter=this.value;renderTeacher();" class="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+                <option value="ALL" ${clsFilter==='ALL'?'selected':''}>Tất cả lớp</option>
+                ${CLASSES.map(c => `<option value="${c.id}" ${clsFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+              </select>
+              <input type="text" value="${state.allStuSearch || ''}" oninput="state.allStuSearch=this.value;renderTeacher();" placeholder="Tìm tên, Gmail, SĐT..." class="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs w-48 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-[13px]">
+              <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
+                <tr><th class="px-5 py-3">Học viên</th><th class="px-5 py-3">SĐT</th><th class="px-5 py-3">Lớp</th><th class="px-5 py-3">Điểm TB</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
+              </thead>
+              <tbody class="divide-y divide-black/[0.05]">
+                ${allFiltered.length === 0 ? '<tr><td colspan="5" class="p-6 text-center text-xs text-[#86868B]">Chưa có học viên nào.</td></tr>' : allFiltered.map(s => {
+                  const sCls = CLASSES.find(c => c.id === s.classId);
+                  return `
+                    <tr class="hover:bg-[#F5F5F7]/60">
+                      <td class="px-5 py-3">
+                        <div class="font-semibold text-[#1D1D1F]">${s.name}</div>
+                        <div class="text-xs text-[#86868B]">${s.email}</div>
+                      </td>
+                      <td class="px-5 py-3 text-[#424245] tabular-nums whitespace-nowrap">${s.phone || '—'}</td>
+                      <td class="px-5 py-3 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold">${sCls ? sCls.name : s.classId}</span></td>
+                      <td class="px-5 py-3 font-semibold text-[#1D1D1F] tabular-nums">${s.avg > 0 ? s.avg : '—'}</td>
+                      <td class="px-5 py-3 text-right whitespace-nowrap space-x-2">
+                        <button type="button" onclick="state.classId='${s.classId}';state.page='class';state.classSection='analytics';state.tierFilter='${s.tier || 'gioi'}';state.selectedStudentId=${s.id};renderTeacher();" class="text-xs font-semibold text-[#0071E3] hover:underline">Xem bài</button>
+                        <button type="button" onclick="kickStudent(${s.id})" class="text-xs font-semibold text-[#FF3B30] hover:underline">Xóa</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -1381,9 +1433,10 @@ function addManualStudent() {
   const name = document.getElementById('manName').value.trim();
   const phone = document.getElementById('manPhone').value.trim();
   const email = document.getElementById('manEmail').value.trim();
-  const rawClass = document.getElementById('manClass').value.trim();
+  let rawClass = document.getElementById('manClass').value.trim();
+  if (rawClass === '__NEW__') rawClass = (document.getElementById('manNewClass')?.value || '').trim();
   if (!name || !phone || !email || !rawClass) { showToast('Vui lòng điền đủ Tên, SĐT, Gmail và Lớp!'); return; }
-  let cls = CLASSES.find(c => c.name.toLowerCase() === rawClass.toLowerCase() || c.id.toLowerCase() === rawClass.toLowerCase());
+  let cls = CLASSES.find(c => c.id === rawClass || c.name.toLowerCase() === rawClass.toLowerCase());
   if (!cls) {
     const newId = 'C' + Date.now().toString().slice(-3);
     cls = { id: newId, levelId: LEVELS[0].id, name: rawClass, days: ['T2', 'T4'], time: '19:30', students: 1, submitted: 0, avg: 0, unsubmitted: 1, flagged: 0, startDate: '2026-09-01', endDate: '2027-01-01', pinned: false };
@@ -1396,7 +1449,7 @@ function addManualStudent() {
   document.getElementById('manName').value = '';
   document.getElementById('manPhone').value = '';
   document.getElementById('manEmail').value = '';
-  document.getElementById('manClass').value = '';
+  if (document.getElementById('manNewClass')) document.getElementById('manNewClass').value = '';
   renderTeacher();
 }
 
@@ -2668,6 +2721,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796049217"></script>
+<script type="module" src="./app-backend.js?v=1796049914"></script>
 </body>
 </html>
