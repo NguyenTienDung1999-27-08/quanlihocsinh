@@ -462,6 +462,35 @@ window.saveProfile = async function () {
   }
 };
 
+window.onPushFilePick = async function (inputEl, badgeId, titleInputId) {
+  const f = inputEl?.files && inputEl.files[0];
+  const badge = document.getElementById(badgeId);
+  if (!f) return;
+  if (badge) {
+    const kb = Math.max(1, Math.round(f.size / 1024));
+    badge.innerHTML = `<span class="text-[#0071E3] font-semibold">✓ ${f.name}</span> <span class="text-[#86868B]">(${kb} KB)</span>`;
+  }
+  const tIn = titleInputId ? document.getElementById(titleInputId) : null;
+  if (tIn && !tIn.value.trim()) {
+    tIn.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+  }
+  if (inputEl.id === 'pushDictQaDocx' || inputEl.id === 'pushDictQaQsDocx') {
+    try {
+      const parsed = await extractDocxText(f);
+      const targetId = inputEl.id === 'pushDictQaDocx' ? 'pushDictQaPaste' : 'pushDictQaQuestions';
+      const targetEl = document.getElementById(targetId);
+      if (targetEl && parsed.contentText) {
+        targetEl.value = parsed.contentText;
+        window.showToast(`Đã đọc nội dung từ ${f.name}`);
+      } else if (targetEl && !parsed.contentText) {
+        window.showToast(`Không trích xuất được chữ từ ${f.name}`);
+      }
+    } catch (err) {
+      window.showToast('Lỗi đọc file Word: ' + (err.message || err));
+    }
+  }
+};
+
 window.submitSmartPush = async function (ids) {
   if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
   const t = document.getElementById('pushTitle')?.value.trim() || 'Bài tập mới';
@@ -473,7 +502,7 @@ window.submitSmartPush = async function (ids) {
 
   const isShadow = mode === 'Nghe & Shadowing';
   const isDictQa = mode === 'Nghe chép & Trả lời';
-  const docxFile = document.getElementById(isShadow ? 'pushShadowDocx' : 'pushQuizDocx')?.files?.[0] || null;
+  const docxFile = document.getElementById(isShadow ? 'pushShadowDocx' : (isDictQa ? 'pushDictQaDocx' : 'pushQuizDocx'))?.files?.[0] || null;
   const audioFileObj = document.getElementById(isDictQa ? 'pushDictQaAudio' : 'pushShadowAudio')?.files?.[0] || null;
 
   window.showToast('Đang xử lý & lưu bài tập lên Firebase...');
@@ -562,12 +591,31 @@ window.saveAssignmentEdits = async function (assignId) {
   const a = window.ASSIGNMENTS.find(x => String(x.id) === String(assignId));
   if (!a) return;
   const title = (document.getElementById('assignEditTitle')?.value || a.title || '').trim();
-  const contentText = (document.getElementById('assignEditContent')?.value ?? a.contentText ?? '').trim();
+  const cEl = document.getElementById('assignEditContent');
+  const contentText = (cEl ? cEl.value : (a.contentText ?? '')).trim();
   const patch = { title, contentText };
-  if ((a.type || '').includes('Trắc nghiệm') && typeof window.parseWordWorksheet === 'function') {
-    patch.questions = window.parseWordWorksheet(contentText);
-  } else if ((a.type || '').includes('Shadowing')) {
+  if ((a.type || '').includes('Trắc nghiệm') && cEl && typeof window.parseWordWorksheet === 'function') {
+    const parsedQs = window.parseWordWorksheet(contentText);
+    if (parsedQs.length > 0) patch.questions = parsedQs;
+  } else if ((a.type || '').includes('Shadowing') && cEl) {
     patch.lines = parseShadowingLines(contentText);
+  }
+  const trEl = document.getElementById('assignEditTranscript');
+  const sqEl = document.getElementById('assignEditSpeakingQs');
+  if ((a.type || '') === 'Nghe chép & Trả lời' || trEl || sqEl) {
+    if (trEl) patch.transcriptText = trEl.value.trim();
+    if (sqEl) {
+      const sqs = sqEl.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      patch.speakingQuestions = sqs;
+      patch.qaCount = sqs.length || 3;
+    }
+  }
+  if (Array.isArray(a.questions) && a.questions.length > 0 && !patch.questions) {
+    const editedQs = a.questions.map(q => {
+      const pEl = document.getElementById('eq-p-' + q.id);
+      return pEl ? { ...q, prompt: pEl.value } : q;
+    });
+    patch.questions = editedQs;
   }
   try {
     await updateAssignment(String(assignId), patch);
@@ -718,6 +766,12 @@ window.addStaffPermission = async function () {
   }
 };
 
+window.getActiveExamQuestions = function () {
+  const a = window.ASSIGNMENTS.find(x => String(x.id) === String(window.state.examAssignId || window.state.assignId || window.state.currentAssignId));
+  if (a) return Array.isArray(a.questions) ? a.questions : [];
+  return [];
+};
+
 window.startExam = function (assignId) {
   if (assignId) {
     window.state.examAssignId = assignId;
@@ -800,9 +854,9 @@ window.submitExam = async function () {
 
 window.submitShadowingWork = async function () {
   const activeShadowAssign = window.ASSIGNMENTS.find(x => String(x.id) === String(window.state.shadowAssignId)) || window.ASSIGNMENTS.find(x => (x.type || '').includes('Shadowing')) || null;
-  const activeLines = (activeShadowAssign && Array.isArray(activeShadowAssign.lines) && activeShadowAssign.lines.length > 0)
-    ? activeShadowAssign.lines
-    : window.SHADOWING_LINES;
+  const activeLines = activeShadowAssign
+    ? (Array.isArray(activeShadowAssign.lines) ? activeShadowAssign.lines : [])
+    : (window.SHADOWING_LINES || []);
   let totalPct = 0;
   let counted = 0;
   const lineDetails = activeLines.map(ln => {

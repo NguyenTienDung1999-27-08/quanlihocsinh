@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796047729" />
+  <link rel="manifest" href="./manifest.json?v=1796048569" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -275,29 +275,9 @@ var PENDING_STUDENTS = [
 
 var WEEKS_LIST = ['Tuần 5 (Đang diễn ra)', 'Tuần 4 (Đã đóng)'];
 
-var EXAM_QUESTIONS = [
-  { id: 1, prompt: 'Look! That car has lost ______ front bumper.', type: 'fill', ans: 'its', explain: 'Đứng trước danh từ "front bumper" nên dùng TTSH "its".' },
-  { id: 2, prompt: 'Is this ______ notebook, or is it ______?', type: 'mc', opts: ['A. your / my', 'B. yours / mine', 'C. your / mine', 'D. yours / my'], ans: 'C', explain: 'Trước danh từ "notebook" dùng "your"; đứng một mình dùng "mine".' },
-  { id: 3, prompt: 'Mary and John forgot to bring ______ tickets to the concert.', type: 'fill', ans: 'their', explain: 'Chủ ngữ số nhiều → TTSH "their".' },
-  { id: 4, prompt: 'Our team finished the project on time, while ______ is still working on it.', type: 'mc', opts: ['A. they', 'B. their', 'C. theirs', 'D. them'], ans: 'C', explain: '"theirs" = their team.' },
-  { id: 5, prompt: 'The cat is licking ______ paws after dinner.', type: 'fill', ans: 'its', explain: 'Con vật đi với danh từ → dùng TTSH "its".' },
-  { id: 6, prompt: 'Could you lend ______ your umbrella? Mine is broken.', type: 'mc', opts: ['A. my', 'B. mine', 'C. me', 'D. I'], ans: 'C', explain: 'Sau động từ "lend" cần đại từ tân ngữ "me".' },
-  { id: 7, prompt: 'This seat is ______. Yours is over there by the window.', type: 'fill', ans: 'mine', explain: 'Đứng cuối câu thay cho "my seat" → "mine".' },
-  { id: 8, prompt: 'My sister always keeps ______ room very tidy.', type: 'mc', opts: ['A. she', 'B. her', 'C. hers', 'D. herself'], ans: 'B', explain: 'Trước danh từ "room" dùng TTSH "her".' },
-  { id: 9, prompt: 'We are proud of ______ students for winning first prize.', type: 'fill', ans: 'our', explain: 'Chủ ngữ "We" → dùng TTSH "our".' },
-  { id: 10, prompt: 'Whose phone is ringing? I think it is ______.', type: 'mc', opts: ['A. him', 'B. he', 'C. his', 'D. himself'], ans: 'C', explain: 'ĐTSH "his" đứng một mình cuối câu.' }
-];
+var EXAM_QUESTIONS = [];
 
-var SHADOWING_LINES = [
-  { id: 1, en: "Closing the toilet lid before flushing helps stop germs from spreading.", vi: "Đậy nắp bồn cầu trước khi xả nước giúp ngăn vi khuẩn phát tán." },
-  { id: 2, en: "I'll show you how to deal with your clogged toilet.", vi: "Tôi sẽ chỉ bạn cách xử lý bồn cầu bị tắc." },
-  { id: 3, en: "First, don't keep flushing because the water might overflow.", vi: "Đầu tiên, đừng xả nước liên tục vì nước có thể tràn ra ngoài." },
-  { id: 4, en: "Put on a pair of rubber gloves to protect your hands.", vi: "Hãy đeo một đôi găng tay cao su để bảo vệ tay bạn." },
-  { id: 5, en: "Next, place the plunger firmly over the drain opening.", vi: "Tiếp theo, đặt pittông thật khít lên miệng lỗ thoát nước." },
-  { id: 6, en: "Push down and pull up several times with steady pressure.", vi: "Ấn xuống và kéo lên vài lần với lực đều." },
-  { id: 7, en: "You can also pour hot water and dish soap into the bowl.", vi: "Bạn cũng có thể đổ nước nóng và nước rửa chén vào bồn cầu." },
-  { id: 8, en: "Finally, flush once to make sure the water drains smoothly.", vi: "Cuối cùng, xả nước một lần để chắc chắn nước rút trơn tru." }
-];
+var SHADOWING_LINES = [];
 
 var ASSIGNMENTS = [
   { id: 1, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A2'], type: 'Trắc nghiệm', title: 'Bài tập TTSH vs ĐTSH (10 câu)', wordFile: 'BAI-TAP-TTSH-VS-DTSH.docx', audioFile: '', due: '27/11 · 21:00', done: '28/42 HS', open: true },
@@ -887,7 +867,7 @@ function renderTeacher() {
                                   <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
-                                  <span class="text-[11px] text-[#86868B] tabular-nums">${a.done}</span>
+                                  <span class="text-[11px] text-[#86868B] tabular-nums">${a.done || ''}</span>
                                   <div class="hover-actions flex items-center gap-1">
                                     <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
                                     <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
@@ -1153,11 +1133,32 @@ function renderTeacher() {
               : `<div class="p-4 rounded-md border border-blue-200 bg-blue-50/20 text-xs text-slate-800 whitespace-pre-wrap max-h-72 overflow-y-auto">${a.contentText}</div>`}
           </div>
         ` : ''}
-        ${a.type === 'Nghe & Shadowing' ? `
-          <div class="text-xs text-slate-500">Bài tập Nghe &amp; Shadowing hiển thị theo danh sách câu Transcript ở trên.</div>
+        ${(a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa') ? `
+          <div class="space-y-4">
+            ${(a.audioUrl || a.audioDataUrl) ? `<audio controls src="${a.audioUrl || a.audioDataUrl}" class="w-full h-10"></audio>` : ''}
+            <div class="rounded-xl bg-[#F5F5F7] p-4 space-y-1.5">
+              <div class="text-xs font-semibold text-[#1D1D1F]">Full Sub Audio</div>
+              ${state.assignEditMode
+                ? `<textarea id="assignEditTranscript" rows="4" class="w-full p-2.5 rounded-lg bg-white border border-slate-300 text-xs">${a.transcriptText || ''}</textarea>`
+                : `<div class="text-xs text-[#424245] whitespace-pre-wrap leading-relaxed">${a.transcriptText || 'Chưa có nội dung.'}</div>`}
+            </div>
+            <div class="rounded-xl bg-[#F5F5F7] p-4 space-y-2">
+              <div class="text-xs font-semibold text-[#1D1D1F]">Danh sách câu hỏi ghi âm (${(a.speakingQuestions || []).length || a.qaCount || 0} câu)</div>
+              ${state.assignEditMode
+                ? `<textarea id="assignEditSpeakingQs" rows="4" class="w-full p-2.5 rounded-lg bg-white border border-slate-300 text-xs">${(a.speakingQuestions || []).join('\n')}</textarea>`
+                : ((a.speakingQuestions && a.speakingQuestions.length > 0)
+                    ? a.speakingQuestions.map((sq, i) => `<div class="text-xs text-[#1D1D1F]"><span class="font-semibold text-[#0071E3]">Câu ${i + 1}:</span> ${sq}</div>`).join('')
+                    : '<div class="text-xs text-[#86868B]">Câu hỏi nằm trong Audio.</div>')}
+            </div>
+          </div>
+        ` : (a.type === 'Nghe & Shadowing' || a.type === 'shadowing') ? `
+          <div class="space-y-3">
+            ${(a.audioUrl || a.audioDataUrl) ? `<audio controls src="${a.audioUrl || a.audioDataUrl}" class="w-full h-10"></audio>` : ''}
+            ${(a.lines && a.lines.length > 0) ? a.lines.map((ln, i) => `<div class="p-3 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F]"><span class="font-semibold text-[#0071E3] mr-2">${i + 1}.</span>${ln.en || ln}</div>`).join('') : '<div class="text-xs text-[#86868B]">Chưa có câu Transcript.</div>'}
+          </div>
         ` : `
         <div class="space-y-4">
-          ${((a.questions && a.questions.length > 0) ? a.questions : EXAM_QUESTIONS).map((q, idx) => `
+          ${(!a.questions || a.questions.length === 0) ? '<div class="text-xs text-[#86868B]">Chưa có câu hỏi trắc nghiệm nào trong bài này.</div>' : a.questions.map((q, idx) => `
             <div class="p-4 rounded-md border border-slate-200">
               <div class="flex items-start gap-3">
                 <span class="w-6 h-6 rounded bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center shrink-0">${idx+1}</span>
@@ -1201,7 +1202,7 @@ function renderTeacher() {
         </div>
         ${sub.type === 'exam' ? `
           <div class="space-y-2.5">
-            ${EXAM_QUESTIONS.map((q, idx) => {
+            ${(sub.questionDetails || []).map((q, idx) => {
               const ua = sub.answers[q.id];
               const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
               const ok = ua && ua.toLowerCase() === q.ans.toLowerCase();
@@ -1215,7 +1216,7 @@ function renderTeacher() {
           </div>
         ` : `
           <div class="space-y-3">
-            ${(sub.lineDetails || SHADOWING_LINES.map((ln, i) => ({ id: ln.id, en: ln.en, dictText: '', dictPct: 0, dictMissed: [], speechText: '', speechPct: sub.lineScores ? (sub.lineScores[i] || 0) : 0, speechMissed: [] }))).map((d, i) => {
+            ${(sub.lineDetails || []).map((d, i) => {
               const sDiff = d.speechText ? compareWords(d.en, d.speechText) : null;
               const dDiff = d.dictText ? compareWords(d.en, d.dictText) : null;
               const bestDiff = sDiff || dDiff;
@@ -1360,7 +1361,7 @@ function saveAssignmentEdits(assignId) {
   const cEl = document.getElementById('assignEditContent');
   if (a && tEl) a.title = tEl.value.trim() || a.title;
   if (a && cEl) { a.contentText = cEl.value; const parsed = parseWordWorksheet(cEl.value); if (parsed.length > 0) a.questions = parsed; }
-  EXAM_QUESTIONS.forEach(q => {
+  (a.questions || []).forEach(q => {
     const p = document.getElementById('eq-p-' + q.id);
     if (p) q.prompt = p.value;
   });
@@ -1823,7 +1824,7 @@ function renderStudent() {
     const recs = state.speakingRecords[spAssignId] || {};
     const grades = state.speakingGrades[spAssignId] || {};
     const dictVal = state.dictQaTexts[spAssignId] || '';
-    const refTranscript = dqAssign.transcriptText || "Closing the toilet lid before flushing helps stop germs from spreading. I'll show you how to deal with your clogged toilet. First, don't keep flushing because the water might overflow.";
+    const refTranscript = dqAssign.transcriptText || "";
     const dictDiff = isLocked ? compareWords(refTranscript, dictVal) : null;
     const dqAudioSrc = dqAssign.audioDataUrl || dqAssign.audioUrl || '';
 
@@ -1925,7 +1926,7 @@ function renderStudent() {
   const mBar = document.getElementById('mobileStudentTabBar'); if (mBar) mBar.classList.add('hidden');
   if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
   bc.innerHTML = `<button type="button" onclick="state.stuPageMode='home';renderStudent();" class="hover:text-slate-900">Bài tập của tôi</button><span>/</span><span class="font-medium text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening: Clogged Toilet'}</span>`;
-  const cur = activeLines[state.shadowIdx];
+  const cur = activeLines[state.shadowIdx] || { id: 0, en: "", vi: "" };
   const dVal = state.dictationInputs[cur.id] || '';
   const dChecked = state.dictationChecked[cur.id];
 
@@ -1946,7 +1947,7 @@ function renderStudent() {
             <div class="flex items-center gap-3 text-xs text-slate-600">
               <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">←</button>
               <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
-              <button type="button" onclick="if(state.shadowIdx<${SHADOWING_LINES.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
+              <button type="button" onclick="if(state.shadowIdx<${activeLines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
             </div>
             <select onchange="state.shadowRate=parseFloat(this.value)" class="px-2 py-1 rounded border border-slate-200 text-xs bg-white">
               <option value="0.75" ${state.shadowRate===0.75?'selected':''}>0.75x</option>
@@ -2009,7 +2010,7 @@ function renderStudent() {
             <div class="flex items-center justify-center gap-6 border border-slate-200 rounded-md py-2 text-xs text-slate-600">
               <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 hover:text-slate-900">← Trước</button>
               <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
-              <button type="button" onclick="if(state.shadowIdx<${SHADOWING_LINES.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 hover:text-slate-900">Tiếp →</button>
+              <button type="button" onclick="if(state.shadowIdx<${activeLines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 hover:text-slate-900">Tiếp →</button>
             </div>
           </div>
           <div class="lg:col-span-6 flex flex-col">
@@ -2037,7 +2038,7 @@ function renderStudent() {
 
 function getActiveExamQuestions() {
   const a = ASSIGNMENTS.find(x => String(x.id) === String(state.examAssignId || state.assignId));
-  return (a && Array.isArray(a.questions) && a.questions.length > 0) ? a.questions : EXAM_QUESTIONS;
+  if (a) return Array.isArray(a.questions) ? a.questions : []; return EXAM_QUESTIONS;
 }
 function startExam(assignId) {
   if (assignId) state.examAssignId = assignId;
@@ -2210,7 +2211,7 @@ function startSpeechShadowing(lineId, expectedText) {
 
 function submitShadowingWork() {
   const activeShadowAssign = ASSIGNMENTS.find(x => String(x.id) === String(state.shadowAssignId)) || null;
-  const activeLines = (activeShadowAssign && Array.isArray(activeShadowAssign.lines) && activeShadowAssign.lines.length > 0) ? activeShadowAssign.lines : SHADOWING_LINES;
+  const activeLines = (activeShadowAssign && Array.isArray(activeShadowAssign.lines)) ? activeShadowAssign.lines : SHADOWING_LINES;
   let totalPct = 0;
   let counted = 0;
   const lineDetails = activeLines.map(ln => {
@@ -2677,6 +2678,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796047729"></script>
+<script type="module" src="./app-backend.js?v=1796048569"></script>
 </body>
 </html>
