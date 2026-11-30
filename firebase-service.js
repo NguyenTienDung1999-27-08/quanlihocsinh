@@ -1,8 +1,12 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
   getAuth,
+  setPersistence,
+  browserLocalPersistence,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
@@ -39,6 +43,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch(() => {});
 export const db = getFirestore(app);
 
 const googleProvider = new GoogleAuthProvider();
@@ -46,9 +51,28 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 const SUPER_ADMIN_EMAIL = 'nguyendungtien24@gmail.com';
 
-export function loginWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+export function checkRedirectResult() {
+  return getRedirectResult(auth);
 }
+
+export async function loginWithGoogle() {
+  const ua = navigator.userAgent || '';
+  const isWebView = /(FBAN|FBAV|Zalo|Instagram|Line|MicroMessenger|; wv\))/i.test(ua);
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  if (isWebView) {
+    throw new Error('Trình duyệt trong Zalo/Facebook chặn đăng nhập Google. Vui lòng mở bằng Chrome hoặc Safari!');
+  }
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (e) {
+    const code = e?.code || '';
+    if (code === 'auth/popup-blocked' || (isMobile && code === 'auth/popup-closed-by-user')) {
+      return await signInWithRedirect(auth, googleProvider);
+    }
+    throw e;
+  }
+}
+export const fbSignInWithGoogle = loginWithGoogle;
 
 export function loginWithEmail(email, password) {
   return signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);

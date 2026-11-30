@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796051918" />
+  <link rel="manifest" href="./manifest.json?v=1796052992" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -135,9 +135,7 @@
         <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
       </div>
 
-      <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-500">
-        Hỗ trợ: <span id="loginTeacherPhone" class="font-medium text-slate-700">0912.888.999</span>
-      </div>
+
     </div>
   </div>
 
@@ -1600,7 +1598,7 @@ function renderStudent() {
             <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
             <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
             <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Shadowing</button>
-            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép &amp; Trả lời</button>
+            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép</button>
           </div>
         </div>
         <div class="space-y-4">
@@ -1673,32 +1671,52 @@ function renderStudent() {
         </div>
       `;
     } else if (state.stuTab === 'scores') {
+      const me = STUDENTS.find(s => (s.email || '').toLowerCase() === (state.userEmail || '').toLowerCase());
+      const mySubs = (me && Array.isArray(me.subs)) ? me.subs : [];
       root.innerHTML = `
-        <h1 class="text-xl font-semibold text-slate-900 tracking-tight mb-5">Lịch sử &amp; Điểm số</h1>
-        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-3xl">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Lịch sử &amp; Điểm số</h1>
+        <div class="apple-card overflow-hidden max-w-3xl">
+          <table class="w-full text-left text-[13px]">
+            <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
               <tr><th class="px-5 py-3">Tên bài</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Điểm</th><th class="px-5 py-3">Trạng thái</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr><td class="px-5 py-3 font-medium text-slate-900">Unit 4: At the Airport</td><td class="px-5 py-3 text-slate-600">Shadowing</td><td class="px-5 py-3 font-semibold text-blue-600 tabular-nums">9.5 / 10</td><td class="px-5 py-3 text-emerald-600 font-medium">Hoàn thành</td></tr>
-              <tr><td class="px-5 py-3 font-medium text-slate-900">Trắc nghiệm Thì quá khứ</td><td class="px-5 py-3 text-slate-600">Trắc nghiệm</td><td class="px-5 py-3 font-semibold text-blue-600 tabular-nums">9.0 / 10</td><td class="px-5 py-3 text-emerald-600 font-medium">Hoàn thành</td></tr>
+            <tbody class="divide-y divide-black/[0.05]">
+              ${mySubs.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-xs text-[#86868B]">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
+                <tr class="hover:bg-[#F5F5F7]/60">
+                  <td class="px-5 py-3.5 font-semibold text-[#1D1D1F]">${sb.title || 'Bài tập'}</td>
+                  <td class="px-5 py-3.5 text-[#424245]">${sb.type || '—'}</td>
+                  <td class="px-5 py-3.5 font-semibold text-[#0071E3] tabular-nums">${sb.score || '—'}</td>
+                  <td class="px-5 py-3.5 text-emerald-600 font-medium">Đã nộp</td>
+                </tr>
+              `).join('')}
             </tbody>
           </table>
         </div>
       `;
     } else {
+      const me = STUDENTS.find(s => (s.email || '').toLowerCase() === (state.userEmail || '').toLowerCase());
+      const myClsId = state.stuClassId || (me && me.classId) || '';
+      const myCls = CLASSES.find(c => c.id === myClsId);
+      const peers = STUDENTS.filter(s => (!myClsId || s.classId === myClsId) && (Number(s.avg) > 0 || (s.subs && s.subs.length > 0)))
+        .sort((a, b) => Number(b.avg || 0) - Number(a.avg || 0));
       root.innerHTML = `
-        <h1 class="text-xl font-semibold text-slate-900 tracking-tight mb-5">Bảng xếp hạng Lớp 10A1</h1>
-        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-lg">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Bảng xếp hạng${myCls ? ' · ' + myCls.name : ''}</h1>
+        <div class="apple-card overflow-hidden max-w-lg">
+          <table class="w-full text-left text-[13px]">
+            <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
               <tr><th class="px-5 py-3">Hạng</th><th class="px-5 py-3">Học viên</th><th class="px-5 py-3 text-right">Điểm TB</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr class="bg-amber-50/60"><td class="px-5 py-3 font-semibold text-amber-900">1</td><td class="px-5 py-3 font-semibold text-amber-900">Nguyễn Minh Anh (Bạn)</td><td class="px-5 py-3 text-right font-semibold text-amber-800 tabular-nums">9.2</td></tr>
-              <tr><td class="px-5 py-3 text-slate-600">2</td><td class="px-5 py-3 font-medium text-slate-900">Vũ Ngọc Diệp</td><td class="px-5 py-3 text-right font-semibold tabular-nums">8.6</td></tr>
-              <tr><td class="px-5 py-3 text-slate-600">3</td><td class="px-5 py-3 font-medium text-slate-900">Trần Bảo Long</td><td class="px-5 py-3 text-right font-semibold tabular-nums">7.8</td></tr>
+            <tbody class="divide-y divide-black/[0.05]">
+              ${peers.length === 0 ? '<tr><td colspan="3" class="p-8 text-center text-xs text-[#86868B]">Chưa có dữ liệu xếp hạng trong lớp.</td></tr>' : peers.map((p, idx) => {
+                const isMe = (p.email || '').toLowerCase() === (state.userEmail || '').toLowerCase();
+                return `
+                  <tr class="${isMe ? 'bg-[#0071E3]/[0.07]' : 'hover:bg-[#F5F5F7]/60'}">
+                    <td class="px-5 py-3.5 font-semibold ${isMe ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums">${idx + 1}</td>
+                    <td class="px-5 py-3.5 font-semibold ${isMe ? 'text-[#0071E3]' : 'text-[#1D1D1F]'}">${p.name}${isMe ? ' (Bạn)' : ''}</td>
+                    <td class="px-5 py-3.5 text-right font-bold tabular-nums ${isMe ? 'text-[#0071E3]' : 'text-[#1D1D1F]'}">${Number(p.avg || 0).toFixed(1)}</td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -2494,7 +2512,7 @@ function buildSmartPushFormHtml(opts) {
       <div class="apple-seg flex gap-1 overflow-x-auto">
         <button id="pushTabQuiz" type="button" onclick="setPushModalMode('Trắc nghiệm')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap active">Trắc nghiệm</button>
         <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe &amp; Shadowing</button>
-        <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép &amp; Trả lời</button>
+        <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép</button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -2756,6 +2774,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796051918"></script>
+<script type="module" src="./app-backend.js?v=1796052992"></script>
 </body>
 </html>

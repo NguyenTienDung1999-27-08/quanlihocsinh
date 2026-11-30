@@ -1,5 +1,6 @@
 import {
   loginWithGoogle,
+  checkRedirectResult,
   loginWithEmail,
   registerStudentAccount,
   sendResetPassword,
@@ -154,32 +155,53 @@ function renderRegisterClassOptions() {
   }
 }
 
-function showLoggedInShell() {
+function showLoggedInShell(mode) {
   document.getElementById('authSplash')?.classList.add('hidden');
   document.getElementById('loginView')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
   const badge = document.getElementById('headerUserBadge');
   if (badge) badge.textContent = window.state.userName;
   const subRole = document.getElementById('sidebarSubRole');
-  const cls = window.CLASSES.find(c => c.id === window.state.currentStudent?.classId);
+  const cls = window.CLASSES.find(c => c.id === (window.state.stuClassId || window.state.currentStudent?.classId));
   if (subRole) {
-    subRole.textContent = window.state.userRole === 'student'
-      ? `Học viên · ${cls ? cls.name : 'Chưa xếp lớp'}`
-      : (window.state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ');
+    if (mode === 'pending') {
+      subRole.textContent = 'Tài khoản mới · Chờ xếp lớp';
+    } else {
+      subRole.textContent = window.state.userRole === 'student'
+        ? `Học viên · ${cls ? cls.name : 'Chưa xếp lớp'}`
+        : (window.state.userRole === 'admin' ? 'Quản trị viên' : 'Giáo viên phụ');
+    }
   }
 
   const btnPrev = document.getElementById('btnPreviewStudent');
+  const teacherEl = document.getElementById('teacherView');
+  const studentEl = document.getElementById('studentView');
+  const pendingEl = document.getElementById('pendingWaitView');
+  const mobileBar = document.getElementById('mobileStudentTabBar');
+  const floatContact = document.getElementById('floatingContact');
+
+  if (mode === 'pending') {
+    btnPrev?.classList.add('hidden');
+    teacherEl?.classList.add('hidden');
+    studentEl?.classList.add('hidden');
+    mobileBar?.classList.add('hidden');
+    floatContact?.classList.remove('hidden');
+    pendingEl?.classList.remove('hidden');
+    return;
+  }
+
+  pendingEl?.classList.add('hidden');
   if (window.state.userRole === 'student') {
     btnPrev?.classList.add('hidden');
-    document.getElementById('teacherView')?.classList.add('hidden');
-    document.getElementById('studentView')?.classList.remove('hidden');
-    document.getElementById('floatingContact')?.classList.remove('hidden');
+    teacherEl?.classList.add('hidden');
+    studentEl?.classList.remove('hidden');
+    floatContact?.classList.remove('hidden');
     window.renderStudent();
   } else {
-    document.getElementById('studentView')?.classList.add('hidden');
-    document.getElementById('floatingContact')?.classList.add('hidden');
+    studentEl?.classList.add('hidden');
+    floatContact?.classList.add('hidden');
     btnPrev?.classList.remove('hidden');
-    document.getElementById('teacherView')?.classList.remove('hidden');
+    teacherEl?.classList.remove('hidden');
     window.renderTeacher();
   }
 }
@@ -189,9 +211,11 @@ async function resolveUserSession(user) {
   currentAuthUser = user || null;
   if (!user) {
     window.state.userRole = null;
+    window.state.stuClassId = '';
     window.state.currentStudent = null;
     document.getElementById('authSplash')?.classList.add('hidden');
     document.getElementById('appShell')?.classList.add('hidden');
+    document.getElementById('pendingWaitView')?.classList.add('hidden');
     document.getElementById('loginView')?.classList.remove('hidden');
     try {
       const boot = await loadPublicBootstrap();
@@ -200,6 +224,11 @@ async function resolveUserSession(user) {
     } catch (_) {}
     return;
   }
+
+  // Ngay khi user tồn tại -> ẩn #loginView và hiện #appShell
+  document.getElementById('authSplash')?.classList.add('hidden');
+  document.getElementById('loginView')?.classList.add('hidden');
+  document.getElementById('appShell')?.classList.remove('hidden');
 
   const email = (user.email || '').trim().toLowerCase();
   window.state.userEmail = email;
@@ -223,7 +252,7 @@ async function resolveUserSession(user) {
         window.state.selectedLevelId = window.LEVELS[0].id;
       }
       recomputeDerivedStats();
-      showLoggedInShell();
+      showLoggedInShell('teacher');
 
       unsubscribeTeacherAll = subscribeTeacherCollections({
         onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
@@ -240,6 +269,7 @@ async function resolveUserSession(user) {
     if (stu) {
       window.state.userRole = 'student';
       window.state.userName = stu.name || user.displayName || email;
+      window.state.stuClassId = stu.classId || '';
       window.state.currentStudent = stu;
       const sData = await loadStudentPortalData(stu.classId);
       replaceArr(window.CLASSES, sData.classes);
@@ -260,12 +290,13 @@ async function resolveUserSession(user) {
         if (sb.dictationText) window.state.dictQaTexts[sb.assignmentId] = sb.dictationText;
       });
 
-      showLoggedInShell();
+      showLoggedInShell('student');
 
       unsubscribeStudentDoc = subscribeToStudentDoc(email, async (freshStu) => {
         if (!freshStu) return;
         const classChanged = freshStu.classId !== window.state.currentStudent?.classId;
         window.state.currentStudent = { ...(window.state.currentStudent || {}), ...freshStu };
+        window.state.stuClassId = freshStu.classId || '';
         window.state.userName = freshStu.name || window.state.userName;
         if (classChanged) {
           const nextData = await loadStudentPortalData(freshStu.classId);
@@ -280,24 +311,61 @@ async function resolveUserSession(user) {
       return;
     }
 
-    // Học viên mới đăng nhập nhưng chưa được xếp lớp
+    // Học viên mới tinh chưa có trong cả staff_permissions lẫn students -> chỉ hiện #pendingWaitView
     window.state.userRole = 'student';
+    window.state.stuClassId = '';
     window.state.userName = user.displayName || email;
     window.state.currentStudent = null;
     const classesList = await loadClassesList();
     replaceArr(window.CLASSES, classesList);
     replaceArr(window.ASSIGNMENTS, []);
     replaceArr(window.STUDENTS, []);
-    showLoggedInShell();
+    showLoggedInShell('pending');
+
+    const pwEmail = document.getElementById('pendingWaitEmail');
+    if (pwEmail) pwEmail.textContent = email;
+    const joinSel = document.getElementById('joinClassSelect');
+    if (joinSel) {
+      joinSel.innerHTML = classesList.length
+        ? classesList.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+        : '<option value="">Chưa có lớp học</option>';
+    }
+    const joinNameEl = document.getElementById('joinName');
+    if (joinNameEl && !joinNameEl.value.trim()) {
+      joinNameEl.value = user.displayName || '';
+    }
+
     const pending = await getPendingByEmail(email);
     if (pending) {
-      window.showToast('Tài khoản đang chờ Admin duyệt xếp lớp (' + (pending.targetClass || '') + ').');
+      const badgeEl = document.getElementById('pendingStatusBadge');
+      if (badgeEl) badgeEl.textContent = 'Đang chờ Admin duyệt';
+      if (joinNameEl && pending.name) joinNameEl.value = pending.name;
+      const joinPhoneEl = document.getElementById('joinPhone');
+      if (joinPhoneEl && pending.phone) joinPhoneEl.value = pending.phone;
+      if (joinSel && pending.targetClass) joinSel.value = pending.targetClass;
+      document.getElementById('joinSentNotice')?.classList.remove('hidden');
     }
+
+    // Tự động chuyển vào lớp ngay khi Admin bấm Duyệt
+    unsubscribeStudentDoc = subscribeToStudentDoc(email, async (approvedStu) => {
+      if (approvedStu && approvedStu.classId) {
+        await resolveUserSession(user);
+      }
+    });
   } catch (err) {
     console.error('resolveUserSession error:', err);
     window.showToast('Lỗi tải dữ liệu Firebase: ' + (err.message || err.code || err));
   }
 }
+
+checkRedirectResult().catch((err) => {
+  console.error('getRedirectResult error:', err);
+  const errEl = document.getElementById('loginError');
+  if (errEl && err?.message) {
+    errEl.textContent = 'Đăng nhập Google thất bại: ' + (err.message || err.code);
+    errEl.classList.remove('hidden');
+  }
+});
 
 onAuthChange(resolveUserSession);
 
@@ -416,10 +484,12 @@ window.handleStudentRegister = async function () {
 window.submitJoinClassRequest = async function () {
   const n = (document.getElementById('joinName')?.value || window.state.userName || '').trim();
   const p = (document.getElementById('joinPhone')?.value || '').trim();
-  const clsId = document.getElementById('joinClassSel')?.value || window.CLASSES[0]?.id || 'A1';
+  const clsId = document.getElementById('joinClassSelect')?.value || window.CLASSES[0]?.id || 'A1';
   if (!n || !p) { window.showToast('Vui lòng nhập Họ tên và SĐT/Zalo!'); return; }
   try {
     await addPendingStudent({ name: n, email: window.state.userEmail, phone: p, targetClass: clsId });
+    const badgeEl = document.getElementById('pendingStatusBadge');
+    if (badgeEl) badgeEl.textContent = 'Đang chờ Admin duyệt';
     document.getElementById('joinSentNotice')?.classList.remove('hidden');
     window.showToast('Đã gửi yêu cầu vào lớp!');
   } catch (err) {
