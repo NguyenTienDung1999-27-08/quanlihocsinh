@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796016665" />
+  <link rel="manifest" href="./manifest.json?v=1796020017" />
 
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 
@@ -348,7 +348,7 @@
 
       <main id="teacherView" class="hidden flex-1 p-6"></main>
 
-      <main id="studentView" class="hidden flex-1 p-6"></main>
+      <main id="studentView" class="hidden flex-1 p-4 sm:p-6 pb-24 md:pb-6"></main>
 
       <main id="pendingWaitView" class="hidden flex-1 p-6 flex items-center justify-center">
 
@@ -401,6 +401,42 @@
       </main>
 
     </div>
+
+    <nav id="mobileStudentTabBar" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/85 backdrop-blur-xl border-t border-black/[0.06] px-2 py-1.5 pb-[max(6px,env(safe-area-inset-bottom))] flex items-center justify-around">
+
+      <button type="button" onclick="setStudentNav('tasks')" data-mtab="tasks" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium text-[#86868B]">
+
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+
+        <span>Bài tập</span>
+
+      </button>
+
+      <button type="button" onclick="setStudentNav('scores')" data-mtab="scores" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium text-[#86868B]">
+
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+
+        <span>Điểm số</span>
+
+      </button>
+
+      <button type="button" onclick="setStudentNav('rank')" data-mtab="rank" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium text-[#86868B]">
+
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0"/></svg>
+
+        <span>Xếp hạng</span>
+
+      </button>
+
+      <button type="button" onclick="setStudentNav('profile')" data-mtab="profile" class="flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-medium text-[#86868B]">
+
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+
+        <span>Cá nhân</span>
+
+      </button>
+
+    </nav>
 
   </div>
 
@@ -483,7 +519,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796016665';
+} from './firebase-service.js?v=1796020017';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1487,6 +1523,7 @@ function setStudentNav(tabId) {
 
 function renderTeacher() {
   saveNavState();
+  document.getElementById('mobileStudentTabBar')?.classList.add('hidden');
   const root = document.getElementById('teacherView');
   const isAdm = state.userRole === 'admin';
   const vis = getVisibleClasses();
@@ -2922,42 +2959,98 @@ function renderStudent() {
     const sbEl = document.getElementById('appSidebar');
     if (sbEl) { sbEl.style.display = ''; sbEl.classList.remove('hidden'); }
     const labels = { tasks: 'Bài tập của tôi', scores: 'Lịch sử & Điểm số', rank: 'Bảng xếp hạng' };
-    bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.stuTab]}</span>`;
+    bc.innerHTML = `<span class="font-medium text-[#1D1D1F]">${labels[state.stuTab]}</span>`;
+
+    const mBar = document.getElementById('mobileStudentTabBar');
+    if (mBar) {
+      mBar.classList.remove('hidden');
+      mBar.querySelectorAll('[data-mtab]').forEach(b => {
+        const act = b.dataset.mtab === state.stuTab;
+        b.classList.toggle('text-[#0071E3]', act);
+        b.classList.toggle('font-semibold', act);
+        b.classList.toggle('text-[#86868B]', !act);
+      });
+    }
 
     if (state.stuTab === 'tasks') {
-      const activeWeek = ASSIGNMENTS[0]?.week || 'Tuần hiện tại';
+      if (!state.stuAssignFilter) state.stuAssignFilter = 'all';
+      const isShadowFn = a => (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow') || !!(a.audioUrl || a.audioFile);
+      const stuFilter = state.stuAssignFilter;
+      const renderStuItem = (a, idx) => {
+        const sh = isShadowFn(a);
+        const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
+        const maxAtt = Number(a.maxAttempts) || 3;
+        const usedAtt = sub ? (Number(sub.attemptsCount) || 1) : 0;
+        const isLocked = !!(sub && (sub.locked || usedAtt >= maxAtt));
+        const onGo = sub ? `reviewSubmittedWork('${a.id}')` : (sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`);
+        const badgeLabel = sub ? (isLocked ? 'Đã khóa' : `${sub.score}`) : (sh ? 'Luyện tập' : 'Làm bài');
+        const badgeCls = sub
+          ? (isLocked ? 'bg-black/[0.06] text-[#86868B]' : 'bg-emerald-500/10 text-emerald-700')
+          : (sh ? 'bg-purple-500/10 text-purple-700' : 'bg-[#0071E3]/10 text-[#0071E3]');
+        return `
+          <div onclick="${onGo}" class="cursor-pointer w-full text-left py-3 px-3.5 rounded-2xl bg-[#F5F5F7]/70 hover:bg-[#0071E3]/[0.07] active:scale-[0.99] transition flex items-center justify-between gap-3 min-h-[54px]">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
+                <span class="font-semibold text-[14px] text-[#1D1D1F] truncate">${escapeHtml(a.title)}</span>
+              </div>
+              <div class="text-[11px] text-[#86868B] mt-0.5 tabular-nums">Hạn: ${a.due || '—'} · ${usedAtt}/${maxAtt} lượt</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${sub && !isLocked ? `<button type="button" onclick="event.stopPropagation();${sh ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded-full bg-white text-[11px] font-medium text-[#1D1D1F] border border-black/[0.08] hover:bg-[#F2F2F7]">Làm lại</button>` : ''}
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${badgeCls}">${badgeLabel}</span>
+            </div>
+          </div>
+        `;
+      };
+
+      const weekList = [...new Set([...WEEKS_LIST, ...ASSIGNMENTS.map(a => a.week).filter(Boolean)])];
       root.innerHTML = `
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight mb-5">Bài tập ${activeWeek} · ${cls.name}</h1>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          ${ASSIGNMENTS.length === 0 ? '<div class="col-span-full bg-white rounded-lg border border-slate-200 p-8 text-center text-sm text-slate-400">Chưa có bài tập nào được giao cho lớp bạn.</div>' : ASSIGNMENTS.map(a => {
-            const isShadow = (a.type || '').toLowerCase().includes('nghe') || (a.type || '').toLowerCase().includes('shadow');
-            const sub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(a.id));
-            const maxAtt = Number(a.maxAttempts) || 3;
-            const usedAtt = sub ? (Number(sub.attemptsCount) || 1) : 0;
-            const isLocked = !!(sub && (sub.locked || usedAtt >= maxAtt));
-            const statusText = isLocked ? (usedAtt >= maxAtt && !sub?.locked ? 'Hết lượt' : 'Đã nộp - Đã khóa') : (a.open !== false ? 'Đang mở' : 'Đã đóng');
-            const statusCls = isLocked ? 'bg-slate-100 text-slate-600' : (a.open !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-400');
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Bài tập của tôi · ${escapeHtml(cls.name)}</h1>
+          <div class="apple-seg inline-flex gap-1 self-start sm:self-auto">
+            <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
+            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
+            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe &amp; Nói</button>
+          </div>
+        </div>
+        <div class="space-y-4">
+          ${ASSIGNMENTS.length === 0 ? '<div class="apple-card p-8 text-center text-sm text-[#86868B]">Chưa có bài tập nào được giao cho lớp bạn.</div>' : weekList.map(w => {
+            const wItems = ASSIGNMENTS.filter(a => a.week === w);
+            if (wItems.length === 0) return '';
+            const sessNames = [...new Set(wItems.map(a => a.sessionName || a.session || 'Buổi 1'))];
             return `
-              <div onclick="${sub ? `reviewSubmittedWork('${a.id}')` : (isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`)}" class="cursor-pointer bg-white rounded-lg border border-slate-200 p-5 hover:border-blue-500 transition flex flex-col justify-between">
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-3">
-                    <span class="px-2 py-0.5 rounded ${isShadow ? 'bg-violet-50 text-violet-700' : 'bg-amber-50 text-amber-700'} text-xs font-medium">${isShadow ? 'Nghe &amp; Shadowing' : 'Trắc nghiệm &amp; Điền từ'}</span>
-                    <span class="px-2 py-0.5 rounded text-xs font-medium ${statusCls}">${statusText}</span>
-                  </div>
-                  <h2 class="text-sm font-semibold text-slate-900">${a.title}</h2>
-                  <div class="flex flex-wrap items-center gap-2 mt-1.5 text-sm text-slate-500">
-                    <span>Hạn nộp: ${a.due || '—'}</span>
-                    <span>·</span>
-                    <span class="font-medium text-slate-700 tabular-nums">Lượt làm: ${usedAtt} / ${maxAtt}</span>
-                    ${sub ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold tabular-nums">${sub.score}</span>` : ''}
-                  </div>
+              <div class="apple-card p-4 sm:p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="text-[15px] font-semibold text-[#1D1D1F]">${escapeHtml(w)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[11px] font-medium text-[#86868B] tabular-nums">${wItems.length} bài</span>
                 </div>
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-sm font-medium">
-                  ${sub ? `
-                    <span class="text-blue-600">${isLocked ? 'Xem lại kết quả &amp; Đáp án →' : 'Xem lại bài đã làm →'}</span>
-                    ${!isLocked ? `<button type="button" onclick="event.stopPropagation();${isShadow ? `startShadowing('${a.id}')` : `startExam('${a.id}')`}" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">Làm lại</button>` : ''}
-                  ` : `<span class="text-blue-600">${isShadow ? 'Luyện tập →' : 'Vào làm bài →'}</span>`}
-                </div>
+                ${sessNames.map(sName => {
+                  const sItems = wItems.filter(a => (a.sessionName || a.session || 'Buổi 1') === sName);
+                  const qList = sItems.filter(a => !isShadowFn(a));
+                  const shList = sItems.filter(a => isShadowFn(a));
+                  return `
+                    <div class="pl-2 sm:pl-4 space-y-3">
+                      <div class="text-xs font-semibold uppercase tracking-wider text-[#86868B]">${escapeHtml(sName)}</div>
+                      ${stuFilter === 'all' ? `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div class="space-y-2">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
+                            ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
+                          </div>
+                          <div class="space-y-2">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
+                            ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
+                          </div>
+                        </div>
+                      ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          ${(stuFilter === 'quiz' ? qList : shList).length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : (stuFilter === 'quiz' ? qList : shList).map((a, i) => renderStuItem(a, i)).join('')}
+                        </div>
+                      `}
+                    </div>
+                  `;
+                }).join('')}
               </div>
             `;
           }).join('')}
@@ -2966,20 +3059,20 @@ function renderStudent() {
     } else if (state.stuTab === 'scores') {
       const mySubs = stu.subs || [];
       root.innerHTML = `
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight mb-5">Lịch sử &amp; Điểm số</h1>
-        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-3xl">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Lịch sử &amp; Điểm số</h1>
+        <div class="apple-card overflow-hidden max-w-3xl">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#86868B]">
               <tr><th class="px-5 py-3">Tên bài</th><th class="px-5 py-3">Loại</th><th class="px-5 py-3">Điểm</th><th class="px-5 py-3">Trạng thái</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
-              ${mySubs.length === 0 ? '<tr><td colspan="5" class="p-8 text-center text-slate-400">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
-                <tr onclick="reviewSubmittedWork('${sb.assignmentId}')" class="cursor-pointer hover:bg-slate-50/80 transition">
-                  <td class="px-5 py-3 font-medium text-slate-900">${sb.title}</td>
-                  <td class="px-5 py-3 text-slate-600">${sb.type === 'shadow' ? 'Shadowing' : 'Trắc nghiệm'}</td>
-                  <td class="px-5 py-3 font-semibold text-blue-600 tabular-nums">${sb.score}</td>
+            <tbody class="divide-y divide-black/[0.05]">
+              ${mySubs.length === 0 ? '<tr><td colspan="5" class="p-8 text-center text-[#86868B]">Bạn chưa nộp bài tập nào.</td></tr>' : mySubs.map(sb => `
+                <tr onclick="reviewSubmittedWork('${sb.assignmentId}')" class="cursor-pointer hover:bg-[#F5F5F7]/70 transition">
+                  <td class="px-5 py-3 font-medium text-[#1D1D1F]">${escapeHtml(sb.title)}</td>
+                  <td class="px-5 py-3 text-[#6E6E73]">${sb.type === 'shadow' ? 'Shadowing' : 'Trắc nghiệm'}</td>
+                  <td class="px-5 py-3 font-semibold text-[#0071E3] tabular-nums">${sb.score}</td>
                   <td class="px-5 py-3 text-emerald-600 font-medium">Hoàn thành</td>
-                  <td class="px-5 py-3 text-right text-blue-600 font-medium">Xem lại →</td>
+                  <td class="px-5 py-3 text-right text-[#0071E3] font-medium">Xem lại →</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -2989,20 +3082,20 @@ function renderStudent() {
     } else {
       const ranked = [...STUDENTS].sort((a, b) => (b.avg || 0) - (a.avg || 0));
       root.innerHTML = `
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight mb-5">Bảng xếp hạng ${cls.name}</h1>
-        <div class="bg-white rounded-lg border border-slate-200 overflow-hidden max-w-lg">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Bảng xếp hạng ${escapeHtml(cls.name)}</h1>
+        <div class="apple-card overflow-hidden max-w-lg">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#86868B]">
               <tr><th class="px-5 py-3">Hạng</th><th class="px-5 py-3">Học viên</th><th class="px-5 py-3 text-right">Điểm TB</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-black/[0.05]">
               ${ranked.map((s, idx) => {
                 const isMe = String(s.id) === String(stu.id);
                 return `
-                  <tr class="${isMe ? 'bg-amber-50/60' : ''}">
-                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-amber-900' : 'text-slate-600'}">${idx + 1}</td>
-                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-amber-900' : 'font-medium text-slate-900'}">${s.name}${isMe ? ' (Bạn)' : ''}</td>
-                    <td class="px-5 py-3 text-right font-semibold ${isMe ? 'text-amber-800' : ''} tabular-nums">${s.avg > 0 ? s.avg : '—'}</td>
+                  <tr class="${isMe ? 'bg-[#0071E3]/[0.06]' : ''}">
+                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-[#0071E3]' : 'text-[#6E6E73]'}">${idx + 1}</td>
+                    <td class="px-5 py-3 ${isMe ? 'font-semibold text-[#0071E3]' : 'font-medium text-[#1D1D1F]'}">${escapeHtml(s.name)}${isMe ? ' (Bạn)' : ''}</td>
+                    <td class="px-5 py-3 text-right font-semibold ${isMe ? 'text-[#0071E3]' : ''} tabular-nums">${s.avg > 0 ? s.avg : '—'}</td>
                   </tr>
                 `;
               }).join('')}
@@ -3017,6 +3110,8 @@ function renderStudent() {
   if (state.stuPageMode === 'exam') {
     const sbEl = document.getElementById('appSidebar');
     if (sbEl) sbEl.style.display = 'none';
+    const mBar = document.getElementById('mobileStudentTabBar');
+    if (mBar) mBar.classList.add('hidden');
     const assign = ASSIGNMENTS.find(a => String(a.id) === String(state.examAssignId || state.currentAssignId)) || ASSIGNMENTS[0];
     const activeQs = getActiveExamQuestions();
     const existingExamSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(assign?.id));
@@ -3076,7 +3171,7 @@ function renderStudent() {
               ${(q.opts || []).map(opt => {
                 const code = opt.charAt(0);
                 const picked = val === code;
-                return `<button type="button" ${isReadOnly ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${code}';renderStudent();" class="text-left px-3.5 py-2.5 rounded-md border text-sm transition ${picked ? 'border-blue-600 bg-blue-50 text-blue-900 font-medium' : 'border-slate-200 hover:bg-slate-50'}">${escapeHtml(opt)}</button>`;
+                return `<button type="button" ${isReadOnly ? 'disabled' : ''} onclick="state.examAnswers[${q.id}]='${code}';renderStudent();" class="text-left px-4 py-3 min-h-[46px] rounded-xl text-sm transition ${picked ? 'bg-[#0071E3]/10 text-[#0071E3] font-semibold ring-1 ring-[#0071E3]/30' : 'bg-[#F5F5F7]/70 hover:bg-[#F5F5F7] text-[#1D1D1F]'}">${escapeHtml(opt)}</button>`;
               }).join('')}
             </div>
           `}
@@ -3191,6 +3286,8 @@ function renderStudent() {
 
   const sbEl = document.getElementById('appSidebar');
   if (sbEl) { sbEl.style.display = ''; sbEl.classList.remove('hidden'); }
+  const mBar = document.getElementById('mobileStudentTabBar');
+  if (mBar) mBar.classList.add('hidden');
 
   const activeShadowAssign = ASSIGNMENTS.find(a => String(a.id) === String(state.shadowAssignId || state.currentAssignId)) || ASSIGNMENTS[0] || null;
   const existingShadowSub = (stu.subs || []).find(sb => String(sb.assignmentId) === String(activeShadowAssign?.id));
@@ -3220,13 +3317,13 @@ function renderStudent() {
         ${hasMasterAudio ? `<audio id="shadowMasterAudio" controls preload="metadata" onloadedmetadata="onShadowAudioLoaded('${shadowAudioSrc.replace(/'/g, "\\'")}', this.duration)" src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
       </div>
       ${isShadowLocked ? '<div class="mb-4 p-3 rounded-md bg-slate-100 border border-slate-200 text-sm text-slate-700">Bài tập đã nộp và đã khóa. Bạn đang ở chế độ <strong>Xem lại kết quả &amp; Đáp án</strong>.</div>' : ''}
-      <div class="flex border-b border-slate-200 mb-5">
-        <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="px-4 py-2 text-sm font-semibold border-b-2 transition ${state.shadowTab==='dictation' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Dictation</button>
-        <button type="button" onclick="state.shadowTab='transcript';renderStudent();" class="px-4 py-2 text-sm font-semibold border-b-2 transition ${state.shadowTab==='transcript' ? 'border-blue-600 text-blue-600 bg-white' : 'border-transparent text-slate-500 hover:text-slate-800'}">Full transcript</button>
+      <div class="apple-seg inline-flex gap-1 mb-5">
+        <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="apple-seg-btn px-4 py-1.5 text-xs ${state.shadowTab==='dictation' ? 'active font-semibold' : 'text-[#6E6E73] font-medium'}">Dictation</button>
+        <button type="button" onclick="state.shadowTab='transcript';renderStudent();" class="apple-seg-btn px-4 py-1.5 text-xs ${state.shadowTab==='transcript' ? 'active font-semibold' : 'text-[#6E6E73] font-medium'}">Full transcript</button>
       </div>
 
       ${state.shadowTab === 'dictation' ? `
-        <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-2xl space-y-4">
+        <div class="apple-card p-5 sm:p-6 max-w-2xl space-y-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3 text-sm text-slate-600">
               <button type="button" onclick="if(state.shadowIdx>0){state.shadowIdx--;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">←</button>
@@ -3286,7 +3383,7 @@ function renderStudent() {
           })() : ''}
         </div>
       ` : `
-        <div class="bg-white rounded-lg border border-slate-200 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="apple-card p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-6 flex flex-col justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
               <button type="button" onclick="playShadowLine(${state.shadowIdx})" class="px-3 py-1 rounded bg-slate-900 text-white text-sm font-medium">▶ Phát câu</button>
@@ -4747,7 +4844,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796016665').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796020017').catch(() => {});
 }
 </script>
 </body>
