@@ -1,11 +1,4 @@
-function pickExtension(mimeType) {
-  const m = String(mimeType || '').toLowerCase();
-  if (m.includes('mp4') || m.includes('m4a')) return 'm4a';
-  if (m.includes('ogg')) return 'ogg';
-  if (m.includes('wav')) return 'wav';
-  if (m.includes('mpeg') || m.includes('mp3')) return 'mp3';
-  return 'webm';
-}
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -18,9 +11,9 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'Thiếu cấu hình GROQ_API_KEY trên server.' });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    return res.status(500).json({ error: 'Thiếu GEMINI_API_KEY trên Vercel' });
   }
 
   try {
@@ -31,90 +24,116 @@ module.exports = async function handler(req, res) {
     }
 
     const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, '').trim();
-    const audioBuffer = Buffer.from(cleanBase64, 'base64');
-    if (!audioBuffer.length) {
+    if (!cleanBase64) {
       return res.status(400).json({ error: 'File ghi âm rỗng.' });
     }
+    const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim();
 
-    const safeMime = (mimeType || 'audio/webm').split(';')[0].trim();
-    const ext = pickExtension(safeMime);
-    const formData = new FormData();
-    formData.append('file', new Blob([audioBuffer], { type: safeMime }), `answer.${ext}`);
-    formData.append('model', 'whisper-large-v3-turbo');
-    formData.append('language', 'en');
-
-    const sttRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: formData
-    });
-    if (!sttRes.ok) {
-      const errText = await sttRes.text();
-      return res.status(sttRes.status).json({ error: `Groq Whisper error: ${errText}` });
-    }
-    const sttData = await sttRes.json();
-    const transcript = String(sttData?.text || '').trim();
-
-    if (!transcript) {
-      return res.status(200).json({
-        score: '0.0',
-        transcript: '(Không nghe rõ nội dung)',
-        feedback: 'Không nhận diện được lời nói trong bản ghi âm. Em hãy thử nói to và rõ hơn nhé.'
-      });
-    }
-
-    const systemPrompt = [
-      'Bạn là giáo viên tiếng Anh chấm bài nói (Speaking Q&A) của học viên.',
-      'Hãy chấm điểm trên thang 0 đến 10 (số thập phân 1 chữ số, ví dụ 8.5) và viết nhận xét ngắn gọn (1-2 câu) bằng tiếng Việt.',
-      'Đánh giá dựa trên mức độ trả lời đúng trọng tâm câu hỏi, ngữ pháp và từ vựng liên quan tới ngữ cảnh bài nghe.',
-      'Luôn trả về JSON hợp lệ dạng: {"score": 8.5, "feedback": "..."}'
-    ].join(' ');
-
-    const userPrompt = [
+    const prompt = [
+      'Bạn là giáo viên tiếng Anh chấm bài nói cho học sinh Việt Nam. Hãy NGHE TRỰC TIẾP file ghi âm giọng nói của học sinh đính kèm, đối chiếu với Full Sub Audio và Câu hỏi bên dưới.',
+      `Full Sub Audio: ${transcriptContext || '(Không có)'}`,
       `Câu hỏi: ${question || '(Không có)'}`,
-      `Ngữ cảnh bài nghe (Transcript): ${transcriptContext || '(Không có)'}`,
-      `Câu trả lời học viên nói được: "${transcript}"`
+      '',
+      'Quy tắc chấm công tâm:',
+      '- Nếu học sinh trả lời đúng ý chính dù sai nhẹ ngữ pháp vẫn cho điểm khá (7.0–8.5) và chỉ gợi ý chỉnh nhẹ.',
+      '- Nếu học sinh chỉ đọc lại câu hỏi, im lặng hoặc trả lời lạc đề thì chấm 0–2.0.',
+      '',
+      'Bắt buộc trả về JSON hợp lệ với đúng 6 trường sau:',
+      '{',
+      '  "score": number (thang 0 đến 10, ví dụ 8.5),',
+      '  "transcript": string (gỡ băng chính xác những gì học sinh đã nói bằng tiếng Anh),',
+      '  "contentFeedback": string (nhận xét ý đúng/thiếu so với Full Sub & câu hỏi, 1 câu tiếng Việt),',
+      '  "grammarFeedback": string (nhận xét ngữ pháp/từ vựng hoặc ghi "Ổn, chỉ cần chỉnh nhẹ...", 1 câu tiếng Việt),',
+      '  "pronunciationFeedback": string (nghe trực tiếp từ audio để nhận xét ngữ điệu lên xuống giọng, trọng âm, nối âm, chỗ ngập ngừng hoặc âm đuôi chưa rõ, 1–2 câu tiếng Việt),',
+      '  "betterSentence": string (1 câu tiếng Anh mẫu ngắn gọn, tự nhiên để học sinh đọc lại)',
+      '}'
     ].join('\n');
 
-    const chatRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: 'openai/gpt-oss-20b',
-        response_format: { type: 'json_object' },
-        temperature: 0.3,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ]
-      })
-    });
+    const payload = {
+      contents: [
+        {
+          parts: [
+            { inlineData: { mimeType: cleanMime, data: cleanBase64 } },
+            { text: prompt }
+          ]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        maxOutputTokens: 350,
+        temperature: 0.3
+      }
+    };
 
-    if (!chatRes.ok) {
-      const errText = await chatRes.text();
-      return res.status(chatRes.status).json({ error: `Groq Chat error: ${errText}` });
+    let geminiData = null;
+    let lastErrStatus = 500;
+    let lastErrText = '';
+
+    for (let i = 0; i < GEMINI_MODELS.length; i++) {
+      const model = GEMINI_MODELS[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (resp.ok) {
+        geminiData = await resp.json();
+        break;
+      }
+
+      lastErrStatus = resp.status;
+      lastErrText = await resp.text();
+      const isModelNotFound = resp.status === 404 || /not found|model/i.test(lastErrText);
+      if (!isModelNotFound || i === GEMINI_MODELS.length - 1) {
+        return res.status(lastErrStatus).json({ error: `Gemini API (${model}) lỗi: ${lastErrText}` });
+      }
     }
 
-    const chatData = await chatRes.json();
-    const rawContent = chatData?.choices?.[0]?.message?.content || '{}';
+    const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
     let parsed = {};
     try {
-      parsed = JSON.parse(rawContent);
+      parsed = JSON.parse(cleanedJson);
     } catch (_) {
-      parsed = { score: 7.0, feedback: rawContent };
+      parsed = {
+        score: 0,
+        transcript: '(Không phân tích được phản hồi)',
+        contentFeedback: rawText,
+        grammarFeedback: 'Ổn',
+        pronunciationFeedback: 'Chưa đủ dữ liệu nhận xét phát âm.',
+        betterSentence: ''
+      };
     }
 
     const numScore = Number(parsed.score);
     const clampedScore = Number.isFinite(numScore) ? Math.min(10, Math.max(0, numScore)) : 0;
     const score = clampedScore.toFixed(1);
-    const feedback = String(parsed.feedback || 'Đã chấm điểm câu trả lời.').trim();
+    const transcript = String(parsed.transcript || '(Không nghe rõ nội dung)').trim();
+    const contentFeedback = String(parsed.contentFeedback || '').trim();
+    const grammarFeedback = String(parsed.grammarFeedback || '').trim();
+    const pronunciationFeedback = String(parsed.pronunciationFeedback || '').trim();
+    const betterSentence = String(parsed.betterSentence || '').trim();
 
-    return res.status(200).json({ score, transcript, feedback });
+    const feedback = [
+      contentFeedback ? `• Ý & Nội dung: ${contentFeedback}` : '',
+      grammarFeedback ? `• Ngữ pháp: ${grammarFeedback}` : '',
+      pronunciationFeedback ? `• Phát âm & Ngữ điệu: ${pronunciationFeedback}` : '',
+      betterSentence ? `• Gợi ý nói hay hơn: ${betterSentence}` : ''
+    ].filter(Boolean).join('\n');
+
+    return res.status(200).json({
+      score,
+      transcript,
+      contentFeedback,
+      grammarFeedback,
+      pronunciationFeedback,
+      betterSentence,
+      feedback
+    });
   } catch (err) {
-    console.error('grade-speaking error:', err);
+    console.error('grade-speaking gemini error:', err);
     return res.status(500).json({ error: err?.message || 'Lỗi xử lý chấm điểm Speaking.' });
   }
 };
