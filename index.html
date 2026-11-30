@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796013362" />
+  <link rel="manifest" href="./manifest.json?v=1796015517" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -221,8 +221,8 @@
     </button>
   </div>
 
-  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
-    <div id="modalBox" class="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-slate-200"></div>
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 border border-black/[0.06] shadow-2xl"></div>
   </div>
 
   <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
@@ -264,7 +264,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796013362';
+} from './firebase-service.js?v=1796015517';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1693,7 +1693,7 @@ function renderTeacher() {
             return `
               <div class="apple-card overflow-hidden">
                 <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#FBFBFD]">
-                  <button type="button" onmouseenter="hoverWeek('${w.replace(/'/g, "\\'")}')" onmouseleave="cancelHoverWeek()" onclick="state.expandedWeeks['${w.replace(/'/g, "\\'")}']=!state.expandedWeeks['${w.replace(/'/g, "\\'")}'];renderTeacher();" class="flex items-center gap-2.5 text-[13.5px] font-semibold text-[#1D1D1F]">
+                  <button type="button" onmouseenter="hoverWeek('${w.replace(/'/g, "\\'")}')" onmouseleave="cancelHoverWeek()" onclick="toggleWeekManual('${w.replace(/'/g, "\\'")}')" class="flex items-center gap-2.5 text-[13.5px] font-semibold text-[#1D1D1F]">
                     <span class="text-[#86868B] text-xs">${open ? '▾' : '▸'}</span>
                     <span>${w}</span>
                     <span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#86868B] text-[11px] font-medium tabular-nums">${items.length}</span>
@@ -1701,7 +1701,7 @@ function renderTeacher() {
                   <button type="button" onclick="openAddSessionModal('${w.replace(/'/g, "\\'")}')" class="text-xs font-medium text-[#0071E3] hover:underline">+ Thêm buổi</button>
                 </div>
                 ${open ? `
-                  <div class="border-t border-black/[0.05] px-4 py-3 space-y-2">
+                  <div class="border-t border-black/[0.05] px-4 py-3 space-y-2.5">
                     ${sessionNames.map(sn => {
                       const sItems = items.filter(a => (a.sessionName || 'Buổi 1') === sn);
                       const wEsc = w.replace(/'/g, "\\'");
@@ -1709,9 +1709,9 @@ function renderTeacher() {
                       const sessKey = w + '::' + sn;
                       const sessOpen = !!state.expandedSessions[sessKey];
                       return `
-                        <div class="ml-5 pl-4 border-l-2 border-black/[0.07] space-y-1.5">
+                        <div class="pl-5 sm:pl-6 space-y-1.5">
                           <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
-                            <button type="button" onmouseenter="hoverSession('${wEsc}', '${snEsc}')" onmouseleave="cancelHoverSession()" onclick="const k='${wEsc}::${snEsc}';state.expandedSessions[k]=!state.expandedSessions[k];renderTeacher();" class="flex items-center gap-2 font-semibold text-[#6E6E73] hover:text-[#1D1D1F] uppercase tracking-wider transition">
+                            <button type="button" onmouseenter="hoverSession('${wEsc}', '${snEsc}')" onmouseleave="cancelHoverSession()" onclick="toggleSessionManual('${wEsc}::${snEsc}', ${sessOpen})" class="flex items-center gap-2 font-semibold text-[#6E6E73] hover:text-[#1D1D1F] uppercase tracking-wider transition">
                               <span class="text-[#86868B]">${sessOpen ? '▾' : '▸'}</span>
                               <span>${sn}</span>
                               <span class="px-1.5 py-0.5 rounded-full bg-black/[0.05] text-[#86868B] text-[10px] font-medium tabular-nums">${sItems.length}</span>
@@ -1719,7 +1719,7 @@ function renderTeacher() {
                             <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${wEsc}', '${snEsc}')" class="text-[#0071E3] hover:underline font-medium">+ Thêm bài</button>
                           </div>
                           ${sessOpen ? `
-                            <div class="ml-5 pl-4 border-l border-black/[0.06] divide-y divide-black/[0.05]">
+                            <div class="pl-5 sm:pl-7 divide-y divide-black/[0.05]">
                               ${sItems.length === 0 ? '<div class="py-2.5 px-2 text-xs text-[#86868B]">Chưa có bài tập trong buổi này.</div>' : sItems.map((a, aIdx) => {
                                 const isDel = a._draftStatus === 'deleted';
                                 const isNew = a._draftStatus === 'new';
@@ -3660,9 +3660,22 @@ function hoverClassSection(secId) {
 function cancelHoverClassSection() {
   clearTimeout(_hoverClassSecTimer);
 }
+let _manualToggleAt = 0;
+function toggleWeekManual(w) {
+  _manualToggleAt = Date.now();
+  clearTimeout(_hoverWeekTimer);
+  state.expandedWeeks[w] = !state.expandedWeeks[w];
+  renderTeacher();
+}
+function toggleSessionManual(sKey, curOpen) {
+  _manualToggleAt = Date.now();
+  clearTimeout(_hoverSessionTimer);
+  state.expandedSessions[sKey] = !curOpen;
+  renderTeacher();
+}
 let _hoverWeekTimer = null;
 function hoverWeek(w) {
-  if (state.expandedWeeks[w]) return;
+  if (Date.now() - _manualToggleAt < 650 || state.expandedWeeks[w]) return;
   clearTimeout(_hoverWeekTimer);
   _hoverWeekTimer = setTimeout(() => {
     state.expandedWeeks[w] = true;
@@ -3675,7 +3688,7 @@ function cancelHoverWeek() {
 let _hoverSessionTimer = null;
 function hoverSession(w, sn) {
   const k = w + '::' + sn;
-  if (state.expandedSessions[k]) return;
+  if (Date.now() - _manualToggleAt < 650 || state.expandedSessions[k]) return;
   clearTimeout(_hoverSessionTimer);
   _hoverSessionTimer = setTimeout(() => {
     state.expandedSessions[k] = true;
@@ -3845,40 +3858,112 @@ function confirmAddSession(weekName) {
   showToast('Đã thêm ' + sn + '!');
 }
 
+function setPushModalMode(prefix, mode) {
+  const tpEl = document.getElementById(prefix + 'Type');
+  if (tpEl) tpEl.value = mode;
+  const quizBtn = document.getElementById(prefix + 'ModeBtnQuiz');
+  const shadowBtn = document.getElementById(prefix + 'ModeBtnShadow');
+  const quizPane = document.getElementById(prefix + 'QuizPane');
+  const shadowPane = document.getElementById(prefix + 'ShadowPane');
+  const isQuiz = mode === 'Trắc nghiệm';
+  if (quizBtn) quizBtn.className = `apple-seg-btn px-3 py-2 text-xs text-center ${isQuiz ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}`;
+  if (shadowBtn) shadowBtn.className = `apple-seg-btn px-3 py-2 text-xs text-center ${!isQuiz ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}`;
+  if (quizPane) quizPane.classList.toggle('hidden', !isQuiz);
+  if (shadowPane) shadowPane.classList.toggle('hidden', isQuiz);
+}
+
+function onPushFilePick(inputEl, labelId, titleInputId) {
+  const file = inputEl?.files?.[0];
+  if (!file) return;
+  const lbl = document.getElementById(labelId);
+  if (lbl) {
+    lbl.textContent = file.name;
+    lbl.classList.add('text-[#0071E3]', 'font-semibold');
+  }
+  if (titleInputId) {
+    const titleEl = document.getElementById(titleInputId);
+    if (titleEl && !titleEl.value.trim()) {
+      titleEl.value = file.name.replace(/\.[^/.]+$/, '');
+    }
+  }
+}
+
 function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
   const defaultSession = sessionName || 'Buổi 1';
   openModal(`
-    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho ${clsId}</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <div class="space-y-3 mb-4">
-      <div class="grid grid-cols-2 gap-2.5">
-        <select id="spWeek" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
-        <select id="spType" onchange="togglePushTypeFields()" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
-          <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
-        </select>
-      </div>
-      <div class="grid grid-cols-2 gap-2.5">
-        <input id="spSession" type="text" value="${defaultSession}" placeholder="Buổi học (VD: Buổi 1)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <select id="spMaxAttempts" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="1">Giới hạn: 1 lượt</option>
-          <option value="2">Giới hạn: 2 lượt</option>
-          <option value="3" selected>Giới hạn: 3 lượt (Mặc định)</option>
-          <option value="4">Giới hạn: 4 lượt</option>
-          <option value="5">Giới hạn: 5 lượt</option>
-        </select>
-      </div>
-      <input id="spTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+    <div class="flex justify-between items-center mb-5">
       <div>
-        <label id="spDocxLabel" class="block text-sm font-medium text-slate-700 mb-1">File Word đề bài (.docx — tự đọc câu hỏi lưu lên web):</label>
-        <input id="spDocxFile" type="file" accept=".docx,.txt" class="w-full text-sm text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-slate-300 file:bg-slate-50 file:text-sm file:font-medium" />
+        <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho ${clsId}</h3>
+        <p class="text-xs text-[#86868B] mt-0.5">Chọn định dạng bài tập và tải lên nội dung</p>
       </div>
-      <div id="spAudioBox" class="hidden p-3 rounded-md bg-slate-50 border border-slate-200 space-y-2">
-        <label class="block text-sm font-medium text-slate-700">Upload file ghi âm (.mp3 / .wav / .m4a) hoặc dán link:</label>
-        <input id="spAudioFile" type="file" accept="audio/*" class="w-full text-sm text-slate-600 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border file:border-slate-300 file:bg-white file:text-sm file:font-medium" />
-        <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive (để trống = giọng đọc tự động)..." class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm bg-white" />
+      <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-base transition">×</button>
+    </div>
+
+    <div class="space-y-4 mb-6">
+      <input id="spType" type="hidden" value="Trắc nghiệm" />
+      <div class="apple-seg grid grid-cols-2 gap-1">
+        <button id="spModeBtnQuiz" type="button" onclick="setPushModalMode('sp', 'Trắc nghiệm')" class="apple-seg-btn px-3 py-2 text-xs text-center active font-semibold">📝 Trắc nghiệm &amp; Điền từ</button>
+        <button id="spModeBtnShadow" type="button" onclick="setPushModalMode('sp', 'Nghe & Shadowing')" class="apple-seg-btn px-3 py-2 text-xs text-center text-[#6E6E73] hover:text-[#1D1D1F] font-medium">🎧 Nghe &amp; Shadowing</button>
+      </div>
+
+      <input id="spTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <select id="spWeek" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
+        <input id="spSession" type="text" value="${defaultSession}" placeholder="Buổi học" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none" />
+        <select id="spMaxAttempts" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">
+          <option value="1">1 lượt làm</option>
+          <option value="2">2 lượt làm</option>
+          <option value="3" selected>3 lượt (Mặc định)</option>
+          <option value="4">4 lượt làm</option>
+          <option value="5">5 lượt làm</option>
+        </select>
+        <select id="spDuration" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">
+          <option value="15">15 phút</option>
+          <option value="30" selected>30 phút</option>
+          <option value="45">45 phút</option>
+          <option value="60">60 phút</option>
+          <option value="0">Không giới hạn</option>
+        </select>
+      </div>
+
+      <div id="spQuizPane" class="space-y-3">
+        <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-5 text-center transition">
+          <input id="spDocxFile" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spDocxName', 'spTitle')" />
+          <div class="text-xs font-semibold text-[#1D1D1F]" id="spDocxName">📄 Nhấn để chọn file Word đề bài (.docx / .txt)</div>
+          <div class="text-[11px] text-[#86868B] mt-1">Hệ thống tự động tách câu hỏi &amp; đáp án lên web</div>
+        </label>
+        <details class="rounded-2xl bg-[#F5F5F7]/70 px-4 py-2.5 text-xs">
+          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ (nếu là bài Listening)</summary>
+          <div class="pt-3 space-y-2">
+            <input id="spQuizAudioFile" type="file" accept="audio/*" class="w-full text-xs text-[#424245]" />
+            <input id="spQuizAudioLink" type="text" placeholder="Hoặc dán link MP3..." class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-white text-xs" />
+          </div>
+        </details>
+      </div>
+
+      <div id="spShadowPane" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
+            <input id="spAudioFile" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'spAudioName', 'spTitle')" />
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spAudioName">🎧 Audio mẫu (.mp3 / .wav)</div>
+            <div class="text-[11px] text-[#86868B] mt-1">Để trống = giọng đọc tự động</div>
+          </label>
+          <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
+            <input id="spShadowDocxFile" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spShadowDocxName', 'spTitle')" />
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spShadowDocxName">📄 Transcript (.docx / .txt)</div>
+            <div class="text-[11px] text-[#86868B] mt-1">Tự động tách từng câu luyện nói</div>
+          </label>
+        </div>
+        <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive..." class="w-full px-3.5 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs" />
+        <textarea id="spShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
       </div>
     </div>
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Hủy</button><button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium">Thêm vào nháp</button></div>
+
+    <div class="flex justify-end gap-2.5">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Hủy</button>
+      <button type="button" onclick="confirmSingleClassPush('${clsId}')" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition shadow-sm">Thêm vào nháp</button>
+    </div>
   `);
 }
 
@@ -3888,13 +3973,22 @@ async function confirmSingleClassPush(clsId) {
   const tp = document.getElementById('spType').value;
   const sessionName = (document.getElementById('spSession')?.value || '').trim() || 'Buổi 1';
   const maxAttempts = Number(document.getElementById('spMaxAttempts')?.value) || 3;
-  const wordInput = document.getElementById('spDocxFile')?.files?.[0];
-  const audioInput = document.getElementById('spAudioFile')?.files?.[0];
-  const audioLink = (document.getElementById('spAudioLink')?.value || '').trim();
+  const durationMin = Number(document.getElementById('spDuration')?.value) || 0;
+  const isQuiz = tp === 'Trắc nghiệm';
+  const wordInput = isQuiz
+    ? document.getElementById('spDocxFile')?.files?.[0]
+    : document.getElementById('spShadowDocxFile')?.files?.[0];
+  const audioInput = isQuiz
+    ? document.getElementById('spQuizAudioFile')?.files?.[0]
+    : document.getElementById('spAudioFile')?.files?.[0];
+  const audioLink = (isQuiz
+    ? document.getElementById('spQuizAudioLink')?.value
+    : document.getElementById('spAudioLink')?.value || '').trim();
+  const shadowTextFallback = (!isQuiz ? (document.getElementById('spShadowText')?.value || '').trim() : '');
 
   try {
     let f = '';
-    let contentText = '';
+    let contentText = shadowTextFallback;
     let audioFile = audioLink;
     if (wordInput) {
       showToast('Đang đọc file Word...');
@@ -3920,6 +4014,7 @@ async function confirmSingleClassPush(clsId) {
       week: w,
       sessionName,
       maxAttempts,
+      duration: durationMin,
       classIds: [clsId],
       type: tp,
       title: t,
@@ -3981,22 +4076,22 @@ function openMultiPushModal() {
   }
 
   const classesGroupedHtml = levelGroups.length === 0
-    ? '<div class="text-sm text-slate-400 p-3 border border-slate-200 rounded">Chưa có lớp học nào.</div>'
-    : `<div class="space-y-3 max-h-60 overflow-y-auto pr-1">
+    ? '<div class="text-xs text-[#86868B] p-4 rounded-2xl bg-[#F5F5F7]">Chưa có lớp học nào.</div>'
+    : `<div class="space-y-3 max-h-56 overflow-y-auto pr-1">
         ${levelGroups.map(g => `
-          <div class="rounded-md border border-slate-200 overflow-hidden">
-            <label class="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200 cursor-pointer">
-              <span class="flex items-center gap-2 text-sm font-semibold text-slate-800">
-                <input type="checkbox" class="mp-lv accent-blue-600" data-lv="${escapeHtml(g.id)}" onchange="toggleLevelMultiPush('${escapeHtml(g.id)}', this.checked)" checked />
+          <div class="rounded-2xl bg-[#F5F5F7]/60 border border-black/[0.05] p-3 space-y-2">
+            <label class="flex items-center justify-between gap-2 cursor-pointer">
+              <span class="flex items-center gap-2 text-xs font-semibold text-[#1D1D1F]">
+                <input type="checkbox" class="mp-lv accent-[#0071E3] rounded" data-lv="${escapeHtml(g.id)}" onchange="toggleLevelMultiPush('${escapeHtml(g.id)}', this.checked)" checked />
                 <span>${escapeHtml(g.name)}</span>
               </span>
-              <span class="text-xs font-medium text-blue-600">Chọn cả Level (${g.classes.length} lớp)</span>
+              <span class="text-[11px] font-medium text-[#0071E3]">Chọn cả Level (${g.classes.length} lớp)</span>
             </label>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 p-2.5 bg-white">
+            <div class="flex flex-wrap gap-1.5">
               ${g.classes.map(c => `
-                <label class="flex items-center gap-2 text-sm p-1.5 rounded border border-slate-200 hover:bg-slate-50 cursor-pointer">
-                  <input type="checkbox" class="mp-cls accent-blue-600" data-lv="${escapeHtml(g.id)}" value="${c.id}" onchange="syncLevelCheckbox('${escapeHtml(g.id)}')" checked />
-                  <span class="truncate">${escapeHtml(c.name)}</span>
+                <label class="cursor-pointer inline-flex items-center">
+                  <input type="checkbox" class="mp-cls peer sr-only" data-lv="${escapeHtml(g.id)}" value="${c.id}" onchange="syncLevelCheckbox('${escapeHtml(g.id)}')" checked />
+                  <span class="px-3 py-1 rounded-full text-xs font-medium border border-black/[0.08] bg-white text-[#424245] peer-checked:bg-[#0071E3] peer-checked:text-white peer-checked:border-[#0071E3] transition select-none">${escapeHtml(c.name)}</span>
                 </label>
               `).join('')}
             </div>
@@ -4005,30 +4100,78 @@ function openMultiPushModal() {
       </div>`;
 
   openModal(`
-    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Giao bài cho nhiều lớp</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <div class="space-y-3 mb-4">
-      <input id="mpTitle" type="text" placeholder="Tên bài tập..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <div class="grid grid-cols-3 gap-2">
-        <select id="mpType" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="Trắc nghiệm">Trắc nghiệm &amp; Điền từ</option>
-          <option value="Nghe & Shadowing">Nghe &amp; Shadowing</option>
-        </select>
-        <input id="mpSession" type="text" value="Buổi 1" placeholder="Buổi học..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-        <select id="mpMaxAttempts" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm bg-white">
-          <option value="1">1 lượt</option>
-          <option value="2">2 lượt</option>
+    <div class="flex justify-between items-center mb-5">
+      <div>
+        <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho nhiều lớp</h3>
+        <p class="text-xs text-[#86868B] mt-0.5">Phân phối bài tập đồng loạt theo Level hoặc từng lớp</p>
+      </div>
+      <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-base transition">×</button>
+    </div>
+
+    <div class="space-y-4 mb-6">
+      <input id="mpType" type="hidden" value="Trắc nghiệm" />
+      <div class="apple-seg grid grid-cols-2 gap-1">
+        <button id="mpModeBtnQuiz" type="button" onclick="setPushModalMode('mp', 'Trắc nghiệm')" class="apple-seg-btn px-3 py-2 text-xs text-center active font-semibold">📝 Trắc nghiệm &amp; Điền từ</button>
+        <button id="mpModeBtnShadow" type="button" onclick="setPushModalMode('mp', 'Nghe & Shadowing')" class="apple-seg-btn px-3 py-2 text-xs text-center text-[#6E6E73] hover:text-[#1D1D1F] font-medium">🎧 Nghe &amp; Shadowing</button>
+      </div>
+
+      <input id="mpTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <input id="mpSession" type="text" value="Buổi 1" placeholder="Buổi học..." class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none" />
+        <select id="mpMaxAttempts" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">
+          <option value="1">1 lượt làm</option>
+          <option value="2">2 lượt làm</option>
           <option value="3" selected>3 lượt (Mặc định)</option>
-          <option value="4">4 lượt</option>
-          <option value="5">5 lượt</option>
+          <option value="4">4 lượt làm</option>
+          <option value="5">5 lượt làm</option>
+        </select>
+        <select id="mpDuration" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">
+          <option value="15">15 phút</option>
+          <option value="30" selected>30 phút</option>
+          <option value="45">45 phút</option>
+          <option value="60">60 phút</option>
+          <option value="0">Không giới hạn</option>
         </select>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-        <label class="block"><span class="text-slate-600 block mb-1">Upload file đề (Word/PDF):</span><input id="mpWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="w-full text-sm" /></label>
-        <label class="block"><span class="text-slate-600 block mb-1">Upload audio mẫu (MP3/WAV):</span><input id="mpAudioInput" type="file" accept="audio/*" class="w-full text-sm" /></label>
+
+      <div id="mpQuizPane" class="space-y-3">
+        <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-5 text-center transition">
+          <input id="mpWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpDocxName', 'mpTitle')" />
+          <div class="text-xs font-semibold text-[#1D1D1F]" id="mpDocxName">📄 Nhấn để chọn file Word đề bài (.docx / .txt)</div>
+          <div class="text-[11px] text-[#86868B] mt-1">Hệ thống tự động tách câu hỏi &amp; đáp án lên web</div>
+        </label>
+        <details class="rounded-2xl bg-[#F5F5F7]/70 px-4 py-2.5 text-xs">
+          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ (nếu là bài Listening)</summary>
+          <div class="pt-3">
+            <input id="mpQuizAudioInput" type="file" accept="audio/*" class="w-full text-xs text-[#424245]" />
+          </div>
+        </details>
       </div>
+
+      <div id="mpShadowPane" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
+            <input id="mpAudioInput" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'mpAudioName', 'mpTitle')" />
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpAudioName">🎧 Audio mẫu (.mp3 / .wav)</div>
+            <div class="text-[11px] text-[#86868B] mt-1">Để trống = giọng đọc tự động</div>
+          </label>
+          <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
+            <input id="mpShadowWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpShadowDocxName', 'mpTitle')" />
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpShadowDocxName">📄 Transcript (.docx / .txt)</div>
+            <div class="text-[11px] text-[#86868B] mt-1">Tự động tách từng câu luyện nói</div>
+          </label>
+        </div>
+        <textarea id="mpShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
+      </div>
+
       ${classesGroupedHtml}
     </div>
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-sm font-medium">Hủy</button><button type="button" onclick="confirmMultiPush()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium">Xác nhận</button></div>
+
+    <div class="flex justify-end gap-2.5">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Hủy</button>
+      <button type="button" onclick="confirmMultiPush()" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition shadow-sm">Xác nhận giao bài</button>
+    </div>
   `);
 }
 
@@ -4037,14 +4180,21 @@ async function confirmMultiPush() {
   const tp = document.getElementById('mpType').value;
   const sessionName = (document.getElementById('mpSession')?.value || '').trim() || 'Buổi 1';
   const maxAttempts = Number(document.getElementById('mpMaxAttempts')?.value) || 3;
+  const durationMin = Number(document.getElementById('mpDuration')?.value) || 0;
   const ids = Array.from(document.querySelectorAll('.mp-cls:checked')).map(x => x.value);
   if (ids.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
-  const wordInput = document.getElementById('mpWordInput')?.files?.[0];
-  const audioInput = document.getElementById('mpAudioInput')?.files?.[0];
+  const isQuiz = tp === 'Trắc nghiệm';
+  const wordInput = isQuiz
+    ? document.getElementById('mpWordInput')?.files?.[0]
+    : document.getElementById('mpShadowWordInput')?.files?.[0];
+  const audioInput = isQuiz
+    ? document.getElementById('mpQuizAudioInput')?.files?.[0]
+    : document.getElementById('mpAudioInput')?.files?.[0];
+  const shadowTextFallback = (!isQuiz ? (document.getElementById('mpShadowText')?.value || '').trim() : '');
 
   showToast('Đang giao bài...');
   try {
-    let wordFile = 'De-bai.docx', contentText = '', audioFile = '';
+    let wordFile = isQuiz ? 'De-bai.docx' : 'Transcript.docx', contentText = shadowTextFallback, audioFile = '';
     if (wordInput) {
       const parsed = await extractDocxText(wordInput);
       wordFile = parsed.name;
@@ -4066,6 +4216,7 @@ async function confirmMultiPush() {
       week: WEEKS_LIST[0],
       sessionName,
       maxAttempts,
+      duration: durationMin,
       classIds: ids,
       type: tp,
       title: t,
@@ -4270,6 +4421,10 @@ Object.assign(window, {
   cancelHoverSession,
   hoverTier,
   cancelHoverTier,
+  toggleWeekManual,
+  toggleSessionManual,
+  setPushModalMode,
+  onPushFilePick,
   openAssignmentPage,
   openFullSubmissionPage,
   deleteAssignment,
@@ -4357,7 +4512,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796013362').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796015517').catch(() => {});
 }
 </script>
 </body>
