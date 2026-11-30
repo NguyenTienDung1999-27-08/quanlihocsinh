@@ -6,6 +6,9 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
+  updatePassword,
+  EmailAuthProvider,
+  linkWithCredential,
   sendPasswordResetEmail,
   signOut,
   onAuthStateChanged
@@ -283,6 +286,26 @@ export async function updateCurrentUserProfile(displayName, phone, isStaff, emai
       phone: cleanPhone,
       updatedAt: serverTimestamp()
     }, { merge: true });
+  }
+}
+
+export async function setOrUpdatePassword(newPassword) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Chưa đăng nhập.');
+  const hasPasswordProvider = (user.providerData || []).some(p => p.providerId === 'password');
+  if (hasPasswordProvider) {
+    await updatePassword(user, newPassword);
+    return;
+  }
+  try {
+    const cred = EmailAuthProvider.credential(user.email, newPassword);
+    await linkWithCredential(user, cred);
+  } catch (e) {
+    if (e && e.code === 'auth/provider-already-linked') {
+      await updatePassword(user, newPassword);
+    } else {
+      throw e;
+    }
   }
 }
 

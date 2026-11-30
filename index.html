@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796046846" />
+  <link rel="manifest" href="./manifest.json?v=1796047729" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -162,15 +162,15 @@
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
-      <header id="appTopHeader" class="h-14 bg-white/80 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button id="mobileMenuBtn" type="button" onclick="document.getElementById('appSidebar').classList.toggle('hidden')" class="md:hidden px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] shrink-0">☰ Menu</button>
-          <div id="topBreadcrumb" class="flex items-center gap-2 text-xs text-[#86868B] min-w-0 truncate"></div>
+      <header id="appTopHeader" class="h-15 py-2 bg-white/80 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="mobileMenuBtn" type="button" onclick="document.getElementById('appSidebar').classList.toggle('hidden')" class="md:hidden px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[13px] font-medium text-[#1D1D1F] shrink-0">☰ Menu</button>
+          <div id="topBreadcrumb" class="flex items-center gap-2 text-[14px] font-medium text-[#86868B] min-w-0 truncate"></div>
         </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-3 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Xem giao diện Học viên</button>
-          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-3 py-1.5 rounded-full hover:bg-black/[0.04] text-xs font-medium text-[#1D1D1F] transition"></button>
-          <button type="button" onclick="logout()" class="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#424245] transition">Đăng xuất</button>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-3.5 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[13.5px] font-semibold text-[#0071E3] transition">Xem giao diện Học viên</button>
+          <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-3.5 py-1.5 rounded-full hover:bg-black/[0.04] text-[13.5px] font-medium text-[#1D1D1F] transition"></button>
+          <button type="button" onclick="logout()" class="hidden sm:inline-flex px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[13.5px] font-medium text-[#424245] transition">Đăng xuất</button>
         </div>
       </header>
 
@@ -376,16 +376,14 @@ function toggleStudentPreview() {
   state.previewStudent = !state.previewStudent;
   const btn = document.getElementById('btnPreviewStudent');
   if (state.previewStudent) {
-    btn.textContent = 'Quay lại Quản lý';
-    document.getElementById('btnPreviewStudent').classList.add('hidden');
+    if (btn) btn.textContent = 'Quay lại Quản lý';
     document.getElementById('teacherView').classList.add('hidden');
     document.getElementById('studentView').classList.remove('hidden');
     state.stuPageMode = 'home'; state.stuTab = 'tasks';
     renderStudent();
   } else {
-    btn.textContent = 'Xem giao diện Học viên';
+    if (btn) btn.textContent = 'Xem giao diện Học viên';
     document.getElementById('studentView').classList.add('hidden');
-    document.getElementById('btnPreviewStudent').classList.remove('hidden');
     document.getElementById('teacherView').classList.remove('hidden');
     renderTeacher();
   }
@@ -877,16 +875,18 @@ function renderTeacher() {
                             <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}')" class="text-[11.5px] font-medium text-[#0071E3] hover:underline">+ Thêm bài</button>
                           </div>
                           ${sOpen ? (() => {
-                            const isShadow = a => a.type === 'Nghe & Shadowing' || a.type === 'shadowing' || !!(a.audioUrl || a.audioFile);
-                            const quizItems = sItems.filter(a => !isShadow(a));
-                            const shadowItems = sItems.filter(a => isShadow(a));
+                            const isDictQaT = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
+                            const isShadowT = a => !isDictQaT(a) && (a.type === 'Nghe & Shadowing' || a.type === 'shadowing' || !!(a.audioUrl || a.audioFile));
+                            const quizItems = sItems.filter(a => !isDictQaT(a) && !isShadowT(a));
+                            const shadowItems = sItems.filter(a => isShadowT(a));
+                            const dictQaItems = sItems.filter(a => isDictQaT(a));
                             const renderAssignRow = (a, idx) => `
                               <div class="hover-row py-2 px-3 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F5F5F7] transition">
                                 <div class="flex items-center gap-2 min-w-0">
                                   <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
                                   <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
                                 </div>
-                                <div class="flex items-center gap-2.5 shrink-0">
+                                <div class="flex items-center gap-2 shrink-0">
                                   <span class="text-[11px] text-[#86868B] tabular-nums">${a.done}</span>
                                   <div class="hover-actions flex items-center gap-1">
                                     <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
@@ -895,7 +895,7 @@ function renderTeacher() {
                                 </div>
                               </div>`;
                             return `
-                              <div class="pl-5 sm:pl-7 pt-1 grid grid-cols-1 md:grid-cols-2 gap-8">
+                              <div class="pl-5 sm:pl-7 pt-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
                                 <div class="space-y-1">
                                   <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Điền từ</div>
                                   ${quizItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : quizItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
@@ -903,6 +903,10 @@ function renderTeacher() {
                                 <div class="space-y-1">
                                   <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe &amp; Shadowing</div>
                                   ${shadowItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : shadowItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                                </div>
+                                <div class="space-y-1">
+                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe chép &amp; Trả lời</div>
+                                  ${dictQaItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : dictQaItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
                                 </div>
                               </div>
                             `;
@@ -1513,10 +1517,11 @@ function renderStudent() {
       root.innerHTML = `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Bài tập của tôi</h1>
-          <div class="apple-seg inline-flex gap-1 self-start sm:self-auto">
-            <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
-            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
-            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-3.5 py-1.5 text-xs ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe &amp; Nói</button>
+          <div class="apple-seg inline-flex gap-1 self-start sm:self-auto overflow-x-auto max-w-full">
+            <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
+            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
+            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Shadowing</button>
+            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép &amp; Trả lời</button>
           </div>
         </div>
         <div class="space-y-4">
@@ -1546,8 +1551,10 @@ function renderStudent() {
                         const sKey = w + '::' + sName;
                         const sOpen = state.stuExpandedSessions[sKey] !== false;
                         const sItems = wItems.filter(a => (a.session || 'Buổi 1') === sName);
-                        const qList = sItems.filter(a => !isShadowFn(a));
-                        const shList = sItems.filter(a => isShadowFn(a));
+                        const dqaList = sItems.filter(a => isDictQaFn(a));
+                        const shList = sItems.filter(a => !isDictQaFn(a) && isShadowFn(a));
+                        const qList = sItems.filter(a => !isDictQaFn(a) && !isShadowFn(a));
+                        const pickedList = stuFilter === 'quiz' ? qList : (stuFilter === 'shadow' ? shList : dqaList);
                         return `
                           <div class="pl-1 sm:pl-3 space-y-3">
                             <button type="button" onclick="state.stuExpandedSessions['${sKey}']=!${sOpen};renderStudent();" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#6E6E73] hover:text-[#1D1D1F] transition">
@@ -1556,7 +1563,7 @@ function renderStudent() {
                               <span class="font-normal text-[#86868B] tabular-nums">(${sItems.length})</span>
                             </button>
                             ${sOpen ? (stuFilter === 'all' ? `
-                              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pl-2 sm:pl-4">
+                              <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pl-2 sm:pl-4">
                                 <div class="space-y-2">
                                   <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
                                   ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
@@ -1565,10 +1572,14 @@ function renderStudent() {
                                   <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
                                   ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
                                 </div>
+                                <div class="space-y-2">
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe chép &amp; Trả lời</div>
+                                  ${dqaList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : dqaList.map((a, i) => renderStuItem(a, i)).join('')}
+                                </div>
                               </div>
                             ` : `
                               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-2 sm:pl-4">
-                                ${(stuFilter === 'quiz' ? qList : shList).map((a, i) => renderStuItem(a, i)).join('')}
+                                ${pickedList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : pickedList.map((a, i) => renderStuItem(a, i)).join('')}
                               </div>
                             `) : ''}
                           </div>
@@ -1824,7 +1835,9 @@ function renderStudent() {
               <h1 class="text-lg font-bold tracking-[-0.02em] text-[#1D1D1F]">${dqAssign.title}</h1>
               <div class="text-xs text-[#86868B] mt-0.5">${isLocked ? 'Đã nộp và khóa bài' : 'Nghe Audio → Chép chính tả & Ghi âm trả lời (tối đa 1 phút/câu)'}</div>
             </div>
-            ${!isLocked
+            ${state.speakingGrading
+              ? `<span class="px-4 py-2 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full border-2 border-[#0071E3] border-t-transparent animate-spin"></span><span>${state.speakingGrading}</span></span>`
+              : !isLocked
               ? `<button type="button" onclick="submitSpeakingQA('${spAssignId}', ${spQs.length})" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Nộp bài &amp; Chấm điểm</button>`
               : (() => {
                   const spScores = spQs.map((_, i) => parseFloat((grades[i] && grades[i].score) || 0));
@@ -2347,6 +2360,7 @@ function openProfileModal() {
       <div><label class="block text-xs font-medium text-slate-600 mb-1">Gmail (không đổi)</label><input type="text" disabled value="${state.userEmail}" class="w-full px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-500" /></div>
       <div><label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên hiển thị *</label><input id="profName" type="text" value="${state.userName}" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
       <div><label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo</label><input id="profPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Đặt / Đổi mật khẩu đăng nhập (tùy chọn)</label><input id="profNewPass" type="password" placeholder="Nhập mật khẩu mới (≥6 ký tự)..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
     </div>
     <div class="flex items-center justify-between gap-2 pt-2"><button type="button" onclick="closeModal();logout();" class="px-3.5 py-2 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Đăng xuất</button><div class="flex gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium">Đóng</button><button type="button" onclick="saveProfile()" class="px-4 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu</button></div></div>
   `);
@@ -2663,6 +2677,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796046846"></script>
+<script type="module" src="./app-backend.js?v=1796047729"></script>
 </body>
 </html>

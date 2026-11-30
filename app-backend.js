@@ -16,6 +16,7 @@ import {
   loadStudentPortalData,
   saveSettings,
   updateCurrentUserProfile,
+  setOrUpdatePassword,
   upsertStaffPermission,
   deleteStaffPermission,
   createLevel,
@@ -306,6 +307,9 @@ window.handleGoogleLogin = async function () {
   try {
     await loginWithGoogle();
   } catch (e) {
+    if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) {
+      return;
+    }
     if (err) {
       err.textContent = 'Đăng nhập Google thất bại: ' + (e.message || e.code);
       err.classList.remove('hidden');
@@ -327,14 +331,33 @@ window.handleLogin = async function () {
   } catch (e) {
     console.error('handleLogin error:', e);
     if (err) {
-      const code = e?.code ? `${e.code}: ` : '';
       if (e && (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found')) {
-        err.textContent = `${code}Email hoặc mật khẩu không đúng (nếu trước đó bạn đăng nhập bằng Google, hãy bấm 'Quên mật khẩu?' để đặt mật khẩu hoặc dùng nút Google).`;
+        err.textContent = 'Gmail hoặc mật khẩu chưa đúng. Nếu trước đây bạn dùng Google, hãy bấm Đăng nhập bằng Google hoặc vào Quên mật khẩu để tạo mật khẩu.';
       } else {
+        const code = e?.code ? `${e.code}: ` : '';
         err.textContent = `${code}${e?.message || 'Đăng nhập thất bại.'}`;
       }
       err.classList.remove('hidden');
     }
+  }
+};
+
+window.toggleStudentPreview = function () {
+  window.state.previewStudent = !window.state.previewStudent;
+  const btn = document.getElementById('btnPreviewStudent');
+  if (btn) btn.classList.remove('hidden');
+  if (window.state.previewStudent) {
+    if (btn) btn.textContent = 'Quay lại Quản lý';
+    document.getElementById('teacherView')?.classList.add('hidden');
+    document.getElementById('studentView')?.classList.remove('hidden');
+    window.state.stuPageMode = 'home';
+    window.state.stuTab = 'tasks';
+    window.renderStudent();
+  } else {
+    if (btn) btn.textContent = 'Xem giao diện Học viên';
+    document.getElementById('studentView')?.classList.add('hidden');
+    document.getElementById('teacherView')?.classList.remove('hidden');
+    window.renderTeacher();
   }
 };
 
@@ -412,10 +435,18 @@ window.logout = async function () {
 window.saveProfile = async function () {
   const n = (document.getElementById('profName')?.value || '').trim();
   const p = (document.getElementById('profPhone')?.value || '').trim();
+  const newPass = (document.getElementById('profNewPass')?.value || '').trim();
   if (!n) { window.showToast('Tên không được để trống!'); return; }
+  if (newPass && newPass.length < 6) {
+    window.showToast('Mật khẩu mới phải có ít nhất 6 ký tự!');
+    return;
+  }
   const isStaff = window.state.userRole === 'admin' || window.state.userRole === 'coteacher';
   try {
     await updateCurrentUserProfile(n, p, isStaff, window.state.userEmail);
+    if (newPass.length >= 6) {
+      await setOrUpdatePassword(newPass);
+    }
     window.state.userName = n;
     window.state.userPhone = p;
     if (window.state.currentStudent) {
@@ -425,7 +456,7 @@ window.saveProfile = async function () {
     const badge = document.getElementById('headerUserBadge');
     if (badge) badge.textContent = n;
     window.closeModal();
-    window.showToast('Đã cập nhật thông tin cá nhân!');
+    window.showToast(newPass.length >= 6 ? 'Đã cập nhật hồ sơ & mật khẩu mới!' : 'Đã cập nhật thông tin cá nhân!');
   } catch (err) {
     window.showToast('Lỗi cập nhật hồ sơ: ' + (err.message || err.code));
   }
@@ -830,45 +861,56 @@ window.submitSpeakingQA = async function (assignId, qLen) {
   if (!window.state.speakingSubmitted) window.state.speakingSubmitted = {};
   if (!window.state.speakingGrades) window.state.speakingGrades = {};
   window.state.speakingGrades[assignId] = {};
-
-  window.showToast('Đang gửi ghi âm tới AI Groq để chấm điểm...');
+  window.state.speakingGrading = 'Đang chấm bài (khoảng 5–10 giây)...';
+  window.renderStudent();
 
   try {
-    let sumScore = 0;
-    for (let i = 0; i < qLen; i++) {
-      const rec = recs[i];
-      if (!rec || !rec.blob) {
-        window.state.speakingGrades[assignId][i] = {
-          score: '0.0',
-          transcript: '(Chưa ghi âm)',
-          feedback: 'Chưa có câu trả lời cho câu hỏi này.'
+    const results = await Promise.all(
+      Array.from({ length: qLen }, async (_, i) => {
+        const rec = recs[i];
+        if (!rec || !rec.blob) {
+          return {
+            idx: i,
+            grade: {
+              score: '0.0',
+              transcript: '(Chưa ghi âm)',
+              feedback: 'Chưa có câu trả lời cho câu hỏi này.'
+            }
+          };
+        }
+        const audioBase64 = await blobToBase64(rec.blob);
+        const resp = await fetch('/api/grade-speaking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioBase64,
+            mimeType: rec.blob.type || 'audio/webm',
+            question: spQs[i],
+            transcriptContext
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data?.error || ('HTTP ' + resp.status));
+        }
+        const sc = Number(data.score);
+        const safeScore = Number.isFinite(sc) ? Math.min(10, Math.max(0, sc)).toFixed(1) : '0.0';
+        return {
+          idx: i,
+          grade: {
+            score: safeScore,
+            transcript: data.transcript || '(Không có nội dung)',
+            feedback: data.feedback || ''
+          }
         };
-        continue;
-      }
-      const audioBase64 = await blobToBase64(rec.blob);
-      const resp = await fetch('/api/grade-speaking', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audioBase64,
-          mimeType: rec.blob.type || 'audio/webm',
-          question: spQs[i],
-          transcriptContext
-        })
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data?.error || ('HTTP ' + resp.status));
-      }
-      const sc = Number(data.score);
-      const safeScore = Number.isFinite(sc) ? Math.min(10, Math.max(0, sc)).toFixed(1) : '0.0';
-      sumScore += parseFloat(safeScore);
-      window.state.speakingGrades[assignId][i] = {
-        score: safeScore,
-        transcript: data.transcript || '(Không có nội dung)',
-        feedback: data.feedback || ''
-      };
-    }
+      })
+    );
+
+    let sumScore = 0;
+    results.forEach(({ idx, grade }) => {
+      window.state.speakingGrades[assignId][idx] = grade;
+      sumScore += parseFloat(grade.score);
+    });
 
     const avgScore = (sumScore / Math.max(1, qLen)).toFixed(1);
     window.state.speakingSubmitted[assignId] = true;
@@ -896,10 +938,13 @@ window.submitSpeakingQA = async function (assignId, qLen) {
       recomputeDerivedStats();
     }
 
+    window.state.speakingGrading = '';
     window.renderStudent();
     window.showToast(`Đã chấm xong (${avgScore}/10) và khóa bài thành công!`);
   } catch (err) {
     console.error('submitSpeakingQA error:', err);
+    window.state.speakingGrading = '';
+    window.renderStudent();
     window.showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
   }
 };
