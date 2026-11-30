@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796022558" />
+  <link rel="manifest" href="./manifest.json?v=1796023554" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -267,7 +267,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796022558';
+} from './firebase-service.js?v=1796023554';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1108,7 +1108,6 @@ async function resolveUserSession(user) {
       return;
     }
 
-    // Not in staff_permissions and not yet assigned in students/{email} -> #pendingWaitView + #joinClassSelect + onSnapshot
     const waitView = document.getElementById('pendingWaitView');
     if (waitView) {
       splash?.classList.add('hidden');
@@ -2761,45 +2760,68 @@ function renderStudent() {
           </div>
         </div>
         <div class="space-y-4">
-          ${ASSIGNMENTS.length === 0 ? '<div class="apple-card p-8 text-center text-sm text-[#86868B]">Chưa có bài tập nào được giao cho lớp bạn.</div>' : weekList.map(w => {
-            const wItems = ASSIGNMENTS.filter(a => a.week === w);
-            if (wItems.length === 0) return '';
-            const sessNames = [...new Set(wItems.map(a => a.sessionName || a.session || 'Buổi 1'))];
-            return `
-              <div class="apple-card p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between">
-                  <span class="text-[15px] font-semibold text-[#1D1D1F]">${escapeHtml(w)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[11px] font-medium text-[#86868B] tabular-nums">${wItems.length} bài</span>
-                </div>
-                ${sessNames.map(sName => {
-                  const sItems = wItems.filter(a => (a.sessionName || a.session || 'Buổi 1') === sName);
-                  const qList = sItems.filter(a => !isShadowFn(a));
-                  const shList = sItems.filter(a => isShadowFn(a));
-                  return `
-                    <div class="pl-2 sm:pl-4 space-y-3">
-                      <div class="text-xs font-semibold uppercase tracking-wider text-[#86868B]">${escapeHtml(sName)}</div>
-                      ${stuFilter === 'all' ? `
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div class="space-y-2">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
-                            ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
+          ${ASSIGNMENTS.length === 0 ? '<div class="apple-card p-8 text-center text-sm text-[#86868B]">Chưa có bài tập nào được giao cho lớp bạn.</div>' : (() => {
+            if (!state.stuExpandedWeeks) {
+              state.stuExpandedWeeks = {};
+              if (weekList[0]) state.stuExpandedWeeks[weekList[0]] = true;
+            }
+            if (!state.stuExpandedSessions) state.stuExpandedSessions = {};
+            return weekList.map(w => {
+              const wItems = ASSIGNMENTS.filter(a => a.week === w);
+              if (wItems.length === 0) return '';
+              const wOpen = !!state.stuExpandedWeeks[w];
+              const wEsc = w.replace(/'/g, "\\'");
+              const sessNames = [...new Set(wItems.map(a => a.sessionName || a.session || 'Buổi 1'))];
+              return `
+                <div class="apple-card overflow-hidden">
+                  <button type="button" onclick="state.stuExpandedWeeks['${wEsc}']=!state.stuExpandedWeeks['${wEsc}'];renderStudent();" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between bg-[#FBFBFD] hover:bg-[#F5F5F7]/70 transition text-left">
+                    <span class="flex items-center gap-2.5 text-[15px] font-semibold text-[#1D1D1F]">
+                      <span class="text-xs text-[#86868B] w-3">${wOpen ? '▾' : '▸'}</span>
+                      <span>${escapeHtml(w)}</span>
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[11px] font-medium text-[#86868B] tabular-nums">${wItems.length} bài</span>
+                  </button>
+                  ${wOpen ? `
+                    <div class="border-t border-black/[0.05] p-4 sm:p-5 space-y-4">
+                      ${sessNames.map(sName => {
+                        const sKey = w + '::' + sName;
+                        const sKeyEsc = sKey.replace(/'/g, "\\'");
+                        const sOpen = state.stuExpandedSessions[sKey] !== false;
+                        const sItems = wItems.filter(a => (a.sessionName || a.session || 'Buổi 1') === sName);
+                        const qList = sItems.filter(a => !isShadowFn(a));
+                        const shList = sItems.filter(a => isShadowFn(a));
+                        return `
+                          <div class="pl-1 sm:pl-3 space-y-3">
+                            <button type="button" onclick="state.stuExpandedSessions['${sKeyEsc}']=!${sOpen};renderStudent();" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#6E6E73] hover:text-[#1D1D1F] transition">
+                              <span class="text-[10px]">${sOpen ? '▾' : '▸'}</span>
+                              <span>${escapeHtml(sName)}</span>
+                              <span class="font-normal text-[#86868B] tabular-nums">(${sItems.length})</span>
+                            </button>
+                            ${sOpen ? (stuFilter === 'all' ? `
+                              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pl-2 sm:pl-4">
+                                <div class="space-y-2">
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
+                                  ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
+                                </div>
+                                <div class="space-y-2">
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
+                                  ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
+                                </div>
+                              </div>
+                            ` : `
+                              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-2 sm:pl-4">
+                                ${(stuFilter === 'quiz' ? qList : shList).length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : (stuFilter === 'quiz' ? qList : shList).map((a, i) => renderStuItem(a, i)).join('')}
+                              </div>
+                            `) : ''}
                           </div>
-                          <div class="space-y-2">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
-                            ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
-                          </div>
-                        </div>
-                      ` : `
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          ${(stuFilter === 'quiz' ? qList : shList).length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : (stuFilter === 'quiz' ? qList : shList).map((a, i) => renderStuItem(a, i)).join('')}
-                        </div>
-                      `}
+                        `;
+                      }).join('')}
                     </div>
-                  `;
-                }).join('')}
-              </div>
-            `;
-          }).join('')}
+                  ` : ''}
+                </div>
+              `;
+            }).join('');
+          })()}
         </div>
       `;
     } else if (state.stuTab === 'scores') {
@@ -4486,7 +4508,6 @@ document.getElementById('tabAuthReg').addEventListener('click', () => {
 });
 document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'modalBackdrop') closeModal(); });
 
-// Expose handlers globally for inline HTML event attributes
 Object.assign(window, {
   state,
   TEACHER_CONTACT,
@@ -4606,7 +4627,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796022558').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796023554').catch(() => {});
 }
 </script>
 </body>
