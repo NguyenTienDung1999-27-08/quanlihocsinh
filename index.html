@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796012605" />
+  <link rel="manifest" href="./manifest.json?v=1796013362" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -264,7 +264,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796012605';
+} from './firebase-service.js?v=1796013362';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -338,6 +338,7 @@ let state = {
   classId: '',
   classSection: null,
   expandedWeeks: {},
+  expandedSessions: {},
   customWeekSessions: {},
   draftQueue: [],
   draftHistory: [],
@@ -1692,48 +1693,59 @@ function renderTeacher() {
             return `
               <div class="apple-card overflow-hidden">
                 <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#FBFBFD]">
-                  <button type="button" onclick="state.expandedWeeks['${w}']=!state.expandedWeeks['${w}'];renderTeacher();" class="flex items-center gap-2.5 text-[13.5px] font-semibold text-[#1D1D1F]">
+                  <button type="button" onmouseenter="hoverWeek('${w.replace(/'/g, "\\'")}')" onmouseleave="cancelHoverWeek()" onclick="state.expandedWeeks['${w.replace(/'/g, "\\'")}']=!state.expandedWeeks['${w.replace(/'/g, "\\'")}'];renderTeacher();" class="flex items-center gap-2.5 text-[13.5px] font-semibold text-[#1D1D1F]">
                     <span class="text-[#86868B] text-xs">${open ? '▾' : '▸'}</span>
                     <span>${w}</span>
                     <span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#86868B] text-[11px] font-medium tabular-nums">${items.length}</span>
                   </button>
-                  <button type="button" onclick="openAddSessionModal('${w}')" class="text-xs font-medium text-[#0071E3] hover:underline">+ Thêm buổi</button>
+                  <button type="button" onclick="openAddSessionModal('${w.replace(/'/g, "\\'")}')" class="text-xs font-medium text-[#0071E3] hover:underline">+ Thêm buổi</button>
                 </div>
                 ${open ? `
-                  <div class="border-t border-black/[0.05] divide-y divide-black/[0.05]">
+                  <div class="border-t border-black/[0.05] px-4 py-3 space-y-2">
                     ${sessionNames.map(sn => {
                       const sItems = items.filter(a => (a.sessionName || 'Buổi 1') === sn);
+                      const wEsc = w.replace(/'/g, "\\'");
+                      const snEsc = sn.replace(/'/g, "\\'");
+                      const sessKey = w + '::' + sn;
+                      const sessOpen = !!state.expandedSessions[sessKey];
                       return `
-                        <div>
-                          <div class="px-5 py-2 bg-[#F5F5F7]/50 flex items-center justify-between text-xs">
-                            <span class="font-semibold text-[#86868B] uppercase tracking-wider">${sn}</span>
-                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}', '${sn}')" class="text-[#0071E3] hover:underline font-medium">+ Thêm bài</button>
+                        <div class="ml-5 pl-4 border-l-2 border-black/[0.07] space-y-1.5">
+                          <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+                            <button type="button" onmouseenter="hoverSession('${wEsc}', '${snEsc}')" onmouseleave="cancelHoverSession()" onclick="const k='${wEsc}::${snEsc}';state.expandedSessions[k]=!state.expandedSessions[k];renderTeacher();" class="flex items-center gap-2 font-semibold text-[#6E6E73] hover:text-[#1D1D1F] uppercase tracking-wider transition">
+                              <span class="text-[#86868B]">${sessOpen ? '▾' : '▸'}</span>
+                              <span>${sn}</span>
+                              <span class="px-1.5 py-0.5 rounded-full bg-black/[0.05] text-[#86868B] text-[10px] font-medium tabular-nums">${sItems.length}</span>
+                            </button>
+                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${wEsc}', '${snEsc}')" class="text-[#0071E3] hover:underline font-medium">+ Thêm bài</button>
                           </div>
-                          <div class="divide-y divide-black/[0.05]">
-                            ${sItems.length === 0 ? '<div class="px-5 py-3.5 text-xs text-[#86868B]">Chưa có bài tập trong buổi này.</div>' : sItems.map(a => {
-                              const isDel = a._draftStatus === 'deleted';
-                              const isNew = a._draftStatus === 'new';
-                              const isEd = a._draftStatus === 'edited';
-                              return `
-                                <div class="hover-row px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 ${isDel ? 'bg-rose-50/70' : 'hover:bg-[#F5F5F7]/60'} transition">
-                                  <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-                                    <span class="font-medium text-[13.5px] ${isDel ? 'line-through text-rose-700' : 'text-[#1D1D1F]'}">${a.title}</span>
-                                    ${isNew ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">Mới (Chưa lưu)</span>' : ''}
-                                    ${isEd ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[11px] font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
-                                    ${isDel ? '<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">Chờ xóa</span>' : ''}
-                                    ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/[0.08] text-[#0071E3] text-[11px] font-medium hover:bg-[#0071E3]/15 transition">File Word</button>` : ''}
-                                    ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] font-medium hover:bg-purple-500/15 transition">Audio MP3</a>` : ''}
+                          ${sessOpen ? `
+                            <div class="ml-5 pl-4 border-l border-black/[0.06] divide-y divide-black/[0.05]">
+                              ${sItems.length === 0 ? '<div class="py-2.5 px-2 text-xs text-[#86868B]">Chưa có bài tập trong buổi này.</div>' : sItems.map((a, aIdx) => {
+                                const isDel = a._draftStatus === 'deleted';
+                                const isNew = a._draftStatus === 'new';
+                                const isEd = a._draftStatus === 'edited';
+                                return `
+                                  <div class="hover-row px-3 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-3 ${isDel ? 'bg-rose-50/70' : 'hover:bg-[#F5F5F7]/70'} transition">
+                                    <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                                      <span class="text-xs font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${aIdx + 1}:</span>
+                                      <span class="font-medium text-[13.5px] ${isDel ? 'line-through text-rose-700' : 'text-[#1D1D1F]'}">${a.title}</span>
+                                      ${isNew ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">Mới (Chưa lưu)</span>' : ''}
+                                      ${isEd ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 text-[11px] font-semibold">Đã sửa (Chưa lưu)</span>' : ''}
+                                      ${isDel ? '<span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">Chờ xóa</span>' : ''}
+                                      ${(a.wordFile || a.contentText) ? `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/[0.08] text-[#0071E3] text-[11px] font-medium hover:bg-[#0071E3]/15 transition">Word</button>` : ''}
+                                      ${a.audioFile ? `<a href="${a.audioFile}" target="_blank" class="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] font-medium hover:bg-purple-500/15 transition">Audio MP3</a>` : ''}
+                                    </div>
+                                    <div class="hover-actions flex items-center gap-2 shrink-0">
+                                      ${isDel
+                                        ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Khôi phục</button>`
+                                        : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Xem / Sửa</button>
+                                           <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa</button>`}
+                                    </div>
                                   </div>
-                                  <div class="hover-actions flex items-center gap-2 shrink-0">
-                                    ${isDel
-                                      ? `<button type="button" onclick="restoreDeletedDraft('${a.id}')" class="px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-medium text-[#0071E3] transition">Khôi phục</button>`
-                                      : `<button type="button" onclick="openAssignmentPage('${a.id}')" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Xem / Sửa</button>
-                                         <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa</button>`}
-                                  </div>
-                                </div>
-                              `;
-                            }).join('')}
-                          </div>
+                                `;
+                              }).join('')}
+                            </div>
+                          ` : ''}
                         </div>
                       `;
                     }).join('')}
@@ -1875,7 +1887,7 @@ function renderTeacher() {
               ${tiers.map(t => {
                 const active = state.tierFilter === t.id;
                 return `
-                  <button type="button" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-[13px] transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3] font-semibold' : 'hover:bg-black/[0.035] text-[#1D1D1F] font-medium'}">
+                  <button type="button" onmouseenter="hoverTier('${t.id}')" onmouseleave="cancelHoverTier()" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-[13px] transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3] font-semibold' : 'hover:bg-black/[0.035] text-[#1D1D1F] font-medium'}">
                     <span class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
                     <span class="tabular-nums ${active ? 'text-[#0071E3]' : 'text-[#86868B]'}">${t.count}</span>
                   </button>
@@ -1977,7 +1989,7 @@ function renderTeacher() {
           ].map(m => {
             const active = state.classSection === m.id;
             return `
-              <button type="button" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="apple-seg-btn px-4 py-2.5 text-left flex items-center justify-between text-[13px] ${active ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
+              <button type="button" onmouseenter="hoverClassSection('${m.id}')" onmouseleave="cancelHoverClassSection()" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="apple-seg-btn px-4 py-2.5 text-left flex items-center justify-between text-[13px] ${active ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
                 <span class="whitespace-nowrap">${m.label}</span>
                 <span class="text-[11px] ${active ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums whitespace-nowrap">${m.count}</span>
               </button>
@@ -3634,6 +3646,58 @@ function hoverLevel(lvId) {
 function cancelHoverLevel() {
   clearTimeout(_hoverLvTimer);
 }
+let _hoverClassSecTimer = null;
+function hoverClassSection(secId) {
+  if (state.classSection === secId) return;
+  clearTimeout(_hoverClassSecTimer);
+  _hoverClassSecTimer = setTimeout(() => {
+    state.classSection = secId;
+    state.tierFilter = null;
+    state.selectedStudentId = null;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverClassSection() {
+  clearTimeout(_hoverClassSecTimer);
+}
+let _hoverWeekTimer = null;
+function hoverWeek(w) {
+  if (state.expandedWeeks[w]) return;
+  clearTimeout(_hoverWeekTimer);
+  _hoverWeekTimer = setTimeout(() => {
+    state.expandedWeeks[w] = true;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverWeek() {
+  clearTimeout(_hoverWeekTimer);
+}
+let _hoverSessionTimer = null;
+function hoverSession(w, sn) {
+  const k = w + '::' + sn;
+  if (state.expandedSessions[k]) return;
+  clearTimeout(_hoverSessionTimer);
+  _hoverSessionTimer = setTimeout(() => {
+    state.expandedSessions[k] = true;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverSession() {
+  clearTimeout(_hoverSessionTimer);
+}
+let _hoverTierTimer = null;
+function hoverTier(tierId) {
+  if (state.tierFilter === tierId) return;
+  clearTimeout(_hoverTierTimer);
+  _hoverTierTimer = setTimeout(() => {
+    state.tierFilter = tierId;
+    state.selectedStudentId = null;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverTier() {
+  clearTimeout(_hoverTierTimer);
+}
 function openAssignmentPage(id) { state.assignId = id; state.assignEditMode = false; state.page = 'assignment'; renderTeacher(); }
 function openFullSubmissionPage(stuId, subId) { state.selectedStudentId = stuId; state.selectedSubId = subId; state.page = 'submission'; renderTeacher(); }
 
@@ -4198,6 +4262,14 @@ Object.assign(window, {
   openClassFromMonitor,
   hoverLevel,
   cancelHoverLevel,
+  hoverClassSection,
+  cancelHoverClassSection,
+  hoverWeek,
+  cancelHoverWeek,
+  hoverSession,
+  cancelHoverSession,
+  hoverTier,
+  cancelHoverTier,
   openAssignmentPage,
   openFullSubmissionPage,
   deleteAssignment,
@@ -4285,7 +4357,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796012605').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796013362').catch(() => {});
 }
 </script>
 </body>
