@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796027580" />
+  <link rel="manifest" href="./manifest.json?v=1796028501" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -253,6 +253,7 @@ import {
   deleteStaffPermission,
   createLevel,
   createClass,
+  updateClass,
   deleteClass,
   addStudent,
   deleteStudent,
@@ -267,7 +268,7 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary
-} from './firebase-service.js?v=1796027580';
+} from './firebase-service.js?v=1796028501';
 
 const TODAY = new Date();
 const DAY_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -1585,7 +1586,7 @@ function renderTeacher() {
 
       <div class="flex flex-col lg:flex-row gap-7 items-start">
         <div class="w-full lg:w-72 shrink-0">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách Level (Rê chuột để xem lớp)</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách Level</div>
           <div class="apple-card p-1.5 space-y-1">
             ${pagedLevels.length === 0 ? '<div class="p-4 text-xs text-[#86868B]">Chưa có Level nào.</div>' : pagedLevels.map(lv => {
               const cnt = vis.filter(c => c.levelId === lv.id).length;
@@ -1984,7 +1985,7 @@ function renderTeacher() {
           <span class="text-xs font-medium text-[#86868B] tabular-nums whitespace-nowrap">${cls.students} học viên · ${(cls.days || []).join(', ')} (${cls.time || ''})</span>
         </div>
         <div class="flex items-center gap-2">
-          ${isAdm ? `<button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa lớp</button>` : ''}
+          ${isAdm ? `<button type="button" onclick="openEditClassModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Đổi tên / Sửa lớp</button><button type="button" onclick="openDeleteClassModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-medium text-[#FF3B30] transition">Xóa lớp</button>` : ''}
           <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${WEEKS_LIST[0]}')" class="px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-medium transition shadow-sm">+ Giao bài</button>
         </div>
       </div>
@@ -4453,12 +4454,11 @@ function onPushFilePick(inputEl, labelId, titleInputId) {
 
 function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
   const defaultSession = sessionName || 'Buổi 1';
+  const clsObj = CLASSES.find(c => String(c.id) === String(clsId));
+  const clsDisplayName = clsObj ? clsObj.name : clsId;
   openModal(`
     <div class="flex justify-between items-center mb-5">
-      <div>
-        <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho ${clsId}</h3>
-        <p class="text-xs text-[#86868B] mt-0.5">Chọn định dạng bài tập và tải lên nội dung</p>
-      </div>
+      <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho ${escapeHtml(clsDisplayName)}</h3>
       <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-base transition">×</button>
     </div>
 
@@ -4470,7 +4470,7 @@ function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
         <button id="spModeBtnDictQa" type="button" onclick="setPushModalMode('sp', 'Nghe chép & Trả lời')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe chép &amp; Trả lời</button>
       </div>
 
-      <input id="spTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
+      <input id="spTitle" type="text" placeholder="Tên bài tập" class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <select id="spWeek" class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekName?'selected':''}>${w}</option>`).join('')}</select>
@@ -4494,11 +4494,10 @@ function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
       <div id="spQuizPane" class="space-y-3">
         <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-5 text-center transition">
           <input id="spDocxFile" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spDocxName', 'spTitle')" />
-          <div class="text-xs font-semibold text-[#1D1D1F]" id="spDocxName">📄 Nhấn để chọn file Word đề bài (.docx / .txt)</div>
-          <div class="text-[11px] text-[#86868B] mt-1">Hệ thống tự động tách câu hỏi &amp; đáp án lên web</div>
+          <div class="text-xs font-semibold text-[#1D1D1F]" id="spDocxName">File Word (.docx)</div>
         </label>
         <details class="rounded-2xl bg-[#F5F5F7]/70 px-4 py-2.5 text-xs">
-          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ (nếu là bài Listening)</summary>
+          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ</summary>
           <div class="pt-3 space-y-2">
             <input id="spQuizAudioFile" type="file" accept="audio/*" class="w-full text-xs text-[#424245]" />
             <input id="spQuizAudioLink" type="text" placeholder="Hoặc dán link MP3..." class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-white text-xs" />
@@ -4510,39 +4509,29 @@ function openSingleClassPushModal(clsId, weekName, sessionName = 'Buổi 1') {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
             <input id="spAudioFile" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'spAudioName', 'spTitle')" />
-            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spAudioName">🎧 Audio mẫu (.mp3 / .wav)</div>
-            <div class="text-[11px] text-[#86868B] mt-1">Để trống = giọng đọc tự động</div>
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spAudioName">Audio (.mp3 / .wav)</div>
           </label>
           <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
             <input id="spShadowDocxFile" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spShadowDocxName', 'spTitle')" />
-            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spShadowDocxName">📄 Transcript (.docx / .txt)</div>
-            <div class="text-[11px] text-[#86868B] mt-1">Tự động tách từng câu luyện nói</div>
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="spShadowDocxName">Transcript (.docx)</div>
           </label>
         </div>
         <input id="spAudioLink" type="text" placeholder="Hoặc dán link MP3 Google Drive..." class="w-full px-3.5 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs" />
-        <textarea id="spShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
+        <textarea id="spShadowText" rows="3" placeholder="Dán đoạn tiếng Anh" class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
       </div>
 
       <div id="spDictQaPane" class="hidden space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
-            <input id="spDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'spDictQaAudioName', 'spTitle')" />
-            <div id="spDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio bài nghe (.mp3 / .wav)</div>
-          </label>
-          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
-            <input id="spDictQaDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'spDictQaDocxName', 'spTitle')" />
-            <div id="spDictQaDocxName" class="text-xs font-semibold text-[#1D1D1F] truncate">Đáp án chính tả (.docx)</div>
-          </label>
+        <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
+          <input id="spDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'spDictQaAudioName', 'spTitle')" />
+          <div id="spDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio (.mp3 / .wav)</div>
+        </label>
+        <div>
+          <label class="block text-xs font-medium text-[#1D1D1F] mb-1">Full Sub Audio</label>
+          <textarea id="spDictQaPaste" rows="3" placeholder="Dán nội dung Full Sub Audio..." class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
         </div>
-        <textarea id="spDictQaPaste" rows="2" placeholder="Dán đáp án chính tả (nếu không chọn file Word)" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-        <div class="flex items-center gap-3">
-          <label class="text-xs font-medium text-[#1D1D1F] shrink-0">Số câu hỏi trong Audio:</label>
-          <select id="spDictQaCount" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="3" selected>3 câu (1 phút/câu)</option>
-            <option value="2">2 câu (1 phút/câu)</option>
-            <option value="4">4 câu (1 phút/câu)</option>
-            <option value="5">5 câu (1 phút/câu)</option>
-          </select>
+        <div>
+          <label class="block text-xs font-medium text-[#1D1D1F] mb-1">Danh sách câu hỏi</label>
+          <textarea id="spDictQaQuestions" rows="3" placeholder="Mỗi dòng 1 câu hỏi..." class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
         </div>
       </div>
     </div>
@@ -4565,7 +4554,7 @@ async function confirmSingleClassPush(clsId) {
   const isDictQa = tp === 'Nghe chép & Trả lời';
   const wordInput = isQuiz
     ? document.getElementById('spDocxFile')?.files?.[0]
-    : (isDictQa ? document.getElementById('spDictQaDocx')?.files?.[0] : document.getElementById('spShadowDocxFile')?.files?.[0]);
+    : (isDictQa ? null : document.getElementById('spShadowDocxFile')?.files?.[0]);
   const audioInput = isQuiz
     ? document.getElementById('spQuizAudioFile')?.files?.[0]
     : (isDictQa ? document.getElementById('spDictQaAudio')?.files?.[0] : document.getElementById('spAudioFile')?.files?.[0]);
@@ -4575,7 +4564,10 @@ async function confirmSingleClassPush(clsId) {
   const shadowTextFallback = isDictQa
     ? (document.getElementById('spDictQaPaste')?.value || '').trim()
     : (!isQuiz ? (document.getElementById('spShadowText')?.value || '').trim() : '');
-  const qaCount = isDictQa ? (Number(document.getElementById('spDictQaCount')?.value) || 3) : 0;
+  const speakingQuestions = isDictQa
+    ? (document.getElementById('spDictQaQuestions')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    : [];
+  const qaCount = isDictQa ? (speakingQuestions.length || 3) : 0;
 
   try {
     let f = '';
@@ -4614,7 +4606,7 @@ async function confirmSingleClassPush(clsId) {
       contentText,
       transcriptText: isDictQa ? contentText : '',
       qaCount: isDictQa ? qaCount : 0,
-      speakingQuestions: [],
+      speakingQuestions,
       audioFile,
       audioDataUrl: '',
       audioUrl: audioFile,
@@ -4695,10 +4687,7 @@ function openMultiPushModal() {
 
   openModal(`
     <div class="flex justify-between items-center mb-5">
-      <div>
-        <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho nhiều lớp</h3>
-        <p class="text-xs text-[#86868B] mt-0.5">Phân phối bài tập đồng loạt theo Level hoặc từng lớp</p>
-      </div>
+      <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Giao bài cho nhiều lớp</h3>
       <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-base transition">×</button>
     </div>
 
@@ -4710,7 +4699,7 @@ function openMultiPushModal() {
         <button id="mpModeBtnDictQa" type="button" onclick="setPushModalMode('mp', 'Nghe chép & Trả lời')" class="apple-seg-btn px-2.5 py-2 text-xs text-center whitespace-nowrap flex-1 text-[#6E6E73] hover:text-[#1D1D1F] font-medium">Nghe chép &amp; Trả lời</button>
       </div>
 
-      <input id="mpTitle" type="text" placeholder="Tên bài tập (tự điền nếu chọn file)..." class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
+      <input id="mpTitle" type="text" placeholder="Tên bài tập" class="w-full px-4 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm text-[#1D1D1F] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/25 focus:border-[#0071E3] transition" />
 
       <div class="grid grid-cols-3 gap-2.5">
         <input id="mpSession" type="text" value="Buổi 1" placeholder="Buổi học..." class="w-full px-3 py-2 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs font-medium text-[#1D1D1F] focus:outline-none" />
@@ -4733,11 +4722,10 @@ function openMultiPushModal() {
       <div id="mpQuizPane" class="space-y-3">
         <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-5 text-center transition">
           <input id="mpWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpDocxName', 'mpTitle')" />
-          <div class="text-xs font-semibold text-[#1D1D1F]" id="mpDocxName">📄 Nhấn để chọn file Word đề bài (.docx / .txt)</div>
-          <div class="text-[11px] text-[#86868B] mt-1">Hệ thống tự động tách câu hỏi &amp; đáp án lên web</div>
+          <div class="text-xs font-semibold text-[#1D1D1F]" id="mpDocxName">File Word (.docx)</div>
         </label>
         <details class="rounded-2xl bg-[#F5F5F7]/70 px-4 py-2.5 text-xs">
-          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ (nếu là bài Listening)</summary>
+          <summary class="cursor-pointer font-medium text-[#424245] select-none">+ Đính kèm Audio phụ</summary>
           <div class="pt-3">
             <input id="mpQuizAudioInput" type="file" accept="audio/*" class="w-full text-xs text-[#424245]" />
           </div>
@@ -4748,38 +4736,28 @@ function openMultiPushModal() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
             <input id="mpAudioInput" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'mpAudioName', 'mpTitle')" />
-            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpAudioName">🎧 Audio mẫu (.mp3 / .wav)</div>
-            <div class="text-[11px] text-[#86868B] mt-1">Để trống = giọng đọc tự động</div>
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpAudioName">Audio (.mp3 / .wav)</div>
           </label>
           <label class="block cursor-pointer rounded-2xl border-2 border-dashed border-black/[0.1] hover:border-[#0071E3]/50 bg-[#F5F5F7]/50 hover:bg-[#0071E3]/[0.03] p-4 text-center transition">
             <input id="mpShadowWordInput" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpShadowDocxName', 'mpTitle')" />
-            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpShadowDocxName">📄 Transcript (.docx / .txt)</div>
-            <div class="text-[11px] text-[#86868B] mt-1">Tự động tách từng câu luyện nói</div>
+            <div class="text-xs font-semibold text-[#1D1D1F] truncate" id="mpShadowDocxName">Transcript (.docx)</div>
           </label>
         </div>
-        <textarea id="mpShadowText" rows="3" placeholder="Hoặc dán nhanh đoạn tiếng Anh (mỗi câu 1 dòng)..." class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
+        <textarea id="mpShadowText" rows="3" placeholder="Dán đoạn tiếng Anh" class="w-full px-3.5 py-2.5 rounded-2xl border border-black/[0.08] bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:border-[#0071E3]"></textarea>
       </div>
 
       <div id="mpDictQaPane" class="hidden space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
-            <input id="mpDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'mpDictQaAudioName', 'mpTitle')" />
-            <div id="mpDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio bài nghe (.mp3 / .wav)</div>
-          </label>
-          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
-            <input id="mpDictQaDocx" type="file" accept=".doc,.docx,.pdf,.txt" class="hidden" onchange="onPushFilePick(this, 'mpDictQaDocxName', 'mpTitle')" />
-            <div id="mpDictQaDocxName" class="text-xs font-semibold text-[#1D1D1F] truncate">Đáp án chính tả (.docx)</div>
-          </label>
+        <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-4 text-center transition">
+          <input id="mpDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'mpDictQaAudioName', 'mpTitle')" />
+          <div id="mpDictQaAudioName" class="text-xs font-semibold text-emerald-900 truncate">Audio (.mp3 / .wav)</div>
+        </label>
+        <div>
+          <label class="block text-xs font-medium text-[#1D1D1F] mb-1">Full Sub Audio</label>
+          <textarea id="mpDictQaPaste" rows="3" placeholder="Dán nội dung Full Sub Audio..." class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
         </div>
-        <textarea id="mpDictQaPaste" rows="2" placeholder="Dán đáp án chính tả (nếu không chọn file Word)" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-        <div class="flex items-center gap-3">
-          <label class="text-xs font-medium text-[#1D1D1F] shrink-0">Số câu hỏi trong Audio:</label>
-          <select id="mpDictQaCount" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="3" selected>3 câu (1 phút/câu)</option>
-            <option value="2">2 câu (1 phút/câu)</option>
-            <option value="4">4 câu (1 phút/câu)</option>
-            <option value="5">5 câu (1 phút/câu)</option>
-          </select>
+        <div>
+          <label class="block text-xs font-medium text-[#1D1D1F] mb-1">Danh sách câu hỏi</label>
+          <textarea id="mpDictQaQuestions" rows="3" placeholder="Mỗi dòng 1 câu hỏi..." class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F5F5F7]/60 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
         </div>
       </div>
 
@@ -4805,14 +4783,17 @@ async function confirmMultiPush() {
   const isDictQa = tp === 'Nghe chép & Trả lời';
   const wordInput = isQuiz
     ? document.getElementById('mpWordInput')?.files?.[0]
-    : (isDictQa ? document.getElementById('mpDictQaDocx')?.files?.[0] : document.getElementById('mpShadowWordInput')?.files?.[0]);
+    : (isDictQa ? null : document.getElementById('mpShadowWordInput')?.files?.[0]);
   const audioInput = isQuiz
     ? document.getElementById('mpQuizAudioInput')?.files?.[0]
     : (isDictQa ? document.getElementById('mpDictQaAudio')?.files?.[0] : document.getElementById('mpAudioInput')?.files?.[0]);
   const shadowTextFallback = isDictQa
     ? (document.getElementById('mpDictQaPaste')?.value || '').trim()
     : (!isQuiz ? (document.getElementById('mpShadowText')?.value || '').trim() : '');
-  const qaCount = isDictQa ? (Number(document.getElementById('mpDictQaCount')?.value) || 3) : 0;
+  const speakingQuestions = isDictQa
+    ? (document.getElementById('mpDictQaQuestions')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+    : [];
+  const qaCount = isDictQa ? (speakingQuestions.length || 3) : 0;
 
   showToast('Đang giao bài...');
   try {
@@ -4847,7 +4828,7 @@ async function confirmMultiPush() {
       contentText,
       transcriptText: isDictQa ? contentText : '',
       qaCount: isDictQa ? qaCount : 0,
-      speakingQuestions: [],
+      speakingQuestions,
       audioFile,
       audioUrl: audioFile,
       due: '30/11 · 21:00',
@@ -4898,6 +4879,58 @@ async function saveNewClass() {
     closeModal(); renderTeacher(); showToast('Đã tạo ' + name);
   } catch (e) {
     showToast('Lỗi tạo lớp: ' + e.message);
+  }
+}
+
+function openEditClassModal(clsId) {
+  const cls = CLASSES.find(c => String(c.id) === String(clsId));
+  if (!cls) return;
+  openModal(`
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="font-bold text-lg text-[#1D1D1F] tracking-[-0.02em]">Đổi tên / Sửa lớp</h3>
+      <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-base transition">×</button>
+    </div>
+    <div class="space-y-3 mb-5">
+      <div>
+        <label class="block text-xs font-medium text-[#424245] mb-1">Tên lớp *</label>
+        <input id="ecName" type="text" value="${escapeHtml(cls.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm focus:bg-white focus:outline-none focus:border-[#0071E3]" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-[#424245] mb-1">Ngày học</label>
+          <input id="ecDays" type="text" value="${escapeHtml((cls.days || []).join(', '))}" placeholder="T2, T4" class="w-full px-3.5 py-2.5 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm focus:bg-white focus:outline-none focus:border-[#0071E3]" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#424245] mb-1">Giờ học</label>
+          <input id="ecTime" type="text" value="${escapeHtml(cls.time || '')}" placeholder="19:30" class="w-full px-3.5 py-2.5 rounded-xl border border-black/[0.08] bg-[#F5F5F7]/60 text-sm focus:bg-white focus:outline-none focus:border-[#0071E3]" />
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F] transition">Hủy</button>
+      <button type="button" onclick="saveEditClass('${cls.id}')" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Lưu thay đổi</button>
+    </div>
+  `);
+}
+
+async function saveEditClass(clsId) {
+  const cls = CLASSES.find(c => String(c.id) === String(clsId));
+  if (!cls) return;
+  const name = (document.getElementById('ecName')?.value || '').trim();
+  const daysStr = (document.getElementById('ecDays')?.value || '').trim();
+  const time = (document.getElementById('ecTime')?.value || '').trim();
+  if (!name) { showToast('Vui lòng nhập tên lớp!'); return; }
+  const days = daysStr ? daysStr.split(',').map(s => s.trim()).filter(Boolean) : (cls.days || ['T2', 'T4']);
+  try {
+    await updateClass(clsId, { name, days, time });
+    cls.name = name;
+    cls.days = days;
+    cls.time = time;
+    closeModal();
+    renderTeacher();
+    showToast('Đã cập nhật thông tin lớp!');
+  } catch (e) {
+    showToast('Lỗi cập nhật lớp: ' + (e.message || e));
   }
 }
 
@@ -5098,6 +5131,8 @@ Object.assign(window, {
   confirmMultiPush,
   openCreateClassModal,
   saveNewClass,
+  openEditClassModal,
+  saveEditClass,
   openDeleteClassModal,
   confirmDeleteClass,
   handleStudentRegister,
@@ -5139,7 +5174,7 @@ loadPublicBootstrap().then(boot => {
 onAuthChange(resolveUserSession);
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=1796027580').catch(() => {});
+  navigator.serviceWorker.register('./sw.js?v=1796028501').catch(() => {});
 }
 </script>
 </body>
