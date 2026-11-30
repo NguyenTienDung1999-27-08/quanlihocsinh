@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796048569" />
+  <link rel="manifest" href="./manifest.json?v=1796049217" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -577,42 +577,44 @@ function renderTeacher() {
 
   if (state.page === 'overview' && state.topTab === 'pending') {
     root.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
-        <div>
-          <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Học viên &amp; Duyệt vào lớp</h1>
-          <p class="text-xs text-slate-500 mt-0.5">Thêm học viên trực tiếp (Tên, SĐT, Gmail, Lớp), Import Excel hoặc duyệt đơn tự đăng ký</p>
-        </div>
-        <button type="button" onclick="openExcelImportModal('A1')" class="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">Import từ Excel / CSV</button>
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Học viên &amp; Duyệt vào lớp</h1>
+        <button type="button" onclick="openExcelImportModal('A1')" class="px-4 py-2 rounded-full bg-[#E8E8ED] hover:bg-[#DCDCE3] text-xs font-semibold text-[#1D1D1F] transition">Import Excel / CSV</button>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Thêm học viên bằng tay</div>
-          <input id="manName" type="text" placeholder="Họ và tên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
-          <input id="manPhone" type="tel" placeholder="Số điện thoại / Zalo *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
-          <input id="manEmail" type="email" placeholder="Gmail học viên *" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
-          <input id="manClass" type="text" list="classSuggest" placeholder="Chọn lớp có sẵn hoặc gõ tên lớp mới..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white" />
-          <datalist id="classSuggest">${CLASSES.map(c => `<option value="${c.name}">`).join('')}</datalist>
-          <button type="button" onclick="addManualStudent()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Thêm &amp; Đẩy vào lớp</button>
+      <div class="space-y-6">
+        <div class="apple-card p-4 sm:p-5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] mb-3">Thêm học viên nhanh</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+            <input id="manName" type="text" placeholder="Họ và tên *" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <input id="manPhone" type="tel" placeholder="Số điện thoại *" class="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <input id="manEmail" type="email" placeholder="Gmail học viên *" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <input id="manClass" type="text" list="classSuggest" placeholder="Chọn hoặc gõ tên lớp..." class="lg:col-span-2 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <datalist id="classSuggest">${CLASSES.map(c => `<option value="${c.name}">`).join('')}</datalist>
+            <button type="button" onclick="addManualStudent()" class="lg:col-span-2 py-2.5 px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Thêm vào lớp</button>
+          </div>
         </div>
 
-        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 border-b border-slate-200 text-xs font-semibold text-slate-700">Danh sách tự đăng ký chờ duyệt (${PENDING_STUDENTS.length})</div>
+        <div class="apple-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-black/[0.05] text-sm font-semibold text-[#1D1D1F]">Danh sách tự đăng ký chờ duyệt (${PENDING_STUDENTS.length})</div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
-                <tr><th class="px-3 py-2.5">Họ tên &amp; Gmail</th><th class="px-3 py-2.5">SĐT</th><th class="px-3 py-2.5">Xếp lớp</th><th class="px-3 py-2.5 text-right whitespace-nowrap">Thao tác</th></tr>
+            <table class="w-full text-left text-[13px]">
+              <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
+                <tr><th class="px-5 py-3">Họ tên &amp; Gmail</th><th class="px-5 py-3">SĐT</th><th class="px-5 py-3">Xếp lớp</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-slate-400">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-3 py-3 max-w-[240px]">
-                      <div class="font-medium text-slate-900 break-words">${p.name}</div>
-                      <div class="text-[11px] text-slate-500 break-all">${p.email}</div>
+              <tbody class="divide-y divide-black/[0.05]">
+                ${PENDING_STUDENTS.length === 0 ? '<tr><td colspan="4" class="p-8 text-center text-xs text-[#86868B]">Không có học viên chờ duyệt.</td></tr>' : PENDING_STUDENTS.map(p => `
+                  <tr class="hover:bg-[#F5F5F7]/60">
+                    <td class="px-5 py-3.5">
+                      <div class="font-semibold text-[#1D1D1F]">${p.name}</div>
+                      <div class="text-xs text-[#86868B]">${p.email}</div>
                     </td>
-                    <td class="px-3 py-3 text-slate-600 tabular-nums whitespace-nowrap">${p.phone || '—'}</td>
-                    <td class="px-3 py-3 whitespace-nowrap"><select id="sel-${p.id}" class="px-2 py-1 rounded border border-slate-300 text-xs bg-white max-w-[140px]">${CLASSES.map(c => `<option value="${c.id}" ${c.id===p.targetClass?'selected':''}>${c.name}</option>`).join('')}</select></td>
-                    <td class="px-3 py-3 text-right whitespace-nowrap space-x-1.5"><button type="button" onclick="approvePending('${p.id}')" class="px-3 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-medium">Duyệt</button><button type="button" onclick="rejectPending('${p.id}')" class="px-2.5 py-1 rounded border border-slate-300 hover:border-rose-300 text-rose-600 font-medium">Xóa</button></td>
+                    <td class="px-5 py-3.5 text-[#424245] tabular-nums whitespace-nowrap">${p.phone || '—'}</td>
+                    <td class="px-5 py-3.5 whitespace-nowrap"><select id="sel-${p.id}" class="px-3 py-1.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">${CLASSES.map(c => `<option value="${c.id}" ${c.id===p.targetClass?'selected':''}>${c.name}</option>`).join('')}</select></td>
+                    <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
+                      <button type="button" onclick="approvePending('${p.id}')" class="px-3.5 py-1.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold">Duyệt</button>
+                      <button type="button" onclick="rejectPending('${p.id}')" class="px-3.5 py-1.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[#FF3B30] text-xs font-semibold">Xóa</button>
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -647,68 +649,56 @@ function renderTeacher() {
 
   if (state.page === 'overview' && state.topTab === 'settings') {
     root.innerHTML = `
-      <div class="mb-5">
-        <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Phân quyền theo Gmail &amp; Hệ thống</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Thêm Gmail giáo viên phụ / trợ giảng và gán lớp được phép quản lý</p>
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Phân quyền theo Gmail</h1>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cấp quyền Gmail mới</div>
-          <input id="permName" type="text" placeholder="Tên hiển thị (VD: Cô Mai)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
-          <input id="permEmail" type="email" placeholder="Gmail (VD: comai@gmail.com)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs" />
-          <select id="permRole" class="w-full px-3 py-2 rounded-md border border-slate-300 text-xs bg-white">
-            <option value="Giáo viên phụ">Giáo viên phụ</option>
-            <option value="Trợ giảng">Trợ giảng (Chấm bài &amp; Điểm danh)</option>
-            <option value="Admin">Admin (Toàn quyền)</option>
-          </select>
-          <div>
-            <div class="text-[11px] font-medium text-slate-600 mb-1.5">Lớp được phép truy cập:</div>
-            <div class="grid grid-cols-2 gap-1.5">
-              ${CLASSES.map(c => `<label class="flex items-center gap-1.5 text-xs text-slate-700"><input type="checkbox" class="perm-cls accent-blue-600" value="${c.id}" /><span>${c.name}</span></label>`).join('')}
-            </div>
+      <div class="space-y-6">
+        <div class="apple-card p-5 space-y-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Cấp quyền Gmail mới</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+            <input id="permName" type="text" placeholder="Tên hiển thị (VD: Cô Mai)" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <input id="permEmail" type="email" placeholder="Gmail (VD: comai@gmail.com)" class="lg:col-span-4 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <select id="permRole" class="lg:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+              <option value="Giáo viên phụ">Giáo viên phụ</option>
+              <option value="Trợ giảng">Trợ giảng (Chấm bài &amp; Điểm danh)</option>
+              <option value="Admin">Admin (Toàn quyền)</option>
+            </select>
+            <button type="button" onclick="addStaffPermission()" class="lg:col-span-2 py-2.5 px-4 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Cấp quyền</button>
           </div>
-          <button type="button" onclick="addStaffPermission()" class="w-full py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Cấp quyền cho Gmail này</button>
-
-          <div class="pt-4 mt-4 border-t border-slate-100 space-y-3">
-            <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Cấu hình chung</div>
-            <div>
-              <label class="block text-[11px] text-slate-600 mb-1">SĐT &amp; Zalo hỗ trợ học viên</label>
-              <div class="flex gap-2">
-                <input id="cfgPhone" type="text" value="${TEACHER_CONTACT.phone}" class="flex-1 px-3 py-1.5 rounded border border-slate-300 text-xs" />
-                <button type="button" onclick="TEACHER_CONTACT.phone=document.getElementById('cfgPhone').value;document.getElementById('loginTeacherPhone').textContent=TEACHER_CONTACT.phone;showToast('Đã lưu SĐT!');" class="px-3 py-1.5 rounded bg-slate-900 text-white text-xs font-medium">Lưu</button>
-              </div>
-            </div>
-
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-xs font-medium text-[#86868B] mr-1">Lớp phụ trách:</span>
+            ${CLASSES.map(c => `<label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] cursor-pointer"><input type="checkbox" class="perm-cls accent-[#0071E3]" value="${c.id}" /><span>${c.name}</span></label>`).join('')}
           </div>
         </div>
 
-        <div class="lg:col-span-8 bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="px-5 py-3 border-b border-slate-200 text-xs font-semibold text-slate-700">Danh sách tài khoản được cấp quyền (${STAFF_PERMISSIONS.length})</div>
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
-              <tr><th class="px-5 py-2.5">Nhân sự</th><th class="px-5 py-2.5">Gmail</th><th class="px-5 py-2.5">Vai trò</th><th class="px-5 py-2.5">Lớp phụ trách</th><th class="px-5 py-2.5 text-right">Thao tác</th></tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              ${STAFF_PERMISSIONS.map((st, idx) => `
-                <tr class="hover:bg-slate-50/70">
-                  <td class="px-5 py-3 font-medium text-slate-900">${st.name}</td>
-                  <td class="px-5 py-3 text-slate-600">${st.email}</td>
-                  <td class="px-5 py-3"><span class="px-2 py-0.5 rounded ${st.role==='Admin'?'bg-blue-50 text-blue-700':'bg-slate-100 text-slate-700'} font-medium">${st.role}</span></td>
-                  <td class="px-5 py-3 text-slate-600">${st.allowedClasses.includes('ALL') ? 'Tất cả lớp' : st.allowedClasses.join(', ')}</td>
-                  <td class="px-5 py-3 text-right">
-                    ${st.role === 'Admin' ? '<span class="text-slate-400">Mặc định</span>' : `<button type="button" onclick="STAFF_PERMISSIONS.splice(${idx},1);renderTeacher();showToast('Đã thu hồi quyền!');" class="text-rose-600 hover:underline font-medium">Thu hồi</button>`}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+        <div class="apple-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-black/[0.05] text-sm font-semibold text-[#1D1D1F]">Danh sách tài khoản được cấp quyền (${STAFF_PERMISSIONS.length})</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-[13px]">
+              <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
+                <tr><th class="px-5 py-3">Nhân sự</th><th class="px-5 py-3">Gmail</th><th class="px-5 py-3">Vai trò</th><th class="px-5 py-3">Lớp phụ trách</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
+              </thead>
+              <tbody class="divide-y divide-black/[0.05]">
+                ${STAFF_PERMISSIONS.map((st, idx) => `
+                  <tr class="hover:bg-[#F5F5F7]/60">
+                    <td class="px-5 py-3.5 font-semibold text-[#1D1D1F]">${st.name}</td>
+                    <td class="px-5 py-3.5 text-[#424245]">${st.email}</td>
+                    <td class="px-5 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.role==='Admin'?'bg-[#0071E3]/10 text-[#0071E3]':'bg-black/[0.05] text-[#424245]'}">${st.role}</span></td>
+                    <td class="px-5 py-3.5 text-[#424245]">${st.allowedClasses.includes('ALL') ? 'Tất cả lớp' : st.allowedClasses.join(', ')}</td>
+                    <td class="px-5 py-3.5 text-right">
+                      ${st.role === 'Admin' ? '<span class="text-xs text-[#86868B]">Mặc định</span>' : `<button type="button" onclick="STAFF_PERMISSIONS.splice(${idx},1);renderTeacher();showToast('Đã thu hồi quyền!');" class="px-3 py-1 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Thu hồi</button>`}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     `;
     return;
   }
-
   if (state.page === 'overview') {
     const todayClasses = vis.filter(c => c.pinned || (computeStatus(c) === 'active' && c.days.includes(TODAY_CODE)));
     const selectedLv = LEVELS.find(l => l.id === state.selectedLevelId) || LEVELS[0];
@@ -2678,6 +2668,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796048569"></script>
+<script type="module" src="./app-backend.js?v=1796049217"></script>
 </body>
 </html>
