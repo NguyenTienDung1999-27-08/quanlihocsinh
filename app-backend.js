@@ -11,6 +11,7 @@ import {
   getPendingByEmail,
   subscribeToStudentDoc,
   subscribeTeacherCollections,
+  subscribeStudentVocabGames,
   loadPublicBootstrap,
   loadClassesList,
   loadTeacherPortalData,
@@ -33,6 +34,11 @@ import {
   deleteSubmissionsByAssignment,
   saveSubmission,
   saveAttendance,
+  saveVocabGame,
+  updateVocabGameStatus,
+  deleteVocabGameDoc,
+  updateVocabLivePlayer,
+  subscribeVocabLivePlayers,
   uploadAudioToCloudinary
 } from './firebase-service.js';
 
@@ -44,13 +50,18 @@ const replaceArr = (arr, next) => {
 
 let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
+let unsubscribeStudentVocabGames = null;
+let unsubscribeVocabLive = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
 window.SUBMISSIONS = window.SUBMISSIONS || [];
+window.VOCAB_GAMES = window.VOCAB_GAMES || [];
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
+  if (unsubscribeStudentVocabGames) { try { unsubscribeStudentVocabGames(); } catch (_) {} unsubscribeStudentVocabGames = null; }
+  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
 }
 
 function stripLeadingTitleLines(lines) {
@@ -248,6 +259,7 @@ async function resolveUserSession(user) {
       replaceArr(window.ASSIGNMENTS, data.assignments);
       replaceArr(window.STUDENTS, data.students);
       replaceArr(window.SUBMISSIONS, data.submissions);
+      replaceArr(window.VOCAB_GAMES, data.vocabGames);
       ATTENDANCE_DOCS = data.attendance || [];
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
         window.state.selectedLevelId = window.LEVELS[0].id;
@@ -261,7 +273,8 @@ async function resolveUserSession(user) {
         onPending: (list) => { replaceArr(window.PENDING_STUDENTS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
+        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
       });
       return;
     }
@@ -278,6 +291,7 @@ async function resolveUserSession(user) {
       replaceArr(window.ASSIGNMENTS, sData.assignments);
       replaceArr(window.STUDENTS, (sData.classmates || []).filter(x => x && typeof x === 'object'));
       replaceArr(window.SUBMISSIONS, sData.submissions);
+      replaceArr(window.VOCAB_GAMES, sData.vocabGames);
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
@@ -294,6 +308,15 @@ async function resolveUserSession(user) {
 
       showLoggedInShell('student');
 
+      if (stu.classId) {
+        unsubscribeStudentVocabGames = subscribeStudentVocabGames(stu.classId, (list) => {
+          replaceArr(window.VOCAB_GAMES, list);
+          if ((window.state.userRole === 'student' || window.state.previewStudent) && window.state.stuPageMode !== 'vocab_race') {
+            window.renderStudent();
+          }
+        });
+      }
+
       unsubscribeStudentDoc = subscribeToStudentDoc(email, async (freshStu) => {
         if (!freshStu) return;
         const classChanged = freshStu.classId !== window.state.currentStudent?.classId;
@@ -307,6 +330,16 @@ async function resolveUserSession(user) {
           replaceArr(window.ASSIGNMENTS, nextData.assignments);
           replaceArr(window.STUDENTS, (nextData.classmates || []).filter(x => x && typeof x === 'object'));
           replaceArr(window.SUBMISSIONS, nextData.submissions);
+          replaceArr(window.VOCAB_GAMES, nextData.vocabGames);
+          if (unsubscribeStudentVocabGames) { try { unsubscribeStudentVocabGames(); } catch (_) {} }
+          unsubscribeStudentVocabGames = freshStu.classId
+            ? subscribeStudentVocabGames(freshStu.classId, (list) => {
+                replaceArr(window.VOCAB_GAMES, list);
+                if ((window.state.userRole === 'student' || window.state.previewStudent) && window.state.stuPageMode !== 'vocab_race') {
+                  window.renderStudent();
+                }
+              })
+            : null;
           recomputeDerivedStats();
           window.renderStudent();
         }
@@ -1074,4 +1107,190 @@ window.submitSpeakingQA = async function (assignId, qLen) {
     window.renderStudent();
     window.showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
   }
+};
+
+function attachVocabMusicUploader() {
+  const urlInput = document.getElementById('vgMusicUrl');
+  if (!urlInput || document.getElementById('vgMusicUploadWrap')) return;
+  const wrap = document.createElement('div');
+  wrap.id = 'vgMusicUploadWrap';
+  wrap.className = 'flex flex-col sm:flex-row gap-2 items-stretch sm:items-center';
+  urlInput.parentNode.insertBefore(wrap, urlInput);
+  wrap.appendChild(urlInput);
+  urlInput.classList.add('flex-1');
+
+  const lbl = document.createElement('label');
+  lbl.className = 'cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition select-none';
+  lbl.innerHTML = `<input id="vgMusicFile" type="file" accept="audio/*" class="hidden" /><span id="vgMusicFileName">🎵 Chọn MP3 tải lên</span>`;
+  wrap.appendChild(lbl);
+
+  const fileInput = lbl.querySelector('#vgMusicFile');
+  const nameSpan = lbl.querySelector('#vgMusicFileName');
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    nameSpan.textContent = 'Đang tải...';
+    try {
+      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
+      const uploadedUrl = await uploadAudioToCloudinary(f, f.name);
+      urlInput.value = uploadedUrl;
+      nameSpan.textContent = '✓ ' + f.name;
+      window.showToast('Đã tải nhạc nền MP3!');
+    } catch (err) {
+      nameSpan.textContent = '🎵 Chọn MP3 tải lên';
+      window.showToast('Lỗi tải MP3: ' + (err.message || err));
+    }
+  });
+}
+
+if (typeof window.renderTeacher === 'function') {
+  const _origRenderTeacher = window.renderTeacher;
+  window.renderTeacher = function (...args) {
+    const res = _origRenderTeacher.apply(this, args);
+    attachVocabMusicUploader();
+    return res;
+  };
+}
+
+window.createVocabGame = async function (clsId) {
+  const title = (document.getElementById('vgTitle')?.value || '').trim() || 'Đấu trường Từ vựng';
+  const dir = document.getElementById('vgDir')?.value || 'en_vi';
+  const mode = document.getElementById('vgMode')?.value || 'live';
+  const resetWrong = parseInt(document.getElementById('vgReset')?.value || '1', 10);
+  let musicUrl = (document.getElementById('vgMusicUrl')?.value || '').trim();
+  const musicFile = document.getElementById('vgMusicFile')?.files?.[0];
+  const raw = document.getElementById('vgWords')?.value || '';
+  const words = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split('|').map(x => x.trim());
+    if (p.length >= 3) return { en: p[0], ipa: p[1], vi: p.slice(2).join(' ') };
+    if (p.length === 2) return { en: p[0], ipa: '', vi: p[1] };
+    const eq = l.split(/\s*[=:\-–]\s*/);
+    return eq.length >= 2 ? { en: eq[0].trim(), ipa: '', vi: eq.slice(1).join(' - ').trim() } : null;
+  }).filter(Boolean);
+  if (words.length < 4) { window.showToast('Cần ít nhất 4 từ vựng!'); return; }
+
+  try {
+    if (musicFile && !musicUrl.startsWith('http')) {
+      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
+      musicUrl = await uploadAudioToCloudinary(musicFile, musicFile.name);
+    }
+    const gameDoc = {
+      id: 'vg_' + Date.now(),
+      classId: clsId,
+      title,
+      direction: dir,
+      mode,
+      resetWrong,
+      musicUrl,
+      words,
+      status: 'open',
+      createdBy: window.state.userEmail || ''
+    };
+    await saveVocabGame(gameDoc);
+    if (!window.VOCAB_GAMES.some(x => x.id === gameDoc.id)) {
+      window.VOCAB_GAMES.unshift(gameDoc);
+    }
+    window.renderTeacher();
+    window.showToast('Đã tạo & lưu phòng thi từ vựng!');
+  } catch (err) {
+    window.showToast('Lỗi tạo phòng thi: ' + (err.message || err));
+  }
+};
+
+window.toggleVocabGameStatus = async function (vgId) {
+  const g = window.VOCAB_GAMES.find(x => x.id === vgId);
+  if (!g) return;
+  const nextStatus = g.status === 'open' ? 'closed' : 'open';
+  try {
+    await updateVocabGameStatus(vgId, nextStatus);
+    g.status = nextStatus;
+    window.renderTeacher();
+  } catch (err) {
+    window.showToast('Lỗi cập nhật trạng thái: ' + (err.message || err));
+  }
+};
+
+window.deleteVocabGame = async function (vgId) {
+  try {
+    await deleteVocabGameDoc(vgId);
+    const idx = window.VOCAB_GAMES.findIndex(x => x.id === vgId);
+    if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
+    window.renderTeacher();
+    window.showToast('Đã xóa phòng thi từ vựng!');
+  } catch (err) {
+    window.showToast('Lỗi xóa phòng thi: ' + (err.message || err));
+  }
+};
+
+const VR_PEER_AVATARS = ['🦊', '🐼', '🦁', '🐨', '🐸', '🐯', '🦄', '🐙', '🐧', '🦉'];
+function getMyVocabUid() {
+  const raw = currentAuthUser?.uid || window.state.currentStudent?.id || window.state.userEmail || 'guest';
+  return String(raw).replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+function pickAvatarForUid(uid) {
+  let h = 0;
+  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return VR_PEER_AVATARS[h % VR_PEER_AVATARS.length];
+}
+
+const _origStartVocabRace = window.startVocabRace;
+window.startVocabRace = function (vgId) {
+  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
+  if (typeof _origStartVocabRace === 'function') _origStartVocabRace(vgId);
+
+  const vg = window.VOCAB_GAMES.find(x => x.id === vgId);
+  const vr = window.state.vocabRace;
+  if (!vg || !vr || vg.mode !== 'live') return;
+
+  const myUid = getMyVocabUid();
+  const myAv = pickAvatarForUid(myUid);
+  updateVocabLivePlayer(vg.id, myUid, {
+    uid: myUid,
+    name: window.state.userName || 'Học viên',
+    av: myAv,
+    progress: 0,
+    done: false
+  }).catch(() => {});
+
+  unsubscribeVocabLive = subscribeVocabLivePlayers(vg.id, (players) => {
+    const curVr = window.state.vocabRace;
+    if (!curVr || curVr.gameId !== vg.id) return;
+    curVr.peers = players
+      .filter(p => String(p.id) !== myUid && String(p.uid || '') !== myUid)
+      .map(p => ({
+        id: p.id,
+        name: p.name || 'Bạn học',
+        av: p.av || '🦊',
+        progress: Number(p.progress) || 0,
+        done: !!p.done
+      }));
+    if (window.state.stuPageMode === 'vocab_race') {
+      window.renderStudent();
+    }
+  });
+};
+
+const _origPickVocabOption = window.pickVocabOption;
+window.pickVocabOption = function (idx) {
+  if (typeof _origPickVocabOption === 'function') _origPickVocabOption(idx);
+  const vr = window.state.vocabRace;
+  if (!vr) return;
+  const vg = window.VOCAB_GAMES.find(x => x.id === vr.gameId);
+  if (!vg || vg.mode !== 'live') return;
+
+  const myUid = getMyVocabUid();
+  const myAv = pickAvatarForUid(myUid);
+  const pushProgress = () => {
+    const curVr = window.state.vocabRace;
+    if (!curVr || curVr.gameId !== vg.id) return;
+    updateVocabLivePlayer(vg.id, myUid, {
+      uid: myUid,
+      name: window.state.userName || 'Học viên',
+      av: myAv,
+      progress: Number(curVr.progress) || 0,
+      done: !!curVr.done
+    }).catch(() => {});
+  };
+  pushProgress();
+  setTimeout(pushProgress, 620);
 };

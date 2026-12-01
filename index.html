@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796053335" />
+  <link rel="manifest" href="./manifest.json?v=1796103240" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -277,6 +277,7 @@ var EXAM_QUESTIONS = [];
 
 var SHADOWING_LINES = [];
 
+var VOCAB_GAMES = [];
 var ASSIGNMENTS = [
   { id: 1, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A2'], type: 'Trắc nghiệm', title: 'Bài tập TTSH vs ĐTSH (10 câu)', wordFile: 'BAI-TAP-TTSH-VS-DTSH.docx', audioFile: '', due: '27/11 · 21:00', done: '28/42 HS', open: true },
   { id: 2, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A3'], type: 'Nghe & Shadowing', title: 'Listening: Dealing with a Clogged Toilet', wordFile: 'Dap-an-file-nghe.docx', audioFile: 'clogged-toilet.mp3', due: '28/11 · 21:00', done: '25/42 HS', open: true },
@@ -1025,6 +1026,58 @@ function renderTeacher() {
           </table>
         </div>
       `;
+    } else if (state.classSection === 'vocab_race') {
+      const clsGames = VOCAB_GAMES.filter(g => g.classId === cls.id);
+      rightPaneHtml = `
+        <div class="panel-enter space-y-5">
+          <div class="apple-card p-5 space-y-4">
+            <div class="text-sm font-semibold text-[#1D1D1F]">Tạo phòng Đấu trường Từ vựng (Quizlet Live)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <input id="vgTitle" type="text" placeholder="Tên bộ từ (VD: Unit 5)" class="px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+              <select id="vgDir" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+                <option value="en_vi">Anh → Việt</option>
+                <option value="vi_en">Việt → Anh</option>
+              </select>
+              <select id="vgMode" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+                <option value="live">Thi Live cả lớp</option>
+                <option value="open">Mở tự luyện cả tuần</option>
+              </select>
+              <select id="vgReset" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+                <option value="1">Sai 1 câu tụt về 0</option>
+                <option value="2">Sai 2 câu tụt về 0</option>
+                <option value="0">Không tụt về 0</option>
+              </select>
+            </div>
+            <input id="vgMusicUrl" type="text" placeholder="Link MP3 nhạc nền (VD: Electrodoodle – Kevin MacLeod, để trống = nhạc điện tử tích hợp)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+            <textarea id="vgWords" rows="4" placeholder="Mỗi dòng 1 từ: Từ tiếng Anh | Phiên âm (nếu có) | Nghĩa tiếng Việt&#10;Cashier (n) | /kæˈʃɪr/ | Thu ngân&#10;Bag (v) | /bæɡ/ | Bỏ vào túi" class="w-full p-3.5 rounded-xl bg-[#F5F5F7] text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+            <div class="flex justify-end">
+              <button type="button" onclick="createVocabGame('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Mở phòng thi</button>
+            </div>
+          </div>
+
+          <div class="apple-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-black/[0.05] text-sm font-semibold text-[#1D1D1F]">Phòng thi từ vựng của lớp (${clsGames.length})</div>
+            <div class="divide-y divide-black/[0.05]">
+              ${clsGames.length === 0 ? '<div class="p-6 text-center text-xs text-[#86868B]">Chưa có phòng thi từ vựng nào.</div>' : clsGames.map(vg => `
+                <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F5F5F7]/60">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-semibold text-sm text-[#1D1D1F]">${vg.title}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${vg.status==='open'?'bg-emerald-500/10 text-emerald-700':'bg-black/[0.05] text-[#86868B]'}">${vg.status==='open'?'Đang mở':'Đã đóng'}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-[11px] font-semibold">${vg.mode==='live'?'Live cả lớp':'Mở cả tuần'}</span>
+                    </div>
+                    <div class="text-xs text-[#86868B] mt-0.5 tabular-nums">${(vg.words||[]).length} từ · ${vg.direction==='en_vi'?'Anh → Việt':'Việt → Anh'} · Sai ${vg.resetWrong||0} câu tụt về 0</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="toggleVocabGameStatus('${vg.id}')" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F]">${vg.status==='open'?'Đóng phòng':'Mở phòng'}</button>
+                    <button type="button" onclick="deleteVocabGame('${vg.id}')" class="px-3 py-1.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Xóa</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
     } else if (state.classSection === 'analytics') {
       const tiers = [
         { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: STUDENTS.filter(s => s.tier === 'gioi').length, dot: 'bg-blue-600' },
@@ -1113,11 +1166,12 @@ function renderTeacher() {
       </div>
 
       <div class="space-y-6">
-        <div class="apple-seg grid grid-cols-2 lg:grid-cols-4 gap-1">
+        <div class="apple-seg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1">
           ${[
             { id: 'assignments', label: 'Bài tập đã giao', count: clsAssigns.length + ' bài' },
             { id: 'students', label: 'Học viên', count: cls.students + ' HS' },
             { id: 'attendance', label: 'Điểm danh', count: 'Hôm nay' },
+            { id: 'vocab_race', label: 'Đấu trường Từ vựng', count: VOCAB_GAMES.filter(g=>g.classId===cls.id).length + ' phòng' },
             { id: 'analytics', label: 'Thống kê & Soi bài', count: cls.unsubmitted + ' chưa nộp' }
           ].map(m => {
             const active = state.classSection === m.id;
@@ -1592,13 +1646,33 @@ function renderStudent() {
       };
 
       root.innerHTML = `
+        ${(() => {
+          const openGames = VOCAB_GAMES.filter(vg => vg.status === 'open' && (!state.stuClassId || vg.classId === state.stuClassId));
+          if (openGames.length === 0) return '';
+          return `
+            <div class="mb-5 space-y-2.5">
+              ${openGames.map(vg => `
+                <button type="button" onclick="startVocabRace('${vg.id}')" class="w-full text-left apple-card p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-[#4255FF]/[0.06] to-teal-500/[0.06] border border-[#4255FF]/20 hover:border-[#4255FF]/40 transition">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-10 h-10 rounded-2xl bg-[#4255FF] text-white flex items-center justify-center text-lg shrink-0">🏁</span>
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-[#1D1D1F] truncate">${vg.title}</div>
+                      <div class="text-xs text-[#4255FF] font-semibold">${vg.mode==='live'?'Đang thi Live cả lớp':'Đấu trường Từ vựng tuần'} · ${(vg.words||[]).length} từ</div>
+                    </div>
+                  </div>
+                  <span class="px-4 py-2 rounded-full bg-[#4255FF] text-white text-xs font-bold shrink-0">Vào thi →</span>
+                </button>
+              `).join('')}
+            </div>
+          `;
+        })()}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Bài tập của tôi</h1>
-          <div class="apple-seg inline-flex gap-1 self-start sm:self-auto overflow-x-auto max-w-full">
-            <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
-            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
-            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Shadowing</button>
-            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-3 py-1.5 text-xs whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép</button>
+          <div class="apple-seg grid grid-cols-4 sm:inline-flex gap-1 w-full sm:w-auto">
+            <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
+            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
+            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Shadowing</button>
+            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép</button>
           </div>
         </div>
         <div class="space-y-4">
@@ -1722,6 +1796,110 @@ function renderStudent() {
         </div>
       `;
     }
+    return;
+  }
+
+  if (state.stuPageMode === 'vocab_race') {
+    document.getElementById('appSidebar').style.display='none';
+    if (topHdr) { topHdr.classList.add('hidden', 'md:flex'); }
+    const mBar = document.getElementById('mobileStudentTabBar'); if (mBar) mBar.classList.add('hidden');
+    const vr = state.vocabRace;
+    if (!vr) { state.stuPageMode = 'home'; renderStudent(); return; }
+    const total = vr.deck.length;
+    if (vr.done) {
+      const ranked = [{ id: 'me', name: state.userName || 'Bạn', av: '🍐', progress: vr.progress }, ...(vr.peers || [])].sort((a, b) => b.progress - a.progress);
+      const myRank = ranked.findIndex(x => x.id === 'me') + 1;
+      root.innerHTML = `
+        <div class="min-h-[85vh] flex items-center justify-center p-4">
+          <div class="apple-card p-6 sm:p-8 max-w-lg w-full space-y-5">
+            <div class="text-center space-y-1">
+              <div class="text-4xl">${myRank === 1 ? '🏆' : '👏'}</div>
+              <h2 class="text-xl font-bold text-[#2E3856]">${vr.progress >= total ? 'Hoàn thành đường đua!' : 'Đã kết thúc'}</h2>
+              <p class="text-xs text-[#86868B]">Hạng #${myRank} · ${vr.progress}/${total} · Sai ${vr.wrongCount} lần</p>
+            </div>
+            <div class="space-y-1.5">
+              ${ranked.map((r, i) => `
+                <div class="px-4 py-2.5 rounded-xl flex items-center justify-between text-xs ${r.id==='me' ? 'bg-teal-50 text-teal-800 font-bold border border-teal-200' : 'bg-[#F5F5F7] text-[#1D1D1F]'}">
+                  <span>${i + 1}. ${r.av || '🦊'} ${r.name}</span>
+                  <span class="tabular-nums font-bold">${r.progress} / ${total}</span>
+                </div>
+              `).join('')}
+            </div>
+            ${vr.wrongLog.length > 0 ? `
+              <div class="rounded-xl bg-rose-50 p-3.5 space-y-1">
+                <div class="text-xs font-bold text-rose-700">Từ vừa sai (${vr.wrongLog.length})</div>
+                ${vr.wrongLog.map(w => `<div class="text-xs text-[#1D1D1F]"><strong>${w.en}</strong> — ${w.vi}</div>`).join('')}
+              </div>
+            ` : ''}
+            <div class="flex gap-2.5">
+              <button type="button" onclick="stopVrMusic();state.stuPageMode='home';renderStudent();" class="flex-1 py-2.5 rounded-full bg-[#F2F2F7] text-xs font-bold text-[#1D1D1F]">Thoát</button>
+              <button type="button" onclick="startVocabRace('${vr.gameId}')" class="flex-1 py-2.5 rounded-full bg-[#4255FF] text-white text-xs font-bold">Chơi lại</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const cur = vr.deck[vr.qIdx];
+    const racers = [...(vr.peers || []), { id: 'me', name: state.userName || 'Bạn', av: '🍐', progress: vr.progress }];
+    const myPct = Math.min(98, Math.round((vr.progress / Math.max(1, total)) * 100));
+    root.innerHTML = `
+      <div class="-m-4 sm:-m-6 min-h-[100dvh] bg-[#F6F7FB] flex flex-col">
+        <header class="bg-white border-b border-slate-200/80 px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <div class="font-bold text-sm sm:text-base text-[#2E3856] truncate">${vr.title}</div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs sm:text-sm font-bold text-[#2E3856] tabular-nums">${vr.progress} / ${total}</span>
+            <span class="w-7 h-7 rounded-full bg-teal-50 border border-teal-300 flex items-center justify-center text-sm">🍐</span>
+            <button type="button" onclick="toggleVrMusic()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-xs">${vr.musicOn ? '🔊' : '🔇'}</button>
+            <button type="button" onclick="stopVrMusic();vr.done=true;renderStudent();" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#2E3856]">Kết thúc</button>
+          </div>
+        </header>
+
+        ${vr.wrongMode ? `
+          <div class="bg-[#E14A3B] text-white px-4 sm:px-8 py-2 flex items-center justify-between text-xs sm:text-sm font-bold">
+            <span>😔 Chưa đúng! ${vr.resetWrong ? 'Tụt về vạch 0/' + total : 'Sai ' + vr.wrongStreak + '/' + vr.resetWrong}</span>
+            <span id="vrWrongCd" class="w-6 h-6 rounded-full border-2 border-white flex items-center justify-center text-xs tabular-nums">${vr.wrongCd}</span>
+          </div>
+        ` : `
+          <div class="relative h-1.5 bg-slate-200/80 w-full">
+            <div style="width:${myPct}%" class="h-full bg-[#14B8A6] transition-all duration-500"></div>
+            ${racers.map(r => {
+              const pct = Math.min(97, Math.max(1.5, Math.round((r.progress / Math.max(1, total)) * 95) + 1.5));
+              const isMe = r.id === 'me';
+              return `<div style="left:${pct}%" title="${r.name}: ${r.progress}/${total}" class="absolute -top-2.5 -translate-x-1/2 w-6 h-6 rounded-full bg-white shadow border-2 ${isMe ? 'border-[#14B8A6] z-20 scale-110' : 'border-slate-300 z-10 opacity-85'} flex items-center justify-center text-xs transition-all duration-500">${r.av || '🦊'}</div>`;
+            }).join('')}
+          </div>
+        `}
+
+        ${vr.wrongMode ? `
+          <div class="flex-1 flex flex-col items-center justify-center p-6">
+            <div class="max-w-xl w-full space-y-8">
+              <div class="text-center text-3xl sm:text-4xl font-bold text-[#2E3856]">${cur.ask}</div>
+              <div class="space-y-5 text-sm sm:text-base">
+                <div><div class="text-xs font-semibold text-slate-400 mb-1">Bạn cho rằng:</div><div class="text-[#2E3856] font-medium">${cur.opts[vr.pickedOpt].text}</div></div>
+                <div><div class="text-xs font-semibold text-emerald-600 mb-1">Đáp án đúng:</div><div class="text-[#2E3856] font-semibold">${cur.correct}</div></div>
+              </div>
+            </div>
+          </div>
+        ` : `
+          <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 gap-6 sm:gap-10">
+            <div class="text-center space-y-1.5 cursor-pointer" onclick="speakText('${cur.ask.replace(/'/g, "\\'")}', 1)">
+              <div class="text-2xl sm:text-4xl font-bold text-[#2E3856] tracking-tight">${cur.ask}</div>
+              ${cur.ipa ? `<div class="text-lg sm:text-2xl font-bold text-[#2E3856]">-</div><div class="text-xl sm:text-3xl font-bold text-[#2E3856]">${cur.ipa}</div>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 max-w-4xl w-full">
+              ${cur.opts.map((opt, idx) => `
+                <button type="button" ${vr.answered ? 'disabled' : ''} onclick="pickVocabOption(${idx})" class="px-5 py-4 min-h-[92px] sm:min-h-[108px] rounded-xl flex items-center justify-center gap-3 text-center transition ${vr.answered && opt.ok ? 'bg-[#A7F3D0] border border-[#34D399]' : 'bg-white shadow-sm border border-transparent hover:border-slate-300'}">
+                  <span class="text-sm sm:text-base font-medium text-[#2E3856]">${opt.text}</span>
+                  ${(vr.answered && opt.ok) ? '<span class="ml-auto w-7 h-7 rounded-full bg-white text-emerald-600 font-bold flex items-center justify-center">✓</span>' : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `}
+      </div>
+    `;
     return;
   }
 
@@ -2405,6 +2583,138 @@ function hoverLevel(lvId) {
 function cancelHoverLevel() {
   clearTimeout(_hoverLvTimer);
 }
+let _vrMusicAudio = null, _vrSynthTimer = null, _vrAudioCtx = null;
+function playVrSfx(type) {
+  try {
+    if (!_vrAudioCtx) _vrAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _vrAudioCtx;
+    const o = ctx.createOscillator(), gn = ctx.createGain();
+    o.connect(gn); gn.connect(ctx.destination);
+    if (type === 'ok') {
+      o.type = 'sine'; o.frequency.setValueAtTime(587, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+      gn.gain.setValueAtTime(0.14, ctx.currentTime); gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      o.start(); o.stop(ctx.currentTime + 0.23);
+    } else {
+      o.type = 'triangle'; o.frequency.setValueAtTime(240, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.22);
+      gn.gain.setValueAtTime(0.16, ctx.currentTime); gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      o.start(); o.stop(ctx.currentTime + 0.26);
+    }
+  } catch (e) {}
+}
+function startVrMusic(url) {
+  stopVrMusic();
+  if (url) {
+    _vrMusicAudio = new Audio(url);
+    _vrMusicAudio.loop = true;
+    _vrMusicAudio.volume = 0.32;
+    _vrMusicAudio.play().catch(() => {});
+    return;
+  }
+  const notes = [261.6, 329.6, 392.0, 523.2, 392.0, 329.6, 293.7, 349.2];
+  let step = 0;
+  _vrSynthTimer = setInterval(() => {
+    try {
+      if (!_vrAudioCtx) _vrAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = _vrAudioCtx;
+      const o = ctx.createOscillator(), gn = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(notes[step % notes.length], ctx.currentTime);
+      gn.gain.setValueAtTime(0.04, ctx.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+      o.connect(gn); gn.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.19);
+      step++;
+    } catch (e) {}
+  }, 260);
+}
+function stopVrMusic() {
+  if (_vrMusicAudio) { _vrMusicAudio.pause(); _vrMusicAudio = null; }
+  clearInterval(_vrSynthTimer); _vrSynthTimer = null;
+}
+function toggleVrMusic() {
+  if (!state.vocabRace) return;
+  state.vocabRace.musicOn = !state.vocabRace.musicOn;
+  if (state.vocabRace.musicOn) startVrMusic(state.vocabRace.musicUrl);
+  else stopVrMusic();
+  renderStudent();
+}
+function createVocabGame(clsId) {
+  const title = (document.getElementById('vgTitle')?.value || '').trim() || 'Đấu trường Từ vựng';
+  const dir = document.getElementById('vgDir')?.value || 'en_vi';
+  const mode = document.getElementById('vgMode')?.value || 'live';
+  const resetWrong = parseInt(document.getElementById('vgReset')?.value || '1', 10);
+  const musicUrl = (document.getElementById('vgMusicUrl')?.value || '').trim();
+  const raw = document.getElementById('vgWords')?.value || '';
+  const words = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split('|').map(x => x.trim());
+    if (p.length >= 3) return { en: p[0], ipa: p[1], vi: p.slice(2).join(' ') };
+    if (p.length === 2) return { en: p[0], ipa: '', vi: p[1] };
+    const eq = l.split(/\s*[=:\-–]\s*/);
+    return eq.length >= 2 ? { en: eq[0].trim(), ipa: '', vi: eq.slice(1).join(' - ').trim() } : null;
+  }).filter(Boolean);
+  if (words.length < 4) { showToast('Cần ít nhất 4 từ vựng!'); return; }
+  VOCAB_GAMES.unshift({ id: 'vg_' + Date.now(), classId: clsId, title, direction: dir, mode, resetWrong, musicUrl, words, status: 'open' });
+  renderTeacher();
+  showToast('Đã tạo & mở phòng thi từ vựng!');
+}
+function toggleVocabGameStatus(vgId) {
+  const g = VOCAB_GAMES.find(x => x.id === vgId);
+  if (g) { g.status = g.status === 'open' ? 'closed' : 'open'; renderTeacher(); }
+}
+function deleteVocabGame(vgId) {
+  const idx = VOCAB_GAMES.findIndex(x => x.id === vgId);
+  if (idx >= 0) { VOCAB_GAMES.splice(idx, 1); renderTeacher(); }
+}
+function startVocabRace(vgId) {
+  const vg = VOCAB_GAMES.find(x => x.id === vgId);
+  if (!vg || !vg.words || vg.words.length < 4) return;
+  const shuf = a => [...a].sort(() => Math.random() - 0.5);
+  const deck = shuf(vg.words).map(item => {
+    const ask = vg.direction === 'en_vi' ? item.en : item.vi;
+    const correct = vg.direction === 'en_vi' ? item.vi : item.en;
+    const others = shuf(vg.words.filter(w => w.en !== item.en)).slice(0, 3);
+    const opts = shuf([{ text: correct, ok: true }, ...others.map(o => ({ text: vg.direction === 'en_vi' ? o.vi : o.en, ok: false }))]);
+    return { ask, ipa: vg.direction === 'en_vi' ? (item.ipa || '') : '', correct, opts, pair: item };
+  });
+  state.vocabRace = { gameId: vg.id, title: vg.title, direction: vg.direction, resetWrong: vg.resetWrong, musicUrl: vg.musicUrl || '', musicOn: true, deck, qIdx: 0, progress: 0, wrongStreak: 0, wrongCount: 0, wrongLog: [], answered: false, pickedOpt: null, wrongMode: false, wrongCd: 2, peers: [], done: false };
+  state.stuPageMode = 'vocab_race';
+  startVrMusic(vg.musicUrl || '');
+  renderStudent();
+}
+function pickVocabOption(idx) {
+  const vr = state.vocabRace;
+  if (!vr || vr.answered || vr.wrongMode) return;
+  const cur = vr.deck[vr.qIdx];
+  const chosen = cur.opts[idx];
+  vr.answered = true; vr.pickedOpt = idx;
+  if (chosen.ok) {
+    if (vr.musicOn) playVrSfx('ok');
+    vr.progress++; vr.wrongStreak = 0;
+    renderStudent();
+    setTimeout(() => {
+      if (vr.progress >= vr.deck.length || vr.qIdx >= vr.deck.length - 1) { vr.done = true; stopVrMusic(); renderStudent(); }
+      else { vr.qIdx++; vr.answered = false; vr.pickedOpt = null; renderStudent(); }
+    }, 550);
+  } else {
+    if (vr.musicOn) playVrSfx('no');
+    vr.wrongCount++; vr.wrongStreak++; vr.wrongLog.push(cur.pair);
+    if (vr.resetWrong > 0 && vr.wrongStreak >= vr.resetWrong) { vr.progress = 0; vr.wrongStreak = 0; }
+    vr.wrongMode = true; vr.wrongCd = 2;
+    renderStudent();
+    const t = setInterval(() => {
+      vr.wrongCd--;
+      const el = document.getElementById('vrWrongCd'); if (el) el.textContent = vr.wrongCd;
+      if (vr.wrongCd <= 0) {
+        clearInterval(t);
+        vr.wrongMode = false; vr.answered = false; vr.pickedOpt = null;
+        vr.qIdx = vr.qIdx < vr.deck.length - 1 ? vr.qIdx + 1 : 0;
+        renderStudent();
+      }
+    }, 1000);
+  }
+}
 function openClassPage(id) { state.classId = id; state.page = 'class'; state.classSection = null; renderTeacher(); }
 function openClassFromMonitor(id) { state.classId = id; state.page = 'class'; state.classSection = 'analytics'; state.tierFilter = 'yeu'; state.selectedStudentId = null; renderTeacher(); }
 function openAssignmentPage(id) { state.assignId = id; state.assignEditMode = false; state.page = 'assignment'; renderTeacher(); }
@@ -2774,6 +3084,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796053335"></script>
+<script type="module" src="./app-backend.js?v=1796103240"></script>
 </body>
 </html>
