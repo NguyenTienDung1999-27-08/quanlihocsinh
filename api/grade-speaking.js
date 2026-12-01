@@ -17,8 +17,8 @@ async function callGemini(key, payload) {
     const err = new Error(`Gemini API (${model}) lỗi ${resp.status}: ${errText}`);
     err.status = resp.status;
     lastErr = err;
-    const isNotFound = resp.status === 404 || /NOT_FOUND|not found/i.test(errText);
-    if (!isNotFound || i === GEMINI_MODELS.length - 1) {
+    const isFallbackErr = resp.status === 404 || resp.status === 400 || /NOT_FOUND|INVALID_ARGUMENT|not found/i.test(errText);
+    if (!isFallbackErr || i === GEMINI_MODELS.length - 1) {
       throw err;
     }
   }
@@ -72,8 +72,7 @@ module.exports = async function handler(req, res) {
       ],
       generationConfig: {
         temperature: 0.0,
-        maxOutputTokens: 200,
-        thinkingConfig: { thinkingBudget: 0 }
+        maxOutputTokens: 200
       }
     });
 
@@ -129,8 +128,7 @@ module.exports = async function handler(req, res) {
           required: ['score', 'contentFeedback', 'grammarFeedback', 'pronunciationFeedback', 'betterSentence']
         },
         maxOutputTokens: 600,
-        temperature: 0.2,
-        thinkingConfig: { thinkingBudget: 0 }
+        temperature: 0.2
       }
     });
 

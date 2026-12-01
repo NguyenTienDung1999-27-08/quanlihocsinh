@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796138996" />
+  <link rel="manifest" href="./manifest.json?v=1796139493" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1275,7 +1275,7 @@ function renderTeacher() {
                     <div>
                       <div class="font-medium text-[#1D1D1F]">${sb.title}</div>
                       ${sb.flag ? `<div class="mt-1 text-[11px] font-medium text-[#FF3B30]">⚠ ${sb.flag}</div>` : ''}
-                      ${sb.type === 'shadow' ? `<div class="mt-0.5 text-[11px] text-[#86868B]">Có file ghi âm (còn ${sb.audioSavedDaysLeft} ngày)</div>` : ''}
+                      ${(sb.type === 'shadow' || sb.type === 'dictation_qa') ? `<div class="mt-0.5 text-[11px] text-[#86868B]">Có bài nghe / ghi âm${sb.audioSavedDaysLeft ? ' (còn ' + sb.audioSavedDaysLeft + ' ngày)' : ''}</div>` : ''}
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
                       <span class="font-semibold text-[#0071E3] tabular-nums">${sb.score}</span>
@@ -1415,63 +1415,115 @@ function renderTeacher() {
   }
 
   if (state.page === 'submission') {
-    const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
-    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0];
-    const sub = (stu && stu.subs && (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0])) || { title: 'Bài nộp', score: '—', type: 'exam', answers: {}, questionDetails: [] };
+    const cls = CLASSES.find(c => String(c.id) === String(state.selectedClassId || state.classId)) || CLASSES[0] || { name: 'Lớp học' };
+    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0] || { name: 'Học viên', email: '', subs: [] };
+    const sub = (stu.subs && (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0])) || { title: 'Bài nộp', score: '—', type: 'exam', answers: {} };
+    const linkedAssign = ASSIGNMENTS.find(a => (sub.assignmentId && String(a.id) === String(sub.assignmentId)) || (sub.title && a.title === sub.title)) || null;
+    const examDetails = (Array.isArray(sub.questionDetails) && sub.questionDetails.length > 0)
+      ? sub.questionDetails
+      : (linkedAssign && Array.isArray(linkedAssign.questions) ? linkedAssign.questions : []);
+    const qaList = Array.isArray(sub.qaResults) ? sub.qaResults : (Array.isArray(sub.speakingResults) ? sub.speakingResults : []);
+    const lineList = Array.isArray(sub.lineDetails) ? sub.lineDetails : [];
+    const ansKeys = sub.answers && typeof sub.answers === 'object' ? Object.keys(sub.answers) : [];
+
+    let bodyHtml = '';
+    if (sub.type === 'dictation_qa' || qaList.length > 0 || sub.dictationText) {
+      bodyHtml = `
+        <div class="space-y-4">
+          ${sub.dictationText ? `
+            <div class="p-4 rounded-xl bg-[#F5F5F7] text-xs space-y-1">
+              <div class="font-semibold text-[#1D1D1F]">Bài nghe chép của học viên:</div>
+              <div class="text-[#424245] whitespace-pre-line leading-relaxed">${sub.dictationText}</div>
+            </div>
+          ` : ''}
+          ${qaList.length > 0 ? qaList.map((item, i) => `
+            <div class="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+              <div class="flex justify-between items-start gap-3">
+                <div class="font-semibold text-[#1D1D1F]">Câu ${i + 1}: ${item.question || ''}</div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-bold shrink-0">${item.score ?? '—'}/10</span>
+              </div>
+              ${item.audioUrl ? `<audio controls src="${item.audioUrl}" class="h-8 w-full"></audio>` : ''}
+              ${item.transcript ? `<div class="text-slate-700"><strong>Nghe được:</strong> "${item.transcript}"</div>` : ''}
+              ${item.feedback ? `<div class="text-slate-600 whitespace-pre-line">${item.feedback}</div>` : ''}
+            </div>
+          `).join('') : '<div class="p-4 rounded-xl bg-slate-50 text-xs text-slate-500">Không có chi tiết câu trả lời ghi âm được lưu cho bài nộp này.</div>'}
+        </div>
+      `;
+    } else if (sub.type === 'exam' || examDetails.length > 0 || ansKeys.length > 0) {
+      if (examDetails.length > 0) {
+        bodyHtml = `
+          <div class="space-y-2.5">
+            ${examDetails.map((q, idx) => {
+              const ua = sub.answers ? sub.answers[q.id] : undefined;
+              const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
+              const ok = ua && q.ans && String(ua).trim().toLowerCase() === String(q.ans).trim().toLowerCase();
+              return `
+                <div class="p-3 rounded-xl border ${ok ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/40'} text-xs flex justify-between gap-4">
+                  <span><strong>Câu ${idx + 1}:</strong> ${q.prompt || ''}</span>
+                  <span class="shrink-0 font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}">HS điền: "${displayUa}" ${ok ? '' : (q.ans ? '(Đúng: ' + q.ans + ')' : '')}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="space-y-2">
+            ${ansKeys.map((k, idx) => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-white text-xs flex justify-between gap-4">
+                <span><strong>Câu ${idx + 1} (ID ${k}):</strong></span>
+                <span class="font-semibold text-slate-800">${sub.answers[k] || '(Bỏ trống)'}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    } else if (lineList.length > 0) {
+      bodyHtml = `
+        <div class="space-y-3">
+          ${lineList.map((d, i) => {
+            const sDiff = d.speechText ? compareWords(d.en || '', d.speechText) : null;
+            const dDiff = d.dictText ? compareWords(d.en || '', d.dictText) : null;
+            const bestDiff = sDiff || dDiff;
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 text-xs space-y-2">
+                <div class="flex justify-between items-start gap-3">
+                  <div class="font-medium text-slate-900">${i + 1}. ${d.en || ''}</div>
+                  <span class="font-semibold tabular-nums shrink-0 ${(d.speechPct || d.dictPct || 0) >= 70 ? 'text-emerald-700' : 'text-rose-600'}">
+                    ${bestDiff ? `${bestDiff.matched}/${bestDiff.total} từ (${bestDiff.pct}%)` : `${d.speechPct || d.dictPct || 0}%`}
+                  </span>
+                </div>
+                ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
+                ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ:</strong> "${d.dictText}"</div>` : ''}
+                ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc:</strong> "${d.speechText}"</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `<div class="p-5 rounded-xl bg-slate-50 text-xs text-slate-500">Bài nộp này chỉ lưu điểm tổng (${sub.score || '—'}), chưa có dữ liệu chi tiết từng câu.</div>`;
+    }
+
     bc.innerHTML = `
       <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
       <span>/</span>
       <span class="font-medium text-slate-900">${stu.name}</span>
     `;
     root.innerHTML = `
-      <div class="bg-white rounded-lg border border-slate-200 p-6 max-w-4xl">
-        <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-slate-200">
+      <div class="apple-card p-6 max-w-4xl">
+        <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-black/[0.06]">
           <div class="flex items-start gap-3">
-            <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0">← Quay lại</button>
+            <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] shrink-0">← Quay lại</button>
             <div>
-              <h1 class="text-lg font-semibold text-slate-900">${sub.title}</h1>
-              <p class="text-xs text-slate-500">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
-              ${sub.flag ? `<div class="mt-1.5 inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">⚠ Cảnh báo: ${sub.flag}</div>` : ''}
+              <h1 class="text-lg font-bold text-[#1D1D1F]">${sub.title || 'Bài nộp'}</h1>
+              <p class="text-xs text-[#86868B]">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
+              ${sub.flag ? `<div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full bg-[#FF3B30]/10 text-xs font-semibold text-[#FF3B30]">⚠ ${sub.flag}</div>` : ''}
             </div>
           </div>
-          <span class="text-lg font-semibold text-blue-600 tabular-nums">${sub.score}</span>
+          <span class="text-lg font-bold text-[#0071E3] tabular-nums">${sub.score || '—'}</span>
         </div>
-        ${sub.type === 'exam' ? `
-          <div class="space-y-2.5">
-            ${(sub.questionDetails || []).map((q, idx) => {
-              const ua = sub.answers[q.id];
-              const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
-              const ok = ua && ua.toLowerCase() === q.ans.toLowerCase();
-              return `
-                <div class="p-3 rounded-md border ${ok ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/40'} text-xs flex justify-between gap-4">
-                  <span><strong>Câu ${idx+1}:</strong> ${q.prompt}</span>
-                  <span class="shrink-0 font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}">HS điền: "${displayUa}" ${ok ? '' : '(Đúng: ' + q.ans + ')'}</span>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : `
-          <div class="space-y-3">
-            ${(sub.lineDetails || []).map((d, i) => {
-              const sDiff = d.speechText ? compareWords(d.en, d.speechText) : null;
-              const dDiff = d.dictText ? compareWords(d.en, d.dictText) : null;
-              const bestDiff = sDiff || dDiff;
-              return `
-                <div class="p-3.5 rounded-md border border-slate-200 text-xs space-y-2">
-                  <div class="flex justify-between items-start gap-3">
-                    <div class="font-medium text-slate-900">${i+1}. ${d.en}</div>
-                    <span class="font-semibold tabular-nums shrink-0 ${(d.speechPct || d.dictPct) >= 70 ? 'text-emerald-700' : 'text-rose-600'}">
-                      ${bestDiff ? `${bestDiff.matched}/${bestDiff.total} từ (${bestDiff.pct}%)` : `${d.speechPct || d.dictPct || 0}%`}
-                    </span>
-                  </div>
-                  ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
-                  ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ (Dictation):</strong> "${d.dictText}" ${d.dictMissed && d.dictMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.dictMissed.join(', ')}</span>` : ''}</div>` : ''}
-                  ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc (Speech):</strong> "${d.speechText}" ${d.speechMissed && d.speechMissed.length ? `<span class="text-rose-600">· Thiếu/sai: ${d.speechMissed.join(', ')}</span>` : ''}</div>` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `}
+        ${bodyHtml}
       </div>
     `;
   }
@@ -3703,6 +3755,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796138996"></script>
+<script type="module" src="./app-backend.js?v=1796139493"></script>
 </body>
 </html>
