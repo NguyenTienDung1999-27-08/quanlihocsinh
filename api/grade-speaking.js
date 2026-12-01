@@ -1,19 +1,28 @@
-const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
 
 async function callGemini(key, payload) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  if (!resp.ok) {
+  let lastErr = null;
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const model = GEMINI_MODELS[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (resp.ok) {
+      return resp.json();
+    }
     const errText = await resp.text();
-    const err = new Error(`Gemini API (${GEMINI_MODEL}) lỗi ${resp.status}: ${errText}`);
+    const err = new Error(`Gemini API (${model}) lỗi ${resp.status}: ${errText}`);
     err.status = resp.status;
-    throw err;
+    lastErr = err;
+    const isNotFound = resp.status === 404 || /NOT_FOUND|not found/i.test(errText);
+    if (!isNotFound || i === GEMINI_MODELS.length - 1) {
+      throw err;
+    }
   }
-  return resp.json();
+  throw lastErr;
 }
 
 module.exports = async function handler(req, res) {
