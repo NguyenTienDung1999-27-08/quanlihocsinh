@@ -1,4 +1,20 @@
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3-flash-preview'];
+const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+
+async function callGemini(key, payload) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${key}`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!resp.ok) {
+    const errText = await resp.text();
+    const err = new Error(`Gemini API (${GEMINI_MODEL}) lỗi ${resp.status}: ${errText}`);
+    err.status = resp.status;
+    throw err;
+  }
+  return resp.json();
+}
 
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -29,97 +45,87 @@ module.exports = async function handler(req, res) {
     }
     const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim();
 
-    const prompt = [
-      'Bạn là giáo viên tiếng Anh chấm bài nói cho học sinh Việt Nam. Hãy NGHE TRỰC TIẾP file ghi âm giọng nói của học sinh đính kèm, đối chiếu với Full Sub Audio và Câu hỏi bên dưới.',
-      `Full Sub Audio: ${transcriptContext || '(Không có)'}`,
-      `Câu hỏi: ${question || '(Không có)'}`,
-      '',
-      'Quy tắc chấm công tâm:',
-      '- Nếu học sinh trả lời đúng ý chính dù sai nhẹ ngữ pháp vẫn cho điểm khá (7.0–8.5) và chỉ gợi ý chỉnh nhẹ.',
-      '- Nếu học sinh chỉ đọc lại câu hỏi, im lặng hoặc trả lời lạc đề thì chấm 0–2.0.',
-      '',
-      'Bắt buộc trả về JSON hợp lệ với đúng 6 trường sau:',
-      '{',
-      '  "score": number (thang 0 đến 10, ví dụ 8.5),',
-      '  "transcript": string (gỡ băng chính xác những gì học sinh đã nói bằng tiếng Anh),',
-      '  "contentFeedback": string (nhận xét ý đúng/thiếu so với Full Sub & câu hỏi, 1 câu tiếng Việt),',
-      '  "grammarFeedback": string (nhận xét ngữ pháp/từ vựng hoặc ghi "Ổn, chỉ cần chỉnh nhẹ...", 1 câu tiếng Việt),',
-      '  "pronunciationFeedback": string (nghe trực tiếp từ audio để nhận xét ngữ điệu lên xuống giọng, trọng âm, nối âm, chỗ ngập ngừng hoặc âm đuôi chưa rõ, 1–2 câu tiếng Việt),',
-      '  "betterSentence": string (1 câu tiếng Anh mẫu ngắn gọn, tự nhiên để học sinh đọc lại)',
-      '}'
-    ].join('\n');
+    // BƯỚC 1 (Nghe mù - Blind Transcription): CHỈ gửi audio, TUYỆT ĐỐI KHÔNG gửi câu hỏi hay bài mẫu
+    const blindPrompt = [
+      'Listen to this audio carefully and transcribe verbatim ONLY the exact English words clearly spoken by the speaker.',
+      'Do NOT guess, invent, extrapolate, or autocomplete any words.',
+      'If the audio is silent, only background noise, unintelligible, gibberish, not English, or contains fewer than 2 clear English words, output EXACTLY: [UNCLEAR]'
+    ].join(' ');
 
-    const payload = {
+    const step1Data = await callGemini(key, {
       contents: [
         {
           parts: [
             { inlineData: { mimeType: cleanMime, data: cleanBase64 } },
-            { text: prompt }
+            { text: blindPrompt }
           ]
         }
       ],
+      generationConfig: {
+        temperature: 0.0,
+        maxOutputTokens: 200,
+        thinkingConfig: { thinkingBudget: 0 }
+      }
+    });
+
+    const rawTranscript = String(step1Data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    const enWords = rawTranscript.replace(/[^a-zA-Z0-9'\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+
+    if (!rawTranscript || /\[UNCLEAR\]/i.test(rawTranscript) || enWords.length < 2) {
+      const unclearFb = [
+        '• Ý & Nội dung: Không nghe rõ câu trả lời hoặc câu nói quá ngắn/chưa đúng câu.',
+        '• Ngữ pháp: Chưa đánh giá được do chưa có câu trả lời rõ ràng.',
+        '• Phát âm & Ngữ điệu: Cần nói to, rõ ràng hơn và trả lời thành câu tiếng Anh hoàn chỉnh.',
+        '• Gợi ý nói hay hơn: (Hãy thu âm lại câu trả lời rõ ràng hơn)'
+      ].join('\n');
+      return res.status(200).json({
+        score: '0.0',
+        transcript: 'Không nghe rõ / Nói chưa đúng câu',
+        contentFeedback: 'Không nghe rõ câu trả lời hoặc câu nói quá ngắn/chưa đúng câu.',
+        grammarFeedback: 'Chưa đánh giá được do chưa có câu trả lời rõ ràng.',
+        pronunciationFeedback: 'Cần nói to, rõ ràng hơn và trả lời thành câu tiếng Anh hoàn chỉnh.',
+        betterSentence: '',
+        feedback: unclearFb
+      });
+    }
+
+    // BƯỚC 2 (Chấm điểm khắt khe): gửi chữ Bước 1 + câu hỏi + Full Sub Audio
+    const gradePrompt = [
+      'Bạn là giáo viên tiếng Anh chấm bài nói khắt khe cho học sinh Việt Nam.',
+      `Full Sub Audio: ${transcriptContext || '(Không có)'}`,
+      `Câu hỏi: ${question || '(Không có)'}`,
+      `Bản gỡ băng học sinh nói: "${rawTranscript}"`,
+      '',
+      'Quy tắc chấm điểm khắt khe (thang 0 đến 10):',
+      '- Nếu học sinh nói sai ý, lạc đề, vô nghĩa hoặc lặp lại nguyên văn câu hỏi thì chấm TỐI ĐA 2.0/10.',
+      '- Nếu trả lời đúng ý chính nhưng sai nhẹ ngữ pháp/từ vựng thì cho 7.0–8.5 và chỉ ra lỗi cụ thể.',
+      '- Trả lời đúng, tự nhiên, ngữ pháp chuẩn cho 8.5–10.0.',
+      '',
+      'Trả về JSON thuần đúng 5 trường: score, contentFeedback, grammarFeedback, pronunciationFeedback, betterSentence.'
+    ].join('\n');
+
+    const step2Data = await callGemini(key, {
+      contents: [{ parts: [{ text: gradePrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'OBJECT',
           properties: {
             score: { type: 'NUMBER' },
-            transcript: { type: 'STRING' },
             contentFeedback: { type: 'STRING' },
             grammarFeedback: { type: 'STRING' },
             pronunciationFeedback: { type: 'STRING' },
             betterSentence: { type: 'STRING' }
           },
-          required: [
-            'score',
-            'transcript',
-            'contentFeedback',
-            'grammarFeedback',
-            'pronunciationFeedback',
-            'betterSentence'
-          ]
+          required: ['score', 'contentFeedback', 'grammarFeedback', 'pronunciationFeedback', 'betterSentence']
         },
-        maxOutputTokens: 900,
-        temperature: 0.3
+        maxOutputTokens: 600,
+        temperature: 0.2,
+        thinkingConfig: { thinkingBudget: 0 }
       }
-    };
+    });
 
-    let geminiData = null;
-    let lastErrStatus = 500;
-    let lastErrText = '';
-
-    for (let i = 0; i < GEMINI_MODELS.length; i++) {
-      const model = GEMINI_MODELS[i];
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-      const modelPayload = model.includes('2.5')
-        ? {
-            ...payload,
-            generationConfig: {
-              ...payload.generationConfig,
-              thinkingConfig: { thinkingBudget: 0 }
-            }
-          }
-        : payload;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(modelPayload)
-      });
-
-      if (resp.ok) {
-        geminiData = await resp.json();
-        break;
-      }
-
-      lastErrStatus = resp.status;
-      lastErrText = await resp.text();
-      const isModelNotFound = resp.status === 404 || /not found|model/i.test(lastErrText);
-      if (!isModelNotFound || i === GEMINI_MODELS.length - 1) {
-        return res.status(lastErrStatus).json({ error: `Gemini API (${model}) lỗi: ${lastErrText}` });
-      }
-    }
-
-    const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const rawText = String(step2Data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
     const jsonMatch = rawText.match(/\{[\s\S]*\}/);
     const cleanedJson = jsonMatch ? jsonMatch[0] : '{}';
     let parsed = {};
@@ -128,10 +134,9 @@ module.exports = async function handler(req, res) {
     } catch (_) {
       parsed = {
         score: 0,
-        transcript: '(Không phân tích được phản hồi)',
-        contentFeedback: rawText,
+        contentFeedback: 'Không phân tích được phản hồi chấm điểm.',
         grammarFeedback: 'Ổn',
-        pronunciationFeedback: 'Chưa đủ dữ liệu nhận xét phát âm.',
+        pronunciationFeedback: 'Cần nói rõ ràng và đúng trọng âm hơn.',
         betterSentence: ''
       };
     }
@@ -139,7 +144,6 @@ module.exports = async function handler(req, res) {
     const numScore = Number(parsed.score);
     const clampedScore = Number.isFinite(numScore) ? Math.min(10, Math.max(0, numScore)) : 0;
     const score = clampedScore.toFixed(1);
-    const transcript = String(parsed.transcript || '(Không nghe rõ nội dung)').trim();
     const contentFeedback = String(parsed.contentFeedback || '').trim();
     const grammarFeedback = String(parsed.grammarFeedback || '').trim();
     const pronunciationFeedback = String(parsed.pronunciationFeedback || '').trim();
@@ -154,7 +158,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       score,
-      transcript,
+      transcript: rawTranscript,
       contentFeedback,
       grammarFeedback,
       pronunciationFeedback,
@@ -162,7 +166,7 @@ module.exports = async function handler(req, res) {
       feedback
     });
   } catch (err) {
-    console.error('grade-speaking gemini error:', err);
-    return res.status(500).json({ error: err?.message || 'Lỗi xử lý chấm điểm Speaking.' });
+    console.error('grade-speaking error:', err);
+    return res.status(err?.status || 500).json({ error: err?.message || 'Lỗi xử lý chấm điểm Speaking.' });
   }
 };

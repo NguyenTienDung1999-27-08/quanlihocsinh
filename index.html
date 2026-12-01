@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796135197" />
+  <link rel="manifest" href="./manifest.json?v=1796137071" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -162,7 +162,7 @@
     </aside>
 
     <div class="flex-1 min-w-0 flex flex-col min-h-screen">
-      <header id="appTopHeader" class="h-15 py-2 bg-white/80 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header id="appTopHeader" class="h-14 bg-white/95 backdrop-blur-xl border-b border-black/[0.06] px-4 sm:px-7 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="flex items-center gap-3 min-w-0">
           <button id="mobileMenuBtn" type="button" onclick="document.getElementById('appSidebar').classList.toggle('hidden')" class="md:hidden px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[13px] font-medium text-[#1D1D1F] shrink-0">☰ Menu</button>
           <div id="topBreadcrumb" class="flex items-center gap-2 text-[14px] font-medium text-[#86868B] min-w-0 truncate"></div>
@@ -373,8 +373,11 @@ function handleForgotPassword() {
   showToast('Đã gửi link đặt lại mật khẩu tới ' + email);
 }
 function toggleStudentPreview() {
+  if (typeof stopVrMusic === 'function') stopVrMusic();
+  if (typeof stopVrTimer === 'function') stopVrTimer();
   state.previewStudent = !state.previewStudent;
   const btn = document.getElementById('btnPreviewStudent');
+  const sb = document.getElementById('appSidebar');
   if (state.previewStudent) {
     if (btn) btn.textContent = 'Quay lại Quản lý';
     document.getElementById('teacherView').classList.add('hidden');
@@ -383,6 +386,7 @@ function toggleStudentPreview() {
     renderStudent();
   } else {
     if (btn) btn.textContent = 'Xem giao diện Học viên';
+    if (sb) { sb.style.display = ''; sb.classList.add('hidden', 'md:flex'); }
     document.getElementById('studentView').classList.add('hidden');
     document.getElementById('teacherView').classList.remove('hidden');
     renderTeacher();
@@ -518,6 +522,8 @@ function setStudentNav(tabId) {
 }
 
 function renderTeacher() {
+  const _sb = document.getElementById('appSidebar'); if (_sb) _sb.style.display = '';
+  if (state.classSection !== 'vocab_race' && !state.watchVocabGameId && typeof stopVrMusic === 'function') stopVrMusic();
   const topHdr = document.getElementById('appTopHeader'); if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
   const mobMenu = document.getElementById('mobileMenuBtn'); if (mobMenu) mobMenu.classList.remove('hidden');
   const root = document.getElementById('teacherView');
@@ -1039,8 +1045,8 @@ function renderTeacher() {
                 <tr class="hover:bg-slate-50">
                   <td class="px-4 py-2.5 font-medium text-slate-900">${s.name}</td>
                   <td class="px-4 py-2.5 tabular-nums">
-                    <span class="text-slate-700 font-medium">${s.present}/${s.totalSessions} buổi</span>
-                    ${s.absent > 0 ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px]">Vắng ${s.absent}</span>` : '<span class="ml-2 text-emerald-600 text-[11px]">Đầy đủ</span>'}
+                    <span class="text-slate-700 font-medium">${s.present || 0}/${s.totalSessions || 15} buổi</span>
+                    ${(s.absent || 0) > 0 ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px]">Vắng ${s.absent || 0}</span>` : '<span class="ml-2 text-emerald-600 text-[11px]">Đầy đủ</span>'}
                   </td>
                   <td class="px-4 py-2.5 text-right space-x-1">
                     <button type="button" onclick="setAtt(${s.id}, 'present')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='present'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Có mặt</button>
@@ -1219,7 +1225,7 @@ function renderTeacher() {
         { id: 'chualam', label: 'Chưa làm bài', count: STUDENTS.filter(s => s.tier === 'chualam').length, dot: 'bg-rose-500' }
       ];
       const filteredStu = state.tierFilter ? STUDENTS.filter(s => s.tier === state.tierFilter) : [];
-      const stu = state.selectedStudentId ? STUDENTS.find(s => s.id === state.selectedStudentId) : null;
+      const stu = state.selectedStudentId ? STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) : null;
 
       rightPaneHtml = `
         <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-5 items-start">
@@ -1240,9 +1246,9 @@ function renderTeacher() {
             <div class="panel-enter w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
               <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Học viên (${filteredStu.length})</div>
               ${filteredStu.map(s => {
-                const active = stu && stu.id === s.id;
+                const active = stu && String(stu.id) === String(s.id);
                 return `
-                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : s.id};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
+                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${String(s.id)}'`};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
                     <div class="flex items-center justify-between gap-2 text-[13px]">
                       <span class="font-medium truncate min-w-0">${s.name}</span>
                       <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? '' : 'text-[#FF3B30]'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
@@ -1265,7 +1271,7 @@ function renderTeacher() {
               </div>
               <div class="divide-y divide-black/[0.05]">
                 ${stu.subs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
-                  <button type="button" onclick="openFullSubmissionPage(${stu.id}, '${sb.id}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
+                  <button type="button" onclick="openFullSubmissionPage('${String(stu.id)}', '${String(sb.id)}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
                     <div>
                       <div class="font-medium text-[#1D1D1F]">${sb.title}</div>
                       ${sb.flag ? `<div class="mt-1 text-[11px] font-medium text-[#FF3B30]">⚠ ${sb.flag}</div>` : ''}
@@ -1410,8 +1416,8 @@ function renderTeacher() {
 
   if (state.page === 'submission') {
     const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
-    const stu = STUDENTS.find(s => s.id === state.selectedStudentId) || STUDENTS[0];
-    const sub = stu.subs.find(x => x.id === state.selectedSubId) || stu.subs[0];
+    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0];
+    const sub = (stu && stu.subs && (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0])) || { title: 'Bài nộp', score: '—', type: 'exam', answers: {}, questionDetails: [] };
     bc.innerHTML = `
       <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
       <span>/</span>
@@ -1575,6 +1581,12 @@ function parseWordWorksheet(rawText) {
   return questions;
 }
 
+function openFullSubmissionPage(stuId, subId) {
+  state.selectedStudentId = stuId;
+  state.selectedSubId = subId;
+  state.page = 'submission';
+  renderTeacher();
+}
 function openClassPage(clsId) {
   state.selectedClassId = clsId;
   state.page = 'class';
@@ -2047,7 +2059,7 @@ function renderStudent() {
     if (topHdr) { topHdr.classList.add('hidden', 'md:flex'); }
     document.getElementById('appSidebar').style.display='none';
     const mBar = document.getElementById('mobileStudentTabBar'); if (mBar) mBar.classList.add('hidden');
-    bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);document.getElementById('appSidebar').style.display='';document.getElementById('appSidebar').classList.add('hidden');state.stuPageMode='home';renderStudent();" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">← Thoát phòng thi</button><span>/</span><span class="font-medium text-slate-900">Phòng thi trực tuyến</span>`;
+    bc.innerHTML = `<button type="button" onclick="clearInterval(state.examTimerRef);document.getElementById('appSidebar').style.display='';document.getElementById('appSidebar').classList.add('hidden', 'md:flex');state.stuPageMode='home';renderStudent();" class="px-2.5 py-1 rounded border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">← Thoát phòng thi</button><span>/</span><span class="font-medium text-slate-900">Phòng thi trực tuyến</span>`;
 
     const activeQs = getActiveExamQuestions();
     const answeredCount = activeQs.filter(q => (state.examAnswers[q.id] || '').trim() !== '').length;
@@ -2115,7 +2127,7 @@ function renderStudent() {
     };
 
     root.innerHTML = `
-      <div class="sticky top-0 md:top-14 z-30 bg-[#F5F5F7]/90 backdrop-blur-xl -mx-4 px-4 sm:-mx-6 sm:px-6 pt-2 pb-2.5 space-y-2 border-b border-black/[0.04] md:border-0">
+      <div class="sticky top-0 md:top-14 z-30 bg-[#F5F5F7] -mx-4 px-4 sm:-mx-6 sm:px-6 pt-2.5 pb-2.5 space-y-2 border-b border-black/[0.06]">
         <div class="md:hidden flex items-center justify-between gap-2 h-10">
           <button type="button" onclick="clearInterval(state.examTimerRef);state.stuPageMode='home';renderStudent();" class="px-3 py-1.5 rounded-full bg-white text-xs font-semibold text-[#1D1D1F] shadow-sm shrink-0">← Thoát</button>
           <div class="flex items-center gap-1.5">
@@ -3175,6 +3187,7 @@ function startVrMusic(url) {
   const notes = [330, 392, 440, 523, 440, 392, 330, 294];
   let step = 0;
   _vrLoop = setInterval(() => {
+    if (state.stuPageMode !== 'vocab_race' && !state.watchVocabGameId) { stopVrMusic(); return; }
     try {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       if (!_vrCtx) _vrCtx = new C();
@@ -3682,6 +3695,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796135197"></script>
+<script type="module" src="./app-backend.js?v=1796137071"></script>
 </body>
 </html>
