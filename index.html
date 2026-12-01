@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796115619" />
+  <link rel="manifest" href="./manifest.json?v=1796133449" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1121,120 +1121,63 @@ function renderTeacher() {
           </div>
         `;
       } else {
-      const lvClasses = CLASSES.filter(c => c.levelId === cls.levelId);
+      const cfg = getVgConfig(cls.id);
       const batchRows = state.vgBatchPreview || [];
-      const tlType = state.vgTimeLimitType || 'none';
-      const tlVal = state.vgTimeLimitVal || (tlType === 'per_q' ? 10 : 3);
+      const dirLbl = cfg.direction === 'en_vi' ? 'Anh → Việt' : (cfg.direction === 'vi_en' ? 'Việt → Anh' : '2 chiều');
+      const modeLbl = cfg.mode === 'live' ? 'Live cả lớp' : 'Mở cả tuần';
+      const rwLbl = cfg.resetWrong > 0 ? ('Sai ' + cfg.resetWrong + ' câu về 0') : 'Không tụt về 0';
+      const tmLbl = cfg.timeLimitType === 'per_q' ? (cfg.timeLimitVal + 's/câu') : (cfg.timeLimitType === 'total' ? (cfg.timeLimitVal + ' phút/trận') : 'Không giới hạn giờ');
       rightPaneHtml = `
         <div class="panel-enter space-y-5">
-          <div class="apple-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-8 h-8 rounded-full bg-[#4255FF]/10 text-[#4255FF] flex items-center justify-center text-sm shrink-0">🎵</span>
-              <div class="min-w-0">
-                <div class="text-xs font-semibold text-[#1D1D1F]">Nhạc nền chung cho tất cả phòng thi</div>
-                <div class="text-[11px] text-[#86868B] truncate">${APP_SETTINGS.vocabMusicUrl ? 'Đang dùng file MP3 riêng đã cài' : 'Đang dùng nhạc điện tử Electrodoodle tích hợp'}</div>
-              </div>
-            </div>
-            <button type="button" onclick="openGlobalMusicModal()" class="px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] shrink-0">Cài nhạc nền chung</button>
-          </div>
-
           <div class="apple-card p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="text-sm font-semibold text-[#1D1D1F]">Đẩy Excel &amp; Tạo phòng hàng loạt</div>
-                <div class="text-[11.5px] text-[#86868B]">Mỗi Sheet đặt tên ngày (VD: <span class="font-semibold text-[#1D1D1F]">20-12</span>, <span class="font-semibold text-[#1D1D1F]">22-12</span>), gồm 3 cột: <span class="font-semibold text-[#1D1D1F]">Tiếng anh | Phiên âm | Tiếng việt</span></div>
-              </div>
-              <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3.5 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-semibold text-[#0071E3]">⬇ Tải file Excel mẫu</button>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <label class="cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-4 flex flex-col items-center justify-center text-center gap-1 transition">
-                <input id="vgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleVocabExcelUpload(this)" />
-                <div class="text-xs font-semibold text-[#1D1D1F]">📊 Chọn hoặc kéo thả file Excel (.xlsx)</div>
-                <div class="text-[11px] text-[#86868B]">Hỗ trợ 1 file nhiều Sheet cho cả tháng — tự nhận ngày mở từ tên Sheet</div>
-              </label>
-              <div class="rounded-2xl bg-[#F5F5F7] p-3 flex flex-col gap-1.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-semibold text-[#6E6E73]">Hoặc dán nhanh 3 cột từ Excel (Ctrl + V)</span>
-                  <button type="button" onclick="parseVocabPasteRows()" class="px-2.5 py-1 rounded-full bg-white text-[11px] font-semibold text-[#0071E3] shadow-sm">Nhận bảng</button>
-                </div>
-                <textarea id="vgExcelPaste" rows="2" placeholder="Quét 3 cột trong Excel rồi Ctrl+V vào đây..." class="w-full px-3 py-2 rounded-xl bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-              <select id="vgDir" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-                <option value="en_vi">Anh → Việt</option>
-                <option value="vi_en">Việt → Anh</option>
-                <option value="mix">Ngẫu nhiên 2 chiều</option>
-              </select>
-              <select id="vgMode" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-                <option value="live">Thi Live cả lớp</option>
-                <option value="open">Mở tự luyện cả tuần</option>
-              </select>
-              <select id="vgReset" class="px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-                <option value="1">Sai 1 câu tụt về 0</option>
-                <option value="2">Sai 2 câu tụt về 0</option>
-                <option value="0">Không tụt về 0</option>
-              </select>
-              <div class="flex gap-1.5">
-                <select id="vgTimeType" onchange="state.vgTimeLimitType=this.value;renderTeacher();" class="flex-1 min-w-0 px-2.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-                  <option value="none" ${tlType==='none'?'selected':''}>Không giới hạn giờ</option>
-                  <option value="per_q" ${tlType==='per_q'?'selected':''}>Giây / câu</option>
-                  <option value="total" ${tlType==='total'?'selected':''}>Phút / trận</option>
-                </select>
-                ${tlType !== 'none' ? `<input id="vgTimeVal" type="number" min="1" max="120" value="${tlVal}" oninput="state.vgTimeLimitVal=Number(this.value)||1" class="w-16 px-2.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-center text-[#1D1D1F]" />` : ''}
-              </div>
-            </div>
-
-            <div class="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-[#1D1D1F]">Nhân bản thành phòng riêng cho các lớp (${cls.levelId})</span>
-                <label class="inline-flex items-center gap-1.5 text-[#0071E3] font-medium cursor-pointer">
-                  <input type="checkbox" onchange="document.querySelectorAll('.vg-cls-cb').forEach(x=>x.checked=this.checked)" ${lvClasses.length===1?'checked':''} class="accent-[#0071E3]" />
-                  <span>Chọn cả Level (${lvClasses.length} lớp)</span>
+              <div class="text-sm font-semibold text-[#1D1D1F]">Tạo phòng Đấu trường Từ vựng</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="cursor-pointer px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition">
+                  <input id="vgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleVocabExcelUpload(this)" />
+                  <span>📊 Import Excel</span>
                 </label>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${lvClasses.map(c => `
-                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-xs font-medium text-[#1D1D1F] cursor-pointer shadow-sm">
-                    <input type="checkbox" class="vg-cls-cb accent-[#0071E3]" value="${c.id}" ${c.id===cls.id?'checked':''} />
-                    <span>${c.name}</span>
-                  </label>
-                `).join('')}
+                <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3] transition">⬇ Mẫu Excel</button>
+                <button type="button" onclick="openGlobalMusicModal()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition">🎵 Nhạc nền</button>
+                <button type="button" onclick="openVocabSettingsModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-semibold text-[#0071E3] transition">⚙ Cài đặt</button>
               </div>
             </div>
+
+            <button type="button" onclick="openVocabSettingsModal('${cls.id}')" class="w-full text-left px-3.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-[#EFEFF4] text-xs text-[#6E6E73] flex flex-wrap items-center justify-between gap-2 transition">
+              <span>${dirLbl} · ${modeLbl} · ${rwLbl} · ${tmLbl} · ${cfg.targetClassIds.length} lớp</span>
+              <span class="text-[#0071E3] font-semibold">Chỉnh sửa →</span>
+            </button>
 
             ${batchRows.length > 0 ? `
               <div class="rounded-2xl border border-black/[0.08] overflow-hidden">
                 <div class="px-4 py-2.5 bg-[#FBFBFD] border-b border-black/[0.06] flex items-center justify-between text-xs font-semibold text-[#1D1D1F]">
-                  <span>Xem trước ${batchRows.length} bộ từ từ Excel (tự nhận ngày ở tên Sheet)</span>
-                  <button type="button" onclick="state.vgBatchPreview=[];renderTeacher();" class="text-[#FF3B30] hover:underline">Xóa bảng tạm</button>
+                  <span>${batchRows.length} bộ từ từ Excel</span>
+                  <button type="button" onclick="state.vgBatchPreview=[];renderTeacher();" class="text-[#FF3B30] hover:underline">Xóa</button>
                 </div>
                 <div class="divide-y divide-black/[0.05] max-h-64 overflow-y-auto">
                   ${batchRows.map((row, idx) => `
                     <div class="px-4 py-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs bg-white">
                       <input type="text" value="${row.title}" oninput="state.vgBatchPreview[${idx}].title=this.value" class="sm:col-span-4 px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] font-semibold text-[#1D1D1F]" />
                       <div class="sm:col-span-2 text-[#6E6E73] tabular-nums">${row.words.length} từ</div>
-                      <div class="sm:col-span-3 flex items-center gap-1">
-                        <span class="text-[10.5px] text-[#86868B] shrink-0">Mở:</span>
-                        <input type="datetime-local" value="${row.openAt || ''}" oninput="state.vgBatchPreview[${idx}].openAt=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
-                      </div>
-                      <div class="sm:col-span-2 flex items-center gap-1">
-                        <span class="text-[10.5px] text-[#86868B] shrink-0">Đóng:</span>
-                        <input type="datetime-local" value="${row.closeAt || ''}" oninput="state.vgBatchPreview[${idx}].closeAt=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
-                      </div>
-                      <div class="sm:col-span-1 text-right">
-                        <button type="button" onclick="state.vgBatchPreview.splice(${idx},1);renderTeacher();" class="text-[#FF3B30] font-semibold">×</button>
-                      </div>
+                      <input type="datetime-local" value="${row.openAt || ''}" oninput="state.vgBatchPreview[${idx}].openAt=this.value" class="sm:col-span-3 px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <input type="datetime-local" value="${row.closeAt || ''}" oninput="state.vgBatchPreview[${idx}].closeAt=this.value" class="sm:col-span-2 px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <div class="sm:col-span-1 text-right"><button type="button" onclick="state.vgBatchPreview.splice(${idx},1);renderTeacher();" class="text-[#FF3B30] font-semibold">×</button></div>
                     </div>
                   `).join('')}
                 </div>
               </div>
               <div class="flex justify-end">
-                <button type="button" onclick="saveBatchVocabGames()" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Lên lịch hàng loạt (${batchRows.length} bộ)</button>
+                <button type="button" onclick="saveBatchVocabGames('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Lên lịch hàng loạt</button>
               </div>
-            ` : ''}
+            ` : `
+              <div class="space-y-3">
+                <input id="vgQuickTitle" type="text" placeholder="Tên bộ từ (VD: Unit 5 - Cửa hàng)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                <textarea id="vgExcelPaste" rows="7" placeholder="Dán trực tiếp 3 cột từ Excel (Ctrl + V): Tiếng anh | Phiên âm | Tiếng việt" class="w-full p-3.5 rounded-xl bg-[#F5F5F7] text-xs font-mono leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+                <div class="flex justify-end">
+                  <button type="button" onclick="createQuickVocabFromPaste('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Mở phòng thi</button>
+                </div>
+              </div>
+            `}
           </div>
 
           <div class="apple-card overflow-hidden">
@@ -1358,17 +1301,16 @@ function renderTeacher() {
       <div class="space-y-6">
         <div class="apple-seg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1">
           ${[
-            { id: 'assignments', label: 'Bài tập đã giao', count: clsAssigns.length + ' bài' },
-            { id: 'students', label: 'Học viên', count: cls.students + ' HS' },
-            { id: 'attendance', label: 'Điểm danh', count: 'Hôm nay' },
-            { id: 'vocab_race', label: 'Đấu trường Từ vựng', count: VOCAB_GAMES.filter(g=>g.classId===cls.id).length + ' phòng' },
-            { id: 'analytics', label: 'Thống kê & Soi bài', count: cls.unsubmitted + ' chưa nộp' }
+            { id: 'assignments', label: 'Bài tập đã giao' },
+            { id: 'students', label: 'Học viên' },
+            { id: 'attendance', label: 'Điểm danh' },
+            { id: 'vocab_race', label: 'Đấu trường Từ vựng' },
+            { id: 'analytics', label: 'Thống kê & Soi bài' }
           ].map(m => {
             const active = state.classSection === m.id;
             return `
-              <button type="button" onmouseenter="hoverClassSection('${m.id}')" onmouseleave="cancelHoverClassSection()" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="apple-seg-btn px-4 py-2.5 text-left flex items-center justify-between text-[13px] ${active ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
+              <button type="button" onmouseenter="hoverClassSection('${m.id}')" onmouseleave="cancelHoverClassSection()" onclick="state.classSection='${active ? '' : m.id}'||null;state.tierFilter=null;state.selectedStudentId=null;renderTeacher();" class="apple-seg-btn px-4 py-2.5 text-center flex items-center justify-center text-[13px] ${active ? 'active font-semibold' : 'text-[#6E6E73] hover:text-[#1D1D1F] font-medium'}">
                 <span>${m.label}</span>
-                <span class="text-[11px] ${active ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums">${m.count}</span>
               </button>
             `;
           }).join('')}
@@ -2956,16 +2898,112 @@ function parseVocabPasteRows() {
   state.vgBatchPreview = [{ title, words, openAt: '', closeAt: '' }];
   renderTeacher();
 }
-function saveBatchVocabGames() {
+function getVgConfig(clsId) {
+  if (!state.vgConfig) {
+    state.vgConfig = { direction: 'en_vi', mode: 'live', resetWrong: 1, timeLimitType: 'none', timeLimitVal: 10, targetClassIds: clsId ? [clsId] : [] };
+  }
+  if (clsId && (!state.vgConfig.targetClassIds || state.vgConfig.targetClassIds.length === 0)) {
+    state.vgConfig.targetClassIds = [clsId];
+  }
+  return state.vgConfig;
+}
+function openVocabSettingsModal(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId) || { id: clsId, levelId: '' };
+  const lvClasses = CLASSES.filter(c => c.levelId === cls.levelId);
+  const cfg = getVgConfig(clsId);
+  openModal(`
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Cài đặt Đấu trường Từ vựng</h3>
+      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] text-[#86868B] flex items-center justify-center text-sm">×</button>
+    </div>
+    <div class="space-y-4 mb-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Chiều hỏi</label>
+          <select id="cfgVgDir" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="en_vi" ${cfg.direction==='en_vi'?'selected':''}>Anh → Việt</option>
+            <option value="vi_en" ${cfg.direction==='vi_en'?'selected':''}>Việt → Anh</option>
+            <option value="mix" ${cfg.direction==='mix'?'selected':''}>Ngẫu nhiên 2 chiều</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Chế độ</label>
+          <select id="cfgVgMode" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="live" ${cfg.mode==='live'?'selected':''}>Thi Live cả lớp</option>
+            <option value="open" ${cfg.mode==='open'?'selected':''}>Mở tự luyện cả tuần</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Sai bao nhiêu câu tụt về 0 (0 = không tụt)</label>
+          <input id="cfgVgReset" type="number" min="0" max="50" value="${cfg.resetWrong}" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Giới hạn thời gian</label>
+          <select id="cfgVgTimeType" onchange="document.getElementById('cfgVgTimeWrap').classList.toggle('hidden', this.value==='none')" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="none" ${cfg.timeLimitType==='none'?'selected':''}>Không giới hạn giờ</option>
+            <option value="per_q" ${cfg.timeLimitType==='per_q'?'selected':''}>Giới hạn giây / câu</option>
+            <option value="total" ${cfg.timeLimitType==='total'?'selected':''}>Giới hạn phút / trận</option>
+          </select>
+        </div>
+        <div id="cfgVgTimeWrap" class="${cfg.timeLimitType==='none'?'hidden':''}">
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Số giây / phút</label>
+          <input id="cfgVgTimeVal" type="number" min="1" max="120" value="${cfg.timeLimitVal || 10}" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
+        </div>
+      </div>
+      <div class="rounded-2xl bg-[#F5F5F7] p-3.5 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-[#1D1D1F]">Lớp áp dụng (${cls.levelId})</span>
+          <label class="inline-flex items-center gap-1.5 text-[#0071E3] font-medium cursor-pointer">
+            <input type="checkbox" onchange="document.querySelectorAll('.cfg-vg-cls').forEach(x=>x.checked=this.checked)" class="accent-[#0071E3]" />
+            <span>Chọn cả Level</span>
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${lvClasses.map(c => `
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-xs font-medium text-[#1D1D1F] cursor-pointer shadow-sm">
+              <input type="checkbox" class="cfg-vg-cls accent-[#0071E3]" value="${c.id}" ${cfg.targetClassIds.includes(c.id)?'checked':''} />
+              <span>${c.name}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
+      <button type="button" onclick="saveVocabSettingsModal('${clsId}')" class="px-5 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu cài đặt</button>
+    </div>
+  `);
+}
+function saveVocabSettingsModal(clsId) {
+  const cbs = Array.from(document.querySelectorAll('.cfg-vg-cls:checked')).map(x => x.value);
+  state.vgConfig = {
+    direction: document.getElementById('cfgVgDir')?.value || 'en_vi',
+    mode: document.getElementById('cfgVgMode')?.value || 'live',
+    resetWrong: Math.max(0, Number(document.getElementById('cfgVgReset')?.value || 0)),
+    timeLimitType: document.getElementById('cfgVgTimeType')?.value || 'none',
+    timeLimitVal: Math.max(1, Number(document.getElementById('cfgVgTimeVal')?.value || 10)),
+    targetClassIds: cbs.length ? cbs : [clsId]
+  };
+  closeModal();
+  renderTeacher();
+}
+function createQuickVocabFromPaste(clsId) {
+  const raw = (document.getElementById('vgExcelPaste')?.value || '').trim();
+  if (!raw) { showToast('Hãy dán 3 cột từ Excel vào ô trước!'); return; }
+  const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+  const words = parseVocabTableRows(rows);
+  if (words.length < 4) { showToast('Cần ít nhất 4 từ vựng!'); return; }
+  const title = (document.getElementById('vgQuickTitle')?.value || '').trim() || 'Bộ từ mới';
+  state.vgBatchPreview = [{ title, words, openAt: '', closeAt: '' }];
+  saveBatchVocabGames(clsId);
+}
+function saveBatchVocabGames(clsId) {
   const batch = state.vgBatchPreview || [];
   if (batch.length === 0) { showToast('Chưa có bộ từ nào!'); return; }
-  const clsIds = Array.from(document.querySelectorAll('.vg-cls-cb:checked')).map(x => x.value);
-  if (clsIds.length === 0) { showToast('Chọn ít nhất 1 lớp!'); return; }
-  const direction = document.getElementById('vgDir')?.value || 'en_vi';
-  const mode = document.getElementById('vgMode')?.value || 'live';
-  const resetWrong = Number(document.getElementById('vgReset')?.value || 1);
-  const timeLimitType = document.getElementById('vgTimeType')?.value || 'none';
-  const timeLimitVal = Number(document.getElementById('vgTimeVal')?.value || 0);
+  const cfg = getVgConfig(clsId);
+  const clsIds = (cfg.targetClassIds && cfg.targetClassIds.length) ? cfg.targetClassIds : [clsId];
   let created = 0;
   batch.forEach((b, bIdx) => {
     clsIds.forEach((cid, cIdx) => {
@@ -2973,11 +3011,11 @@ function saveBatchVocabGames() {
         id: 'vg_' + Date.now() + '_' + bIdx + '_' + cIdx,
         classId: cid,
         title: b.title || 'Bộ từ mới',
-        direction,
-        mode,
-        resetWrong,
-        timeLimitType,
-        timeLimitVal,
+        direction: cfg.direction,
+        mode: cfg.mode,
+        resetWrong: cfg.resetWrong,
+        timeLimitType: cfg.timeLimitType,
+        timeLimitVal: cfg.timeLimitVal,
         openAt: b.openAt || '',
         closeAt: b.closeAt || '',
         musicUrl: APP_SETTINGS.vocabMusicUrl || '',
@@ -2989,7 +3027,7 @@ function saveBatchVocabGames() {
   });
   state.vgBatchPreview = [];
   renderTeacher();
-  showToast('Đã tạo & lên lịch ' + created + ' phòng thi cho ' + clsIds.length + ' lớp!');
+  showToast('Đã tạo ' + created + ' phòng Đấu trường Từ vựng!');
 }
 var VOCAB_LIVE_PEERS = window.VOCAB_LIVE_PEERS || {};
 window.VOCAB_LIVE_PEERS = VOCAB_LIVE_PEERS;
@@ -3386,11 +3424,7 @@ function buildSmartPushFormHtml(opts) {
             <option value="live">Thi Live cả lớp</option>
             <option value="open">Mở cả tuần</option>
           </select>
-          <select id="mpVgReset" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="1">Sai 1 câu về 0</option>
-            <option value="2">Sai 2 câu về 0</option>
-            <option value="0">Không tụt về 0</option>
-          </select>
+          <input id="mpVgReset" type="number" min="0" max="50" value="1" title="Sai bao nhiêu câu tụt về 0 (0 = không tụt)" placeholder="Sai mấy câu về 0" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
           <div class="flex gap-1">
             <select id="mpVgTimeType" onchange="document.getElementById('mpVgTimeVal').classList.toggle('hidden', this.value==='none')" class="flex-1 min-w-0 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
               <option value="none">Tự do giờ</option>
@@ -3647,6 +3681,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796115619"></script>
+<script type="module" src="./app-backend.js?v=1796133449"></script>
 </body>
 </html>

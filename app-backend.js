@@ -11,14 +11,11 @@ import {
   getPendingByEmail,
   subscribeToStudentDoc,
   subscribeTeacherCollections,
-  subscribeStudentVocabGames,
-  subscribeVocabConfig,
   loadPublicBootstrap,
   loadClassesList,
   loadTeacherPortalData,
   loadStudentPortalData,
   saveSettings,
-  saveVocabConfig,
   updateCurrentUserProfile,
   setOrUpdatePassword,
   upsertStaffPermission,
@@ -36,11 +33,6 @@ import {
   deleteSubmissionsByAssignment,
   saveSubmission,
   saveAttendance,
-  saveVocabGame,
-  updateVocabGameStatus,
-  deleteVocabGameDoc,
-  updateVocabLivePlayer,
-  subscribeVocabLivePlayers,
   uploadAudioToCloudinary
 } from './firebase-service.js';
 
@@ -52,24 +44,13 @@ const replaceArr = (arr, next) => {
 
 let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
-let unsubscribeStudentVocabGames = null;
-let unsubscribeVocabLive = null;
-let unsubscribeVocabConfig = null;
-let unsubscribeTeacherVocabWatch = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
 window.SUBMISSIONS = window.SUBMISSIONS || [];
-window.VOCAB_GAMES = window.VOCAB_GAMES || [];
-window.APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
-window.VOCAB_LIVE_PEERS = window.VOCAB_LIVE_PEERS || {};
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
-  if (unsubscribeStudentVocabGames) { try { unsubscribeStudentVocabGames(); } catch (_) {} unsubscribeStudentVocabGames = null; }
-  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
-  if (unsubscribeVocabConfig) { try { unsubscribeVocabConfig(); } catch (_) {} unsubscribeVocabConfig = null; }
-  if (unsubscribeTeacherVocabWatch) { try { unsubscribeTeacherVocabWatch(); } catch (_) {} unsubscribeTeacherVocabWatch = null; }
 }
 
 function stripLeadingTitleLines(lines) {
@@ -233,7 +214,6 @@ async function resolveUserSession(user) {
     window.state.userRole = null;
     window.state.stuClassId = '';
     window.state.currentStudent = null;
-    document.getElementById('authBootOverlay')?.classList.add('hidden');
     document.getElementById('authSplash')?.classList.add('hidden');
     document.getElementById('appShell')?.classList.add('hidden');
     document.getElementById('pendingWaitView')?.classList.add('hidden');
@@ -246,8 +226,7 @@ async function resolveUserSession(user) {
     return;
   }
 
-  // Ngay khi user tồn tại -> ẩn #authBootOverlay / #loginView và hiện #appShell
-  document.getElementById('authBootOverlay')?.classList.add('hidden');
+  // Ngay khi user tồn tại -> ẩn #loginView và hiện #appShell
   document.getElementById('authSplash')?.classList.add('hidden');
   document.getElementById('loginView')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
@@ -269,8 +248,6 @@ async function resolveUserSession(user) {
       replaceArr(window.ASSIGNMENTS, data.assignments);
       replaceArr(window.STUDENTS, data.students);
       replaceArr(window.SUBMISSIONS, data.submissions);
-      replaceArr(window.VOCAB_GAMES, data.vocabGames);
-      Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, data.vocabConfig || {});
       ATTENDANCE_DOCS = data.attendance || [];
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
         window.state.selectedLevelId = window.LEVELS[0].id;
@@ -278,21 +255,13 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       showLoggedInShell('teacher');
 
-      unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
-        Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, cfg || {});
-        if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.classSection === 'vocab_race') {
-          window.renderTeacher();
-        }
-      });
-
       unsubscribeTeacherAll = subscribeTeacherCollections({
         onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onStudents: (list) => { replaceArr(window.STUDENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onPending: (list) => { replaceArr(window.PENDING_STUDENTS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
+        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
       });
       return;
     }
@@ -309,8 +278,6 @@ async function resolveUserSession(user) {
       replaceArr(window.ASSIGNMENTS, sData.assignments);
       replaceArr(window.STUDENTS, (sData.classmates || []).filter(x => x && typeof x === 'object'));
       replaceArr(window.SUBMISSIONS, sData.submissions);
-      replaceArr(window.VOCAB_GAMES, sData.vocabGames);
-      Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, sData.vocabConfig || {});
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
@@ -327,19 +294,6 @@ async function resolveUserSession(user) {
 
       showLoggedInShell('student');
 
-      unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
-        Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, cfg || {});
-      });
-
-      if (stu.classId) {
-        unsubscribeStudentVocabGames = subscribeStudentVocabGames(stu.classId, (list) => {
-          replaceArr(window.VOCAB_GAMES, list);
-          if ((window.state.userRole === 'student' || window.state.previewStudent) && window.state.stuPageMode !== 'vocab_race') {
-            window.renderStudent();
-          }
-        });
-      }
-
       unsubscribeStudentDoc = subscribeToStudentDoc(email, async (freshStu) => {
         if (!freshStu) return;
         const classChanged = freshStu.classId !== window.state.currentStudent?.classId;
@@ -353,16 +307,6 @@ async function resolveUserSession(user) {
           replaceArr(window.ASSIGNMENTS, nextData.assignments);
           replaceArr(window.STUDENTS, (nextData.classmates || []).filter(x => x && typeof x === 'object'));
           replaceArr(window.SUBMISSIONS, nextData.submissions);
-          replaceArr(window.VOCAB_GAMES, nextData.vocabGames);
-          if (unsubscribeStudentVocabGames) { try { unsubscribeStudentVocabGames(); } catch (_) {} }
-          unsubscribeStudentVocabGames = freshStu.classId
-            ? subscribeStudentVocabGames(freshStu.classId, (list) => {
-                replaceArr(window.VOCAB_GAMES, list);
-                if ((window.state.userRole === 'student' || window.state.previewStudent) && window.state.stuPageMode !== 'vocab_race') {
-                  window.renderStudent();
-                }
-              })
-            : null;
           recomputeDerivedStats();
           window.renderStudent();
         }
@@ -425,9 +369,6 @@ checkRedirectResult().catch((err) => {
     errEl.classList.remove('hidden');
   }
 });
-
-document.getElementById('authBootOverlay')?.classList.remove('hidden');
-document.getElementById('loginView')?.classList.add('hidden');
 
 onAuthChange(resolveUserSession);
 
@@ -625,63 +566,6 @@ window.onPushFilePick = async function (inputEl, badgeId, titleInputId) {
 
 window.submitSmartPush = async function (ids) {
   if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
-
-  if (document.getElementById('pushTabVocab')?.classList.contains('active')) {
-    let batch = window.state.mpVgBatch || [];
-    if (batch.length === 0) {
-      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
-      if (raw) {
-        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
-        const words = typeof window.parseVocabTableRows === 'function'
-          ? window.parseVocabTableRows(rows)
-          : rows.map(r => r.length >= 3 ? { en: r[0].trim(), ipa: r[1].trim(), vi: r.slice(2).join(' ').trim() } : (r.length === 2 ? { en: r[0].trim(), ipa: '', vi: r[1].trim() } : null)).filter(Boolean);
-        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
-      }
-    }
-    if (batch.length === 0) { window.showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
-    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
-    const vgMode = document.getElementById('mpVgMode')?.value || 'live';
-    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
-    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
-    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
-    const nowTs = Date.now();
-    const gamesToSave = [];
-    batch.forEach((b, bIdx) => {
-      ids.forEach((cid, cIdx) => {
-        gamesToSave.push({
-          id: 'vg_' + nowTs + '_' + bIdx + '_' + cIdx,
-          classId: cid,
-          title: b.title || 'Từ vựng mới',
-          direction,
-          mode: vgMode,
-          resetWrong,
-          timeLimitType,
-          timeLimitVal,
-          openAt: b.openAt || '',
-          closeAt: b.closeAt || '',
-          musicUrl: window.APP_SETTINGS.vocabMusicUrl || '',
-          status: 'open',
-          words: b.words || [],
-          createdBy: window.state.userEmail || ''
-        });
-      });
-    });
-    try {
-      window.showToast(`Đang lưu ${gamesToSave.length} phòng Đấu trường Từ vựng lên Firebase...`);
-      await Promise.all(gamesToSave.map(g => saveVocabGame(g)));
-      gamesToSave.forEach(g => {
-        if (!window.VOCAB_GAMES.some(x => x.id === g.id)) window.VOCAB_GAMES.unshift(g);
-      });
-      window.state.mpVgBatch = [];
-      window.closeModal();
-      window.renderTeacher();
-      window.showToast(`Đã giao ${gamesToSave.length} phòng Đấu trường Từ vựng!`);
-    } catch (err) {
-      window.showToast('Lỗi giao Đấu trường Từ vựng: ' + (err.message || err));
-    }
-    return;
-  }
-
   const t = document.getElementById('pushTitle')?.value.trim() || 'Bài tập mới';
   const w = document.getElementById('pushWeek')?.value || window.WEEKS_LIST[0];
   const sess = document.getElementById('pushSession')?.value.trim() || 'Buổi 1';
@@ -719,8 +603,6 @@ window.submitSmartPush = async function (ids) {
 
     const trTxt = isDictQa ? (document.getElementById('pushDictQaPaste')?.value || '').trim() : '';
     const spQs = isDictQa ? (document.getElementById('pushDictQaQuestions')?.value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
-    const openAt = document.getElementById('pushOpenAt')?.value || '';
-    const closeAt = document.getElementById('pushCloseAt')?.value || '';
 
     const newAssign = {
       id: String(Date.now()),
@@ -740,9 +622,7 @@ window.submitSmartPush = async function (ids) {
       transcriptText: trTxt,
       speakingQuestions: spQs,
       qaCount: spQs.length || 3,
-      openAt,
-      closeAt,
-      due: closeAt && typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(closeAt) : (closeAt ? closeAt.replace('T', ' ') : 'Không giới hạn'),
+      due: '30/11 · 21:00',
       done: '0 HS',
       open: true
     };
@@ -1193,320 +1073,5 @@ window.submitSpeakingQA = async function (assignId, qLen) {
     window.state.speakingGrading = '';
     window.renderStudent();
     window.showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
-  }
-};
-
-function attachVocabMusicUploader() {
-  const urlInput = document.getElementById('vgMusicUrl');
-  if (!urlInput || document.getElementById('vgMusicUploadWrap')) return;
-  const wrap = document.createElement('div');
-  wrap.id = 'vgMusicUploadWrap';
-  wrap.className = 'flex flex-col sm:flex-row gap-2 items-stretch sm:items-center';
-  urlInput.parentNode.insertBefore(wrap, urlInput);
-  wrap.appendChild(urlInput);
-  urlInput.classList.add('flex-1');
-
-  const lbl = document.createElement('label');
-  lbl.className = 'cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition select-none';
-  lbl.innerHTML = `<input id="vgMusicFile" type="file" accept="audio/*" class="hidden" /><span id="vgMusicFileName">🎵 Chọn MP3 tải lên</span>`;
-  wrap.appendChild(lbl);
-
-  const fileInput = lbl.querySelector('#vgMusicFile');
-  const nameSpan = lbl.querySelector('#vgMusicFileName');
-  fileInput.addEventListener('change', async () => {
-    const f = fileInput.files && fileInput.files[0];
-    if (!f) return;
-    nameSpan.textContent = 'Đang tải...';
-    try {
-      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
-      const uploadedUrl = await uploadAudioToCloudinary(f, f.name);
-      urlInput.value = uploadedUrl;
-      nameSpan.textContent = '✓ ' + f.name;
-      window.showToast('Đã tải nhạc nền MP3!');
-    } catch (err) {
-      nameSpan.textContent = '🎵 Chọn MP3 tải lên';
-      window.showToast('Lỗi tải MP3: ' + (err.message || err));
-    }
-  });
-}
-
-if (typeof window.renderTeacher === 'function') {
-  const _origRenderTeacher = window.renderTeacher;
-  window.renderTeacher = function (...args) {
-    const res = _origRenderTeacher.apply(this, args);
-    attachVocabMusicUploader();
-    return res;
-  };
-}
-
-window.createVocabGame = async function (clsId) {
-  const title = (document.getElementById('vgTitle')?.value || '').trim() || 'Đấu trường Từ vựng';
-  const dir = document.getElementById('vgDir')?.value || 'en_vi';
-  const mode = document.getElementById('vgMode')?.value || 'live';
-  const resetWrong = parseInt(document.getElementById('vgReset')?.value || '1', 10);
-  let musicUrl = (document.getElementById('vgMusicUrl')?.value || '').trim();
-  const musicFile = document.getElementById('vgMusicFile')?.files?.[0];
-  const raw = document.getElementById('vgWords')?.value || '';
-  const words = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-    const p = l.split('|').map(x => x.trim());
-    if (p.length >= 3) return { en: p[0], ipa: p[1], vi: p.slice(2).join(' ') };
-    if (p.length === 2) return { en: p[0], ipa: '', vi: p[1] };
-    const eq = l.split(/\s*[=:\-–]\s*/);
-    return eq.length >= 2 ? { en: eq[0].trim(), ipa: '', vi: eq.slice(1).join(' - ').trim() } : null;
-  }).filter(Boolean);
-  if (words.length < 4) { window.showToast('Cần ít nhất 4 từ vựng!'); return; }
-
-  try {
-    if (musicFile && !musicUrl.startsWith('http')) {
-      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
-      musicUrl = await uploadAudioToCloudinary(musicFile, musicFile.name);
-    }
-    const gameDoc = {
-      id: 'vg_' + Date.now(),
-      classId: clsId,
-      title,
-      direction: dir,
-      mode,
-      resetWrong,
-      musicUrl,
-      words,
-      status: 'open',
-      createdBy: window.state.userEmail || ''
-    };
-    await saveVocabGame(gameDoc);
-    if (!window.VOCAB_GAMES.some(x => x.id === gameDoc.id)) {
-      window.VOCAB_GAMES.unshift(gameDoc);
-    }
-    window.renderTeacher();
-    window.showToast('Đã tạo & lưu phòng thi từ vựng!');
-  } catch (err) {
-    window.showToast('Lỗi tạo phòng thi: ' + (err.message || err));
-  }
-};
-
-window.toggleVocabGameStatus = async function (vgId) {
-  const g = window.VOCAB_GAMES.find(x => x.id === vgId);
-  if (!g) return;
-  const nextStatus = g.status === 'open' ? 'closed' : 'open';
-  try {
-    await updateVocabGameStatus(vgId, nextStatus);
-    g.status = nextStatus;
-    window.renderTeacher();
-  } catch (err) {
-    window.showToast('Lỗi cập nhật trạng thái: ' + (err.message || err));
-  }
-};
-
-window.deleteVocabGame = async function (vgId) {
-  try {
-    await deleteVocabGameDoc(vgId);
-    const idx = window.VOCAB_GAMES.findIndex(x => x.id === vgId);
-    if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
-    window.renderTeacher();
-    window.showToast('Đã xóa phòng thi từ vựng!');
-  } catch (err) {
-    window.showToast('Lỗi xóa phòng thi: ' + (err.message || err));
-  }
-};
-
-const VR_PEER_AVATARS = ['🦊', '🐼', '🦁', '🐨', '🐸', '🐯', '🦄', '🐙', '🐧', '🦉'];
-function getMyVocabUid() {
-  const raw = currentAuthUser?.uid || window.state.currentStudent?.id || window.state.userEmail || 'guest';
-  return String(raw).replace(/[^a-zA-Z0-9_-]/g, '_');
-}
-function pickAvatarForUid(uid) {
-  let h = 0;
-  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
-  return VR_PEER_AVATARS[h % VR_PEER_AVATARS.length];
-}
-
-const _origStartVocabRace = window.startVocabRace;
-window.startVocabRace = function (vgId) {
-  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
-  if (typeof _origStartVocabRace === 'function') _origStartVocabRace(vgId);
-
-  const vg = window.VOCAB_GAMES.find(x => x.id === vgId);
-  const vr = window.state.vocabRace;
-  if (!vg || !vr || vg.mode !== 'live') return;
-
-  const myUid = getMyVocabUid();
-  const myAv = pickAvatarForUid(myUid);
-  updateVocabLivePlayer(vg.id, myUid, {
-    uid: myUid,
-    name: window.state.userName || 'Học viên',
-    av: myAv,
-    progress: 0,
-    done: false
-  }).catch(() => {});
-
-  unsubscribeVocabLive = subscribeVocabLivePlayers(vg.id, (players) => {
-    const curVr = window.state.vocabRace;
-    if (!curVr || curVr.gameId !== vg.id) return;
-    curVr.peers = players
-      .filter(p => String(p.id) !== myUid && String(p.uid || '') !== myUid)
-      .map(p => ({
-        id: p.id,
-        name: p.name || 'Bạn học',
-        av: p.av || '🦊',
-        progress: Number(p.progress) || 0,
-        done: !!p.done
-      }));
-    if (window.state.stuPageMode === 'vocab_race') {
-      window.renderStudent();
-    }
-  });
-};
-
-const _origPickVocabOption = window.pickVocabOption;
-window.pickVocabOption = function (idx) {
-  if (typeof _origPickVocabOption === 'function') _origPickVocabOption(idx);
-  const vr = window.state.vocabRace;
-  if (!vr) return;
-  const vg = window.VOCAB_GAMES.find(x => x.id === vr.gameId);
-  if (!vg || vg.mode !== 'live') return;
-
-  const myUid = getMyVocabUid();
-  const myAv = pickAvatarForUid(myUid);
-  const pushProgress = () => {
-    const curVr = window.state.vocabRace;
-    if (!curVr || curVr.gameId !== vg.id) return;
-    updateVocabLivePlayer(vg.id, myUid, {
-      uid: myUid,
-      name: window.state.userName || 'Học viên',
-      av: myAv,
-      progress: Number(curVr.progress) || 0,
-      done: !!curVr.done
-    }).catch(() => {});
-  };
-  pushProgress();
-  setTimeout(pushProgress, 620);
-};
-
-const _origOpenGlobalMusicModal = window.openGlobalMusicModal;
-window.openGlobalMusicModal = function () {
-  if (typeof _origOpenGlobalMusicModal === 'function') _origOpenGlobalMusicModal();
-  const fileEl = document.getElementById('globalMusicFile');
-  const urlEl = document.getElementById('globalMusicUrl');
-  if (fileEl && !fileEl.dataset.boundCloud) {
-    fileEl.dataset.boundCloud = '1';
-    fileEl.addEventListener('change', async () => {
-      const f = fileEl.files && fileEl.files[0];
-      if (!f) return;
-      try {
-        window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
-        const uploadedUrl = await uploadAudioToCloudinary(f, f.name);
-        if (urlEl) urlEl.value = uploadedUrl;
-        window.showToast('Đã tải nhạc nền MP3! Bấm "Lưu nhạc chung" để áp dụng.');
-      } catch (err) {
-        window.showToast('Lỗi tải MP3: ' + (err.message || err));
-      }
-    });
-  }
-};
-
-window.saveGlobalVocabMusic = async function () {
-  try {
-    const fileEl = document.getElementById('globalMusicFile');
-    const urlEl = document.getElementById('globalMusicUrl');
-    let u = (urlEl?.value || '').trim();
-    const f = fileEl?.files?.[0];
-    if (f && (!u || !u.startsWith('http'))) {
-      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
-      u = await uploadAudioToCloudinary(f, f.name);
-      if (urlEl) urlEl.value = u;
-    }
-    await saveVocabConfig({ vocabMusicUrl: u });
-    window.APP_SETTINGS.vocabMusicUrl = u;
-    window.closeModal();
-    window.renderTeacher();
-    window.showToast('Đã lưu nhạc nền chung lên hệ thống!');
-  } catch (err) {
-    window.showToast('Lỗi lưu nhạc nền chung: ' + (err.message || err));
-  }
-};
-
-window.saveBatchVocabGames = async function () {
-  const batch = window.state.vgBatchPreview || [];
-  if (batch.length === 0) { window.showToast('Chưa có bộ từ nào!'); return; }
-  const clsIds = Array.from(document.querySelectorAll('.vg-cls-cb:checked')).map(x => x.value);
-  if (clsIds.length === 0) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
-  const direction = document.getElementById('vgDir')?.value || 'en_vi';
-  const mode = document.getElementById('vgMode')?.value || 'live';
-  const resetWrong = Number(document.getElementById('vgReset')?.value || 1);
-  const timeLimitType = document.getElementById('vgTimeType')?.value || 'none';
-  const timeLimitVal = Number(document.getElementById('vgTimeVal')?.value || 0);
-
-  const nowTs = Date.now();
-  const gamesToSave = [];
-  batch.forEach((b, bIdx) => {
-    clsIds.forEach((cid, cIdx) => {
-      gamesToSave.push({
-        id: 'vg_' + nowTs + '_' + bIdx + '_' + cIdx,
-        classId: cid,
-        title: b.title || 'Bộ từ mới',
-        direction,
-        mode,
-        resetWrong,
-        timeLimitType,
-        timeLimitVal,
-        openAt: b.openAt || '',
-        closeAt: b.closeAt || '',
-        musicUrl: window.APP_SETTINGS.vocabMusicUrl || '',
-        status: 'open',
-        words: b.words || [],
-        createdBy: window.state.userEmail || ''
-      });
-    });
-  });
-
-  try {
-    window.showToast(`Đang lưu ${gamesToSave.length} phòng thi lên Firebase...`);
-    await Promise.all(gamesToSave.map(g => saveVocabGame(g)));
-    gamesToSave.forEach(g => {
-      if (!window.VOCAB_GAMES.some(x => x.id === g.id)) {
-        window.VOCAB_GAMES.unshift(g);
-      }
-    });
-    window.state.vgBatchPreview = [];
-    window.renderTeacher();
-    window.showToast(`Đã tạo & lên lịch ${gamesToSave.length} phòng thi cho ${clsIds.length} lớp!`);
-  } catch (err) {
-    window.showToast('Lỗi tạo phòng hàng loạt: ' + (err.message || err));
-  }
-};
-
-const _origOpenTeacherVocabWatch = window.openTeacherVocabWatch;
-window.openTeacherVocabWatch = function (vgId) {
-  if (unsubscribeTeacherVocabWatch) {
-    try { unsubscribeTeacherVocabWatch(); } catch (_) {}
-    unsubscribeTeacherVocabWatch = null;
-  }
-  if (typeof _origOpenTeacherVocabWatch === 'function') {
-    _origOpenTeacherVocabWatch(vgId);
-  } else {
-    window.state.watchVocabGameId = vgId;
-    window.state.watchMusicOn = false;
-    window.renderTeacher();
-  }
-  unsubscribeTeacherVocabWatch = subscribeVocabLivePlayers(vgId, (players) => {
-    window.VOCAB_LIVE_PEERS[vgId] = players;
-    if (window.state.watchVocabGameId === vgId) {
-      window.renderTeacher();
-    }
-  });
-};
-
-const _origCloseTeacherVocabWatch = window.closeTeacherVocabWatch;
-window.closeTeacherVocabWatch = function () {
-  if (unsubscribeTeacherVocabWatch) {
-    try { unsubscribeTeacherVocabWatch(); } catch (_) {}
-    unsubscribeTeacherVocabWatch = null;
-  }
-  if (typeof _origCloseTeacherVocabWatch === 'function') {
-    _origCloseTeacherVocabWatch();
-  } else {
-    window.state.watchVocabGameId = null;
-    window.state.watchMusicOn = false;
-    window.renderTeacher();
   }
 };
