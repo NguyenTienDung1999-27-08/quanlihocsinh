@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796142997" />
+  <link rel="manifest" href="./manifest.json?v=1796143637" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1241,8 +1241,8 @@ function renderTeacher() {
   }
 
   if (state.page === 'assignment') {
-    const a = ASSIGNMENTS.find(x => x.id === state.assignId) || ASSIGNMENTS[0];
-    const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
+    const a = ASSIGNMENTS.find(x => String(x.id) === String(state.selectedAssignId || state.assignId)) || ASSIGNMENTS[0];
+    const cls = CLASSES.find(c => String(c.id) === String(state.selectedClassId || state.classId)) || CLASSES[0];
     bc.innerHTML = `
       <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level & Lớp học</button>
       <span>/</span>
@@ -1514,6 +1514,13 @@ function openClassPage(clsId) {
   state.selectedClassId = clsId;
   state.page = 'class';
   state.classSection = 'assignments';
+  renderTeacher();
+}
+function openAssignmentPage(assignId) {
+  state.selectedAssignId = String(assignId);
+  state.assignId = String(assignId);
+  state.assignEditMode = false;
+  state.page = 'assignment';
   renderTeacher();
 }
 function deleteAssignment(assignId) {
@@ -3235,7 +3242,7 @@ function renderStudent() {
     <div class="max-w-5xl">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-lg font-semibold text-slate-900">${activeShadowAssign ? activeShadowAssign.title : 'Listening: Dealing with a Clogged Toilet'}</h1>
-        ${shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')) ? `<audio controls src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
+        ${shadowAudioSrc && (shadowAudioSrc.startsWith('data:') || shadowAudioSrc.startsWith('http')) ? `<audio id="shadowMainAudio" controls onloadedmetadata="this.playbackRate=state.shadowRate||1" src="${shadowAudioSrc}" class="h-8"></audio>` : ''}
       </div>
       <div class="apple-seg inline-flex gap-1 mb-5">
         <button type="button" onclick="state.shadowTab='dictation';renderStudent();" class="apple-seg-btn px-4 py-1.5 text-xs ${state.shadowTab==='dictation' ? 'active font-semibold' : 'text-[#6E6E73] font-medium'}">Dictation</button>
@@ -3250,7 +3257,7 @@ function renderStudent() {
               <span class="font-semibold tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
               <button type="button" onclick="if(state.shadowIdx<${activeLines.length-1}){state.shadowIdx++;renderStudent();}" class="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50">→</button>
             </div>
-            <select onchange="state.shadowRate=parseFloat(this.value)" class="px-2 py-1 rounded border border-slate-200 text-xs bg-white">
+            <select onchange="state.shadowRate=parseFloat(this.value);const au=document.getElementById('shadowMainAudio');if(au)au.playbackRate=state.shadowRate||1;" class="px-2 py-1 rounded border border-slate-200 text-xs bg-white">
               <option value="0.75" ${state.shadowRate===0.75?'selected':''}>0.75x</option>
               <option value="1" ${state.shadowRate===1?'selected':''}>1x</option>
               <option value="1.25" ${state.shadowRate===1.25?'selected':''}>1.25x</option>
@@ -3258,9 +3265,9 @@ function renderStudent() {
           </div>
 
           <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-4 py-2.5">
-            <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Nghe câu</button>
+            <button type="button" onclick="playShadowSentence('${cur.en.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Nghe câu</button>
             <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
-            <span class="text-[11px] text-slate-500 tabular-nums">Audio mẫu</span>
+            <span class="text-[11px] text-slate-500 tabular-nums">${shadowAudioSrc ? 'Audio giáo viên' : 'Audio mẫu'}</span>
           </div>
 
           <textarea rows="3" oninput="state.dictationInputs[${cur.id}]=this.value;" placeholder="Type what you hear..." class="w-full p-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:border-blue-600">${dVal}</textarea>
@@ -3268,9 +3275,14 @@ function renderStudent() {
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=activeLines[state.shadowIdx].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
-            <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border ${state.speechListening ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-slate-300 hover:bg-slate-50 text-slate-700'} text-xs font-medium">${state.speechListening ? 'Đang nghe giọng đọc...' : 'Thu âm đọc theo'}</button>
+            ${state.speechListening ? `
+              <button type="button" onclick="stopSpeechShadowing()" class="px-3.5 py-1.5 rounded-md border border-rose-500 bg-rose-50 text-rose-700 text-xs font-semibold">⏹ Dừng thu âm</button>
+            ` : `
+              <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium">${state.speechUploading === cur.id ? 'Đang xử lý...' : '🎙 Thu âm đọc theo'}</button>
+            `}
             <button type="button" onclick="submitShadowingWork()" class="ml-auto px-4 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Nộp bài</button>
           </div>
+          ${(state.speechAudioUrls?.[cur.id] || state.speechLocalUrls?.[cur.id]) ? `<audio controls src="${state.speechAudioUrls?.[cur.id] || state.speechLocalUrls?.[cur.id]}" class="w-full h-8"></audio>` : ''}
 
           ${(dChecked || state.speechResults[cur.id]) ? (() => {
             const dDiff = dChecked ? compareWords(cur.en, dVal) : null;
@@ -3300,7 +3312,7 @@ function renderStudent() {
         <div class="apple-card p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div class="lg:col-span-6 flex flex-col justify-between gap-4">
             <div class="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-md px-3.5 py-2.5">
-              <button type="button" onclick="speakText('${cur.en.replace(/'/g, "\\'")}', state.shadowRate)" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
+              <button type="button" onclick="playShadowSentence('${cur.en.replace(/'/g, "\\'")}')" class="px-3 py-1 rounded bg-slate-900 text-white text-xs font-medium">▶ Phát câu</button>
               <div class="flex-1 h-1.5 rounded-full bg-slate-200"></div>
               <span class="text-[11px] text-slate-500 tabular-nums">${state.shadowIdx + 1} / ${activeLines.length}</span>
             </div>
@@ -3319,7 +3331,7 @@ function renderStudent() {
               ${activeLines.map((ln, idx) => {
                 const active = idx === state.shadowIdx;
                 return `
-                  <button type="button" onclick="state.shadowIdx=${idx};renderStudent();speakText('${ln.en.replace(/'/g, "\\'")}', state.shadowRate);" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
+                  <button type="button" onclick="state.shadowIdx=${idx};renderStudent();playShadowSentence('${ln.en.replace(/'/g, "\\'")}');" class="w-full text-left px-3.5 py-2.5 flex items-start gap-3 text-xs transition ${active ? 'bg-blue-50 text-slate-900 font-medium' : 'hover:bg-slate-50 text-slate-700'}">
                     <span class="w-5 h-5 rounded-full border flex items-center justify-center text-[10px] shrink-0 mt-0.5 ${active ? 'border-blue-600 text-blue-600' : 'border-slate-300 text-slate-500'}">▶</span>
                     <span>${ln.en}</span>
                   </button>
@@ -3530,6 +3542,20 @@ function submitShadowingWork() {
   });
   const finalScore = counted ? ((totalPct / activeLines.length) / 10).toFixed(1) : '0.0';
   showToast('Đã nộp bài Shadowing: ' + finalScore + '/10 điểm!');
+}
+
+function playShadowSentence(fallbackText) {
+  const au = document.getElementById('shadowMainAudio');
+  if (au && au.getAttribute('src')) {
+    au.playbackRate = state.shadowRate || 1;
+    if (au.paused) {
+      au.play().catch(() => {});
+    } else {
+      au.pause();
+    }
+    return;
+  }
+  speakText(fallbackText, state.shadowRate || 1);
 }
 
 function speakText(text, rate = 1.0) {
@@ -4040,6 +4066,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796142997"></script>
+<script type="module" src="./app-backend.js?v=1796143637"></script>
 </body>
 </html>

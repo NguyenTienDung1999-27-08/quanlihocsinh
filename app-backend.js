@@ -1145,91 +1145,104 @@ window.submitExam = async function () {
   window.showToast(`Đã nộp bài: ${scoreNum}/10 điểm!`);
 };
 
-let _shadowRec = null;
 let _shadowMediaRec = null;
 let _shadowStopPromise = null;
 
+window.stopSpeechShadowing = function () {
+  if (_shadowMediaRec && _shadowMediaRec.state === 'recording') {
+    try { _shadowMediaRec.stop(); } catch (_) {}
+  }
+};
+
 window.startSpeechShadowing = async function (lineId, expectedText) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    window.showToast('Trình duyệt này chưa hỗ trợ nhận diện giọng nói. Hãy dùng Chrome hoặc Edge!');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    window.showToast('Trình duyệt không hỗ trợ thu âm Micro.');
     return;
   }
   if (!window.state.speechBlobs) window.state.speechBlobs = {};
   if (!window.state.speechLocalUrls) window.state.speechLocalUrls = {};
+  if (!window.state.speechAudioUrls) window.state.speechAudioUrls = {};
 
-  if (_shadowRec) { try { _shadowRec.stop(); } catch (_) {} _shadowRec = null; }
   if (_shadowMediaRec && _shadowMediaRec.state === 'recording') {
-    try { _shadowMediaRec.stop(); } catch (_) {}
+    window.stopSpeechShadowing();
+    return;
   }
 
-  let stream = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const chunks = [];
     const mr = new MediaRecorder(stream);
     _shadowMediaRec = mr;
+    window.state.speechListening = true;
+    window.renderStudent();
+
     _shadowStopPromise = new Promise((resolve) => {
-      mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
-      mr.onstop = () => {
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      mr.onstop = async () => {
         try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
-        if (chunks.length > 0) {
-          const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-          if (blob.size > 0) {
-            window.state.speechBlobs[lineId] = blob;
-            window.state.speechLocalUrls[lineId] = URL.createObjectURL(blob);
+        window.state.speechListening = false;
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        if (blob.size > 0) {
+          window.state.speechBlobs[lineId] = blob;
+          window.state.speechLocalUrls[lineId] = URL.createObjectURL(blob);
+          window.state.speechUploading = lineId;
+          window.renderStudent();
+
+          const stu = window.state.currentStudent;
+          const [uploadedUrl, gradeRes] = await Promise.all([
+            uploadAudioToCloudinary(blob, `shadow_${stu?.id || 'stu'}_${lineId}_${Date.now()}.webm`).catch(() => ''),
+            (async () => {
+              try {
+                const audioBase64 = await blobToBase64(blob);
+                const resp = await fetch('/api/grade-speaking', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    audioBase64,
+                    mimeType: blob.type || 'audio/webm',
+                    question: expectedText,
+                    transcriptContext: expectedText
+                  })
+                });
+                if (!resp.ok) return null;
+                return await resp.json();
+              } catch (_) {
+                return null;
+              }
+            })()
+          ]);
+
+          if (uploadedUrl) {
+            window.state.speechAudioUrls[lineId] = uploadedUrl;
           }
+          if (gradeRes && gradeRes.transcript) {
+            const spoken = gradeRes.transcript === 'Không nghe rõ / Nói chưa đúng câu' ? '' : gradeRes.transcript;
+            window.state.speechInputs[lineId] = gradeRes.transcript;
+            window.state.speechResults[lineId] = window.compareWords(expectedText, spoken);
+          }
+          window.state.speechUploading = null;
+          window.renderStudent();
+          window.showToast('Đã lưu & chấm xong câu đọc!');
+        } else {
+          window.renderStudent();
         }
         resolve();
       };
     });
     mr.start(200);
-  } catch (_) {
-    // Micro fallback to SpeechRecognition only if MediaRecorder unavailable
+  } catch (err) {
+    window.state.speechListening = false;
+    window.renderStudent();
+    window.showToast('Vui lòng cấp quyền Micro để thu âm!');
   }
-
-  const stopRecorder = () => {
-    if (_shadowMediaRec && _shadowMediaRec.state === 'recording') {
-      try { _shadowMediaRec.stop(); } catch (_) {}
-    } else if (stream) {
-      try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
-    }
-  };
-
-  const rec = new SR();
-  _shadowRec = rec;
-  rec.lang = 'en-US';
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
-  window.state.speechListening = true;
-  window.renderStudent();
-
-  rec.onresult = (e) => {
-    const spoken = e.results[0][0].transcript || '';
-    window.state.speechInputs[lineId] = spoken;
-    window.state.speechResults[lineId] = window.compareWords(expectedText, spoken);
-    window.state.speechListening = false;
-    stopRecorder();
-    window.renderStudent();
-    window.showToast('Đã chấm xong câu đọc!');
-  };
-  rec.onerror = (e) => {
-    window.state.speechListening = false;
-    stopRecorder();
-    window.renderStudent();
-    window.showToast('Chưa nghe rõ giọng đọc (' + e.error + '), thử nói lại nhé!');
-  };
-  rec.onend = () => {
-    stopRecorder();
-    if (window.state.speechListening) {
-      window.state.speechListening = false;
-      window.renderStudent();
-    }
-  };
-  rec.start();
 };
 
 window.submitShadowingWork = async function () {
+  if (_shadowMediaRec && _shadowMediaRec.state === 'recording') {
+    window.stopSpeechShadowing();
+  }
   if (_shadowStopPromise) {
     try { await _shadowStopPromise; } catch (_) {}
   }
@@ -1240,7 +1253,8 @@ window.submitShadowingWork = async function () {
 
   const stu = window.state.currentStudent;
   const blobs = window.state.speechBlobs || {};
-  const hasAnyAudio = activeLines.some(ln => blobs[ln.id] && blobs[ln.id].size > 0);
+  const audioUrls = window.state.speechAudioUrls || {};
+  const hasAnyAudio = activeLines.some(ln => !audioUrls[ln.id] && blobs[ln.id] && blobs[ln.id].size > 0);
   if (hasAnyAudio) {
     window.showToast('Đang tải file ghi âm Shadowing lên Cloudinary...');
   }
@@ -1257,16 +1271,17 @@ window.submitShadowingWork = async function () {
     const bestPct = Math.max(dRes ? dRes.pct : 0, sRes ? sRes.pct : 0);
     if (dRes || sRes) { totalPct += bestPct; counted++; }
 
-    let lineAudioUrl = '';
+    let lineAudioUrl = audioUrls[ln.id] || '';
     const blob = blobs[ln.id];
-    if (blob && blob.size > 0) {
+    if (!lineAudioUrl && blob && blob.size > 0) {
       try {
         lineAudioUrl = await uploadAudioToCloudinary(blob, `shadow_${stu?.id || 'stu'}_${ln.id}_${Date.now()}.webm`);
-        if (!firstAudioUrl && lineAudioUrl) firstAudioUrl = lineAudioUrl;
+        audioUrls[ln.id] = lineAudioUrl;
       } catch (err) {
         console.warn('Upload shadowing line audio failed:', err);
       }
     }
+    if (!firstAudioUrl && lineAudioUrl) firstAudioUrl = lineAudioUrl;
 
     return {
       id: ln.id, en: ln.en,
