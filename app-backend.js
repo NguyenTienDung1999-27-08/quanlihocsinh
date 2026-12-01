@@ -233,6 +233,7 @@ async function resolveUserSession(user) {
     window.state.userRole = null;
     window.state.stuClassId = '';
     window.state.currentStudent = null;
+    document.getElementById('authBootOverlay')?.classList.add('hidden');
     document.getElementById('authSplash')?.classList.add('hidden');
     document.getElementById('appShell')?.classList.add('hidden');
     document.getElementById('pendingWaitView')?.classList.add('hidden');
@@ -245,7 +246,8 @@ async function resolveUserSession(user) {
     return;
   }
 
-  // Ngay khi user tồn tại -> ẩn #loginView và hiện #appShell
+  // Ngay khi user tồn tại -> ẩn #authBootOverlay / #loginView và hiện #appShell
+  document.getElementById('authBootOverlay')?.classList.add('hidden');
   document.getElementById('authSplash')?.classList.add('hidden');
   document.getElementById('loginView')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
@@ -423,6 +425,9 @@ checkRedirectResult().catch((err) => {
     errEl.classList.remove('hidden');
   }
 });
+
+document.getElementById('authBootOverlay')?.classList.remove('hidden');
+document.getElementById('loginView')?.classList.add('hidden');
 
 onAuthChange(resolveUserSession);
 
@@ -620,6 +625,63 @@ window.onPushFilePick = async function (inputEl, badgeId, titleInputId) {
 
 window.submitSmartPush = async function (ids) {
   if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
+
+  if (document.getElementById('pushTabVocab')?.classList.contains('active')) {
+    let batch = window.state.mpVgBatch || [];
+    if (batch.length === 0) {
+      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
+      if (raw) {
+        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+        const words = typeof window.parseVocabTableRows === 'function'
+          ? window.parseVocabTableRows(rows)
+          : rows.map(r => r.length >= 3 ? { en: r[0].trim(), ipa: r[1].trim(), vi: r.slice(2).join(' ').trim() } : (r.length === 2 ? { en: r[0].trim(), ipa: '', vi: r[1].trim() } : null)).filter(Boolean);
+        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
+      }
+    }
+    if (batch.length === 0) { window.showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
+    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
+    const vgMode = document.getElementById('mpVgMode')?.value || 'live';
+    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
+    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
+    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
+    const nowTs = Date.now();
+    const gamesToSave = [];
+    batch.forEach((b, bIdx) => {
+      ids.forEach((cid, cIdx) => {
+        gamesToSave.push({
+          id: 'vg_' + nowTs + '_' + bIdx + '_' + cIdx,
+          classId: cid,
+          title: b.title || 'Từ vựng mới',
+          direction,
+          mode: vgMode,
+          resetWrong,
+          timeLimitType,
+          timeLimitVal,
+          openAt: b.openAt || '',
+          closeAt: b.closeAt || '',
+          musicUrl: window.APP_SETTINGS.vocabMusicUrl || '',
+          status: 'open',
+          words: b.words || [],
+          createdBy: window.state.userEmail || ''
+        });
+      });
+    });
+    try {
+      window.showToast(`Đang lưu ${gamesToSave.length} phòng Đấu trường Từ vựng lên Firebase...`);
+      await Promise.all(gamesToSave.map(g => saveVocabGame(g)));
+      gamesToSave.forEach(g => {
+        if (!window.VOCAB_GAMES.some(x => x.id === g.id)) window.VOCAB_GAMES.unshift(g);
+      });
+      window.state.mpVgBatch = [];
+      window.closeModal();
+      window.renderTeacher();
+      window.showToast(`Đã giao ${gamesToSave.length} phòng Đấu trường Từ vựng!`);
+    } catch (err) {
+      window.showToast('Lỗi giao Đấu trường Từ vựng: ' + (err.message || err));
+    }
+    return;
+  }
+
   const t = document.getElementById('pushTitle')?.value.trim() || 'Bài tập mới';
   const w = document.getElementById('pushWeek')?.value || window.WEEKS_LIST[0];
   const sess = document.getElementById('pushSession')?.value.trim() || 'Buổi 1';
@@ -680,7 +742,7 @@ window.submitSmartPush = async function (ids) {
       qaCount: spQs.length || 3,
       openAt,
       closeAt,
-      due: '30/11 · 21:00',
+      due: closeAt && typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(closeAt) : (closeAt ? closeAt.replace('T', ' ') : 'Không giới hạn'),
       done: '0 HS',
       open: true
     };

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796114925" />
+  <link rel="manifest" href="./manifest.json?v=1796115619" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -81,6 +81,7 @@
 </head>
 <body class="antialiased selection:bg-blue-100 selection:text-blue-900">
 
+  <div id="authBootOverlay" class="hidden fixed inset-0 z-[100] bg-[#F5F5F7] flex items-center justify-center"><div class="text-sm font-medium text-[#86868B]">Đang khôi phục phiên đăng nhập...</div></div>
   <div id="loginView" class="min-h-screen bg-[#F5F5F7] flex items-center justify-center p-4">
     <div class="apple-card max-w-md w-full p-9">
       <div class="mb-6">
@@ -221,7 +222,7 @@
     </nav>
   </div>
   <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
-    <div id="modalBox" class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 border border-black/[0.06] shadow-2xl"></div>
+    <div id="modalBox" class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 border border-black/[0.06] shadow-2xl"></div>
   </div>
 
   <div id="toast" class="hidden fixed bottom-5 left-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-md border border-slate-700"></div>
@@ -807,7 +808,7 @@ function renderTeacher() {
       </div>
 
       <div class="flex flex-col lg:flex-row gap-7 items-start">
-        <div class="w-full lg:w-72 shrink-0">
+        <div class="w-full lg:w-80 shrink-0">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách Level</div>
           <div class="apple-card p-1.5 space-y-1">
             ${pagedLevels.map(lv => {
@@ -834,18 +835,24 @@ function renderTeacher() {
           <div class="flex items-center justify-between px-1 mb-2.5">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Các lớp trong ${selectedLv.id} (${lvClassesAll.length})</div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            ${pagedClasses.length === 0 ? '<div class="col-span-3 apple-card p-10 text-center text-xs text-[#86868B]">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
+          <div class="grid grid-cols-1 ${pagedClasses.length <= 1 ? 'md:grid-cols-1 max-w-2xl' : 'md:grid-cols-2'} gap-4">
+            ${pagedClasses.length === 0 ? '<div class="col-span-2 apple-card p-10 text-center text-xs text-[#86868B]">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
               const st = computeStatus(c);
               const pill = st === 'active' ? 'bg-emerald-500/10 text-emerald-700' : st === 'upcoming' ? 'bg-amber-500/10 text-amber-700' : 'bg-black/[0.05] text-[#86868B]';
               const label = st === 'active' ? 'Đang dạy' : st === 'upcoming' ? 'Sắp mở' : 'Đã đóng';
+              const aCnt = ASSIGNMENTS.filter(a => (a.classIds || []).includes(c.id)).length;
+              const vCnt = VOCAB_GAMES.filter(g => g.classId === c.id).length;
               return `
-                <div onclick="openClassPage('${c.id}')" class="cursor-pointer apple-card apple-card-hover p-5">
-                  <div class="flex items-center justify-between mb-2.5">
-                    <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${c.name}</span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium ${pill}">${label}</span>
+                <div onclick="openClassPage('${c.id}')" class="cursor-pointer apple-card apple-card-hover p-6 flex items-center justify-between gap-4">
+                  <div class="min-w-0 space-y-1.5">
+                    <div class="flex items-center gap-2.5">
+                      <span class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">${c.name}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill}">${label}</span>
+                    </div>
+                    <div class="text-xs text-[#6E6E73] tabular-nums">${c.days.join(', ')} · ${c.time} · ${c.students} học viên</div>
+                    <div class="text-[11.5px] text-[#86868B] tabular-nums">${aCnt} bài tập · ${vCnt} phòng từ vựng</div>
                   </div>
-                  <div class="text-xs text-[#86868B] tabular-nums">${c.days.join(', ')} · ${c.time} · ${c.students} HS</div>
+                  <span class="px-4 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#0071E3] shrink-0">Mở lớp →</span>
                 </div>
               `;
             }).join('')}
@@ -1626,6 +1633,12 @@ function parseWordWorksheet(rawText) {
   return questions;
 }
 
+function openClassPage(clsId) {
+  state.selectedClassId = clsId;
+  state.page = 'class';
+  state.classSection = 'assignments';
+  renderTeacher();
+}
 function deleteAssignment(assignId) {
   const idx = ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
   if (idx >= 0) {
@@ -3207,7 +3220,8 @@ function setPushModalMode(mode) {
   const btns = {
     'Trắc nghiệm': document.getElementById('pushTabQuiz'),
     'Nghe & Shadowing': document.getElementById('pushTabShadow'),
-    'Nghe chép & Trả lời': document.getElementById('pushTabDictQa')
+    'Nghe chép & Trả lời': document.getElementById('pushTabDictQa'),
+    'Đấu trường Từ vựng': document.getElementById('pushTabVocab')
   };
   Object.entries(btns).forEach(([k, el]) => {
     if (el) el.className = 'apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap ' + (mode === k ? 'active' : 'text-[#6E6E73]');
@@ -3215,9 +3229,48 @@ function setPushModalMode(mode) {
   const qBox = document.getElementById('pushQuizFields');
   const sBox = document.getElementById('pushShadowFields');
   const dBox = document.getElementById('pushDictQaFields');
+  const vBox = document.getElementById('pushVocabFields');
+  const cMeta = document.getElementById('pushCommonMeta');
+  const scMeta = document.getElementById('pushScheduleMeta');
   if (qBox) qBox.classList.toggle('hidden', mode !== 'Trắc nghiệm');
   if (sBox) sBox.classList.toggle('hidden', mode !== 'Nghe & Shadowing');
   if (dBox) dBox.classList.toggle('hidden', mode !== 'Nghe chép & Trả lời');
+  if (vBox) vBox.classList.toggle('hidden', mode !== 'Đấu trường Từ vựng');
+  if (cMeta) cMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
+  if (scMeta) scMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
+}
+function handleModalVocabExcel(input) {
+  const file = input?.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const batch = [];
+      wb.SheetNames.forEach(sName => {
+        const ws = wb.Sheets[sName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        const words = parseVocabTableRows(rows);
+        if (words.length >= 4) {
+          const dt = parseSheetDate(sName);
+          batch.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
+        }
+      });
+      state.mpVgBatch = batch;
+      const badge = document.getElementById('mpVgExcelBadge');
+      if (badge) badge.textContent = '✓ ' + file.name + ' (' + batch.length + ' Sheet)';
+      const listEl = document.getElementById('mpVgPreviewList');
+      if (listEl) {
+        listEl.innerHTML = batch.map((b, i) => `
+          <div class="px-3 py-2 rounded-xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[#1D1D1F]">${b.title} (${b.words.length} từ)</span>
+            <span class="text-[11px] text-[#6E6E73]">${b.openAt ? 'Mở: ' + formatScheduleShort(b.openAt) : 'Mở ngay'}</span>
+          </div>
+        `).join('');
+      }
+    } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 function onPushFilePick(inputEl, badgeId, titleInputId) {
@@ -3242,9 +3295,10 @@ function buildSmartPushFormHtml(opts) {
         <button id="pushTabQuiz" type="button" onclick="setPushModalMode('Trắc nghiệm')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap active">Trắc nghiệm</button>
         <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe &amp; Shadowing</button>
         <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép</button>
+        <button id="pushTabVocab" type="button" onclick="setPushModalMode('Đấu trường Từ vựng')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">🏁 Đấu trường Từ vựng</button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+      <div id="pushCommonMeta" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
         <input id="pushTitle" type="text" placeholder="Tên bài tập" class="sm:col-span-6 w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] text-sm focus:outline-none transition" />
         <select id="pushWeek" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekVal?'selected':''}>${w}</option>`).join('')}</select>
         <input id="pushSession" type="text" value="Buổi 1" placeholder="Buổi" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none" />
@@ -3310,7 +3364,45 @@ function buildSmartPushFormHtml(opts) {
           <textarea id="pushDictQaQuestions" rows="3" placeholder="Danh sách câu hỏi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/[0.06]">
+      <div id="pushVocabFields" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-[#6E6E73]">Đẩy file Excel nhiều Sheet (tên Sheet dạng <span class="font-semibold text-[#1D1D1F]">20-12</span>) gồm 3 cột: <span class="font-semibold text-[#1D1D1F]">Tiếng anh | Phiên âm | Tiếng việt</span></div>
+          <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-[11px] font-semibold text-[#0071E3]">⬇ Tải mẫu Excel</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-3.5 text-center transition">
+            <input id="mpVgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleModalVocabExcel(this)" />
+            <div id="mpVgExcelBadge" class="text-xs font-semibold text-[#1D1D1F]">📊 Chọn file Excel (.xlsx)</div>
+          </label>
+          <textarea id="mpVgPaste" rows="2" placeholder="Hoặc dán 3 cột từ Excel (Ctrl+V)..." class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono focus:bg-white focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select id="mpVgDir" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="en_vi">Anh → Việt</option>
+            <option value="vi_en">Việt → Anh</option>
+            <option value="mix">2 chiều</option>
+          </select>
+          <select id="mpVgMode" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="live">Thi Live cả lớp</option>
+            <option value="open">Mở cả tuần</option>
+          </select>
+          <select id="mpVgReset" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="1">Sai 1 câu về 0</option>
+            <option value="2">Sai 2 câu về 0</option>
+            <option value="0">Không tụt về 0</option>
+          </select>
+          <div class="flex gap-1">
+            <select id="mpVgTimeType" onchange="document.getElementById('mpVgTimeVal').classList.toggle('hidden', this.value==='none')" class="flex-1 min-w-0 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+              <option value="none">Tự do giờ</option>
+              <option value="per_q">Giây/câu</option>
+              <option value="total">Phút/trận</option>
+            </select>
+            <input id="mpVgTimeVal" type="number" min="1" max="120" value="10" class="hidden w-14 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-center" />
+          </div>
+        </div>
+        <div id="mpVgPreviewList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+      <div id="pushScheduleMeta" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/[0.06]">
         <div>
           <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">Ngày giờ mở (trống = mở ngay)</label>
           <input id="pushOpenAt" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F] focus:bg-white focus:outline-none" />
@@ -3390,6 +3482,35 @@ function openMultiPushModal() {
 
 function submitSmartPush(ids) {
   if (!ids || !ids.length) { showToast('Chọn ít nhất 1 lớp!'); return; }
+  if (_pushMode === 'Đấu trường Từ vựng') {
+    let batch = state.mpVgBatch || [];
+    if (batch.length === 0) {
+      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
+      if (raw) {
+        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+        const words = parseVocabTableRows(rows);
+        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
+      }
+    }
+    if (batch.length === 0) { showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
+    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
+    const mode = document.getElementById('mpVgMode')?.value || 'live';
+    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
+    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
+    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
+    let created = 0;
+    batch.forEach((b, bIdx) => {
+      ids.forEach((cid, cIdx) => {
+        VOCAB_GAMES.unshift({ id: 'vg_' + Date.now() + '_' + bIdx + '_' + cIdx, classId: cid, title: b.title, direction, mode, resetWrong, timeLimitType, timeLimitVal, openAt: b.openAt || '', closeAt: b.closeAt || '', musicUrl: APP_SETTINGS.vocabMusicUrl || '', status: 'open', words: b.words });
+        created++;
+      });
+    });
+    state.mpVgBatch = [];
+    closeModal();
+    renderTeacher();
+    showToast('Đã giao ' + created + ' phòng Đấu trường Từ vựng!');
+    return;
+  }
   const t = document.getElementById('pushTitle').value.trim() || 'Bài tập mới';
   const w = document.getElementById('pushWeek').value;
   const sess = document.getElementById('pushSession').value.trim() || 'Buổi 1';
@@ -3526,6 +3647,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796114925"></script>
+<script type="module" src="./app-backend.js?v=1796115619"></script>
 </body>
 </html>
