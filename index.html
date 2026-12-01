@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796139493" />
+  <link rel="manifest" href="./manifest.json?v=1796141035" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1176,13 +1176,7 @@ function renderTeacher() {
                 <button type="button" onclick="saveBatchVocabGames('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Lên lịch hàng loạt</button>
               </div>
             ` : `
-              <div class="space-y-3">
-                <input id="vgQuickTitle" type="text" placeholder="Tên bộ từ (VD: Unit 5 - Cửa hàng)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
-                <textarea id="vgExcelPaste" rows="7" placeholder="Dán trực tiếp 3 cột từ Excel (Ctrl + V): Tiếng anh | Phiên âm | Tiếng việt" class="w-full p-3.5 rounded-xl bg-[#F5F5F7] text-xs font-mono leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-                <div class="flex justify-end">
-                  <button type="button" onclick="createQuickVocabFromPaste('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo & Mở phòng thi</button>
-                </div>
-              </div>
+              <div class="py-4 text-center text-xs text-[#86868B]">Bấm <strong class="text-[#1D1D1F]">📊 Import Excel</strong> (nhiều Sheet theo ngày) hoặc mở <strong class="text-[#0071E3]">+ Giao bài</strong> để tạo hàng loạt theo bảng Excel.</div>
             `}
           </div>
 
@@ -1305,10 +1299,9 @@ function renderTeacher() {
       </div>
 
       <div class="space-y-6">
-        <div class="apple-seg grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1">
+        <div class="apple-seg grid grid-cols-2 sm:grid-cols-4 gap-1">
           ${[
             { id: 'assignments', label: 'Bài tập đã giao' },
-            { id: 'students', label: 'Học viên' },
             { id: 'attendance', label: 'Điểm danh' },
             { id: 'vocab_race', label: 'Đấu trường Từ vựng' },
             { id: 'analytics', label: 'Thống kê & Soi bài' }
@@ -1414,6 +1407,200 @@ function renderTeacher() {
     return;
   }
 
+  if (state.page === 'bulk_push') {
+    const bpType = state.bulkPushType || 'Trắc nghiệm';
+    if (!Array.isArray(state.bulkRows) || state.bulkRows.length === 0) initBulkPushRows(state.bulkPresetClsId || '');
+    const rows = state.bulkRows;
+    const isQ = bpType === 'Trắc nghiệm';
+    const isSh = bpType === 'Nghe & Shadowing';
+    const isDq = bpType === 'Nghe chép & Trả lời';
+    const isVg = bpType === 'Đấu trường Từ vựng';
+    bc.innerHTML = `<button type="button" onclick="state.page=state.bulkReturnPage||'overview';renderTeacher();" class="hover:text-slate-900">← Quay lại</button><span>/</span><span class="font-medium text-slate-900">Giao bài hàng loạt (Bảng Excel)</span>`;
+    root.innerHTML = `
+      <div class="panel-enter space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="state.page=state.bulkReturnPage||'overview';renderTeacher();" class="px-3.5 py-1.5 rounded-full bg-[#E8E8ED] hover:bg-[#DCDCE3] text-xs font-semibold text-[#1D1D1F]">← Quay lại</button>
+            <h1 class="text-xl font-bold text-[#1D1D1F] tracking-[-0.02em]">Giao bài dạng bảng Excel</h1>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="addBulkPushRow(1)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 1 hàng</button>
+            <button type="button" onclick="addBulkPushRow(5)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 5 hàng</button>
+            <button type="button" onclick="copyRow1ScopeToAll()" class="px-3.5 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3]">Áp dụng Level/Lớp hàng 1 cho tất cả</button>
+            <button type="button" onclick="submitBulkPushTable()" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold shadow-sm">🚀 Giao tất cả (${rows.length} hàng)</button>
+          </div>
+        </div>
+
+        <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
+          ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
+            <button type="button" onclick="state.bulkPushType='${tp}';renderTeacher();" class="apple-seg-btn px-4 py-2 text-xs whitespace-nowrap ${bpType===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? '🏁 Đấu trường Từ vựng' : tp}</button>
+          `).join('')}
+        </div>
+
+        <div class="apple-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse min-w-[1120px]">
+              <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#6E6E73]">
+                <tr>
+                  <th class="px-3 py-3 w-10 text-center">#</th>
+                  ${!isVg ? '<th class="px-3 py-3 w-40">Tuần / Buổi</th>' : ''}
+                  <th class="px-3 py-3 min-w-[180px]">Tên bài</th>
+                  <th class="px-3 py-3 w-44">Ngày mở</th>
+                  <th class="px-3 py-3 w-44">Ngày đóng</th>
+                  ${isQ ? '<th class="px-3 py-3 w-44">File Word (.docx)</th><th class="px-3 py-3 w-28">Lượt làm</th><th class="px-3 py-3 w-28">Thời gian</th>' : ''}
+                  ${isSh ? '<th class="px-3 py-3 w-40">File Audio (.mp3)</th><th class="px-3 py-3 w-40">Transcript (.docx)</th><th class="px-3 py-3 w-28">Lượt làm</th>' : ''}
+                  ${isDq ? '<th class="px-3 py-3 w-40">File Audio (.mp3)</th><th class="px-3 py-3 w-40">Full Sub (.docx)</th><th class="px-3 py-3 w-40">Câu hỏi (.docx)</th>' : ''}
+                  ${isVg ? '<th class="px-3 py-3 w-44">File Excel (.xlsx)</th><th class="px-3 py-3 w-40">Chiều &amp; Chế độ</th><th class="px-3 py-3 w-24">Sai về 0</th><th class="px-3 py-3 w-28">Giới hạn giờ</th>' : ''}
+                  <th class="px-3 py-3 w-32">Level</th>
+                  <th class="px-3 py-3 min-w-[180px]">Lớp áp dụng</th>
+                  <th class="px-3 py-3 w-20 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-black/[0.05]">
+                ${rows.map((r, idx) => {
+                  const lvClasses = CLASSES.filter(c => c.levelId === r.levelId);
+                  return `
+                    <tr class="hover:bg-[#F5F5F7]/50 align-top">
+                      <td class="px-3 py-3 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
+                      ${!isVg ? `
+                        <td class="px-3 py-2.5 space-y-1">
+                          <select onchange="state.bulkRows[${idx}].week=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-medium">
+                            ${WEEKS_LIST.map(w => `<option value="${w}" ${w===r.week?'selected':''}>${w}</option>`).join('')}
+                          </select>
+                          <input type="text" value="${r.session}" oninput="state.bulkRows[${idx}].session=this.value" placeholder="Buổi 1" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                        </td>
+                      ` : ''}
+                      <td class="px-3 py-2.5">
+                        <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      </td>
+                      ${isQ ? `
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-[11px] font-medium truncate text-center">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <span>${r.wordFileName || '+ Chọn .docx'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
+                            <option value="1" ${r.attempts===1?'selected':''}>1 lượt</option>
+                            <option value="99" ${r.attempts===99?'selected':''}>Không giới hạn</option>
+                          </select>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <select onchange="state.bulkRows[${idx}].timeLimit=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="0" ${r.timeLimit===0?'selected':''}>Tự do</option>
+                            <option value="15" ${r.timeLimit===15?'selected':''}>15 phút</option>
+                            <option value="30" ${r.timeLimit===30?'selected':''}>30 phút</option>
+                            <option value="45" ${r.timeLimit===45?'selected':''}>45 phút</option>
+                          </select>
+                        </td>
+                      ` : ''}
+                      ${isSh ? `
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-[11px] font-medium truncate text-center text-purple-900">
+                            <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
+                            <span>${r.audioFileName || '+ Audio .mp3'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <span>${r.wordFileName || '+ Transcript'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
+                            <option value="99" ${r.attempts===99?'selected':''}>Không giới hạn</option>
+                          </select>
+                        </td>
+                      ` : ''}
+                      ${isDq ? `
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-[11px] font-medium truncate text-center text-emerald-900">
+                            <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
+                            <span>${r.audioFileName || '+ Audio .mp3'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <span>${r.wordFileName || '+ Full Sub'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'qs', this)" />
+                            <span>${r.qsFileName || '+ Câu hỏi'}</span>
+                          </label>
+                        </td>
+                      ` : ''}
+                      ${isVg ? `
+                        <td class="px-3 py-2.5">
+                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-[11px] font-medium truncate text-center text-blue-900">
+                            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="onBulkFilePick(${idx}, 'excel', this)" />
+                            <span>${r.excelFileName || '+ Excel (.xlsx)'}</span>
+                          </label>
+                        </td>
+                        <td class="px-3 py-2.5 space-y-1">
+                          <select onchange="state.bulkRows[${idx}].vgDir=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="en_vi" ${r.vgDir==='en_vi'?'selected':''}>Anh → Việt</option>
+                            <option value="vi_en" ${r.vgDir==='vi_en'?'selected':''}>Việt → Anh</option>
+                            <option value="mix" ${r.vgDir==='mix'?'selected':''}>2 chiều</option>
+                          </select>
+                          <select onchange="state.bulkRows[${idx}].vgMode=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="live" ${r.vgMode==='live'?'selected':''}>Live cả lớp</option>
+                            <option value="open" ${r.vgMode==='open'?'selected':''}>Mở cả tuần</option>
+                          </select>
+                        </td>
+                        <td class="px-3 py-2.5">
+                          <input type="number" min="0" max="50" value="${r.vgReset}" oninput="state.bulkRows[${idx}].vgReset=Number(this.value)||0" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] text-center font-semibold" />
+                        </td>
+                        <td class="px-3 py-2.5 space-y-1">
+                          <select onchange="state.bulkRows[${idx}].vgTimeType=this.value;renderTeacher();" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="none" ${r.vgTimeType==='none'?'selected':''}>Tự do</option>
+                            <option value="per_q" ${r.vgTimeType==='per_q'?'selected':''}>Giây/câu</option>
+                            <option value="total" ${r.vgTimeType==='total'?'selected':''}>Phút/trận</option>
+                          </select>
+                          ${r.vgTimeType !== 'none' ? `<input type="number" min="1" max="120" value="${r.vgTimeVal}" oninput="state.bulkRows[${idx}].vgTimeVal=Number(this.value)||10" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px] text-center" />` : ''}
+                        </td>
+                      ` : ''}
+                      <td class="px-3 py-2.5">
+                        <select onchange="changeBulkRowLevel(${idx}, this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold">
+                          ${LEVELS.map(lv => `<option value="${lv.id}" ${lv.id===r.levelId?'selected':''}>${lv.id}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td class="px-3 py-2.5">
+                        <div class="flex flex-wrap gap-1">
+                          ${lvClasses.map(c => {
+                            const ck = r.classIds.includes(c.id);
+                            return `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleBulkRowClass(${idx}, '${c.id}', this.checked)" /><span>${c.name}</span></label>`;
+                          }).join('')}
+                        </div>
+                      </td>
+                      <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+                        <button type="button" onclick="duplicateBulkRow(${idx})" title="Nhân bản hàng" class="px-2 py-1 rounded bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-semibold">⧉</button>
+                        <button type="button" onclick="state.bulkRows.splice(${idx},1);renderTeacher();" title="Xóa hàng" class="px-2 py-1 rounded bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">×</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   if (state.page === 'submission') {
     const cls = CLASSES.find(c => String(c.id) === String(state.selectedClassId || state.classId)) || CLASSES[0] || { name: 'Lớp học' };
     const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0] || { name: 'Học viên', email: '', subs: [] };
@@ -1494,6 +1681,7 @@ function renderTeacher() {
                   </span>
                 </div>
                 ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
+                ${(d.audioUrl || d.recordingUrl) ? `<audio controls src="${d.audioUrl || d.recordingUrl}" class="h-8 w-full"></audio>` : ''}
                 ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ:</strong> "${d.dictText}"</div>` : ''}
                 ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc:</strong> "${d.speechText}"</div>` : ''}
               </div>
@@ -1523,6 +1711,7 @@ function renderTeacher() {
           </div>
           <span class="text-lg font-bold text-[#0071E3] tabular-nums">${sub.score || '—'}</span>
         </div>
+        ${sub.audioUrl ? `<div class="mb-4"><div class="text-xs font-semibold text-[#6E6E73] mb-1">File ghi âm của học viên:</div><audio controls src="${sub.audioUrl}" class="h-9 w-full"></audio></div>` : ''}
         ${bodyHtml}
       </div>
     `;
@@ -3524,70 +3713,188 @@ function buildSmartPushFormHtml(opts) {
   `;
 }
 
+function makeBlankBulkRow(clsId, weekName) {
+  const cObj = clsId ? CLASSES.find(c => c.id === clsId) : CLASSES[0];
+  const lvId = cObj ? cObj.levelId : (LEVELS[0] ? LEVELS[0].id : 'LV1');
+  const cIds = clsId ? [clsId] : CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  return {
+    week: weekName || WEEKS_LIST[0] || 'Tuần 1',
+    session: 'Buổi 1',
+    title: '',
+    openAt: '',
+    closeAt: '',
+    wordFileName: '',
+    audioFileName: '',
+    qsFileName: '',
+    excelFileName: '',
+    attempts: 3,
+    timeLimit: 0,
+    vgDir: 'en_vi',
+    vgMode: 'live',
+    vgReset: 1,
+    vgTimeType: 'none',
+    vgTimeVal: 10,
+    vgWords: [],
+    levelId: lvId,
+    classIds: cIds,
+    _wordFileObj: null,
+    _audioFileObj: null,
+    _qsFileObj: null
+  };
+}
+function initBulkPushRows(clsId, weekName) {
+  state.bulkRows = [makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName)];
+}
+function addBulkPushRow(n) {
+  const ref = (state.bulkRows && state.bulkRows[state.bulkRows.length - 1]) || makeBlankBulkRow('');
+  for (let i = 0; i < n; i++) {
+    const nr = makeBlankBulkRow(ref.classIds[0] || '', ref.week);
+    nr.levelId = ref.levelId;
+    nr.classIds = [...ref.classIds];
+    state.bulkRows.push(nr);
+  }
+  renderTeacher();
+}
+function duplicateBulkRow(idx) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  const copy = { ...r, classIds: [...r.classIds], vgWords: [...(r.vgWords || [])] };
+  state.bulkRows.splice(idx + 1, 0, copy);
+  renderTeacher();
+}
+function changeBulkRowLevel(idx, lvId) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  r.levelId = lvId;
+  r.classIds = CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  renderTeacher();
+}
+function toggleBulkRowClass(idx, cid, checked) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  if (checked && !r.classIds.includes(cid)) r.classIds.push(cid);
+  if (!checked) r.classIds = r.classIds.filter(x => x !== cid);
+  renderTeacher();
+}
+function copyRow1ScopeToAll() {
+  if (!state.bulkRows || state.bulkRows.length < 2) return;
+  const r0 = state.bulkRows[0];
+  state.bulkRows.forEach((r, i) => {
+    if (i > 0) { r.levelId = r0.levelId; r.classIds = [...r0.classIds]; }
+  });
+  renderTeacher();
+  showToast('Đã áp dụng Level & Lớp của hàng 1 cho tất cả!');
+}
+function onBulkFilePick(idx, kind, input) {
+  const f = input?.files?.[0];
+  const r = state.bulkRows[idx];
+  if (!f || !r) return;
+  if (kind === 'word') { r.wordFileName = f.name; r._wordFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
+  else if (kind === 'audio') { r.audioFileName = f.name; r._audioFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
+  else if (kind === 'qs') { r.qsFileName = f.name; r._qsFileObj = f; renderTeacher(); }
+  else if (kind === 'excel') {
+    r.excelFileName = f.name;
+    if (typeof XLSX === 'undefined') { renderTeacher(); return; }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const sheets = [];
+        wb.SheetNames.forEach(sName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, defval: '' });
+          const words = parseVocabTableRows(rows);
+          if (words.length >= 4) {
+            const dt = parseSheetDate(sName);
+            sheets.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
+          }
+        });
+        if (sheets.length === 1) {
+          r.title = r.title || sheets[0].title;
+          r.vgWords = sheets[0].words;
+          r.openAt = r.openAt || sheets[0].openAt;
+          r.closeAt = r.closeAt || sheets[0].closeAt;
+        } else if (sheets.length > 1) {
+          const base = { ...r, classIds: [...r.classIds] };
+          const expanded = sheets.map(sh => ({ ...base, title: sh.title, vgWords: sh.words, openAt: sh.openAt, closeAt: sh.closeAt, excelFileName: f.name + ' (' + sh.title + ')' }));
+          state.bulkRows.splice(idx, 1, ...expanded);
+          showToast('Đã tự tách ' + sheets.length + ' Sheet thành ' + sheets.length + ' hàng!');
+        }
+        renderTeacher();
+      } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
+    };
+    reader.readAsArrayBuffer(f);
+  }
+}
+function submitBulkPushTable() {
+  const bpType = state.bulkPushType || 'Trắc nghiệm';
+  const rows = (state.bulkRows || []).filter(r => r.title || r.wordFileName || r.audioFileName || (r.vgWords && r.vgWords.length >= 4));
+  if (rows.length === 0) { showToast('Hãy nhập ít nhất 1 hàng có tên bài hoặc file!'); return; }
+  let count = 0;
+  rows.forEach((r, idx) => {
+    const ids = r.classIds && r.classIds.length ? r.classIds : (CLASSES[0] ? [CLASSES[0].id] : []);
+    if (bpType === 'Đấu trường Từ vựng') {
+      if (!r.vgWords || r.vgWords.length < 4) return;
+      ids.forEach((cid, cIdx) => {
+        VOCAB_GAMES.unshift({
+          id: 'vg_' + Date.now() + '_' + idx + '_' + cIdx,
+          classId: cid,
+          title: r.title || 'Bộ từ mới',
+          direction: r.vgDir || 'en_vi',
+          mode: r.vgMode || 'live',
+          resetWrong: Number(r.vgReset || 0),
+          timeLimitType: r.vgTimeType || 'none',
+          timeLimitVal: Number(r.vgTimeVal || 10),
+          openAt: r.openAt || '',
+          closeAt: r.closeAt || '',
+          musicUrl: APP_SETTINGS.vocabMusicUrl || '',
+          status: 'open',
+          words: r.vgWords
+        });
+        count++;
+      });
+    } else {
+      const dueLbl = r.closeAt ? formatScheduleShort(r.closeAt) : 'Không giới hạn';
+      ASSIGNMENTS.unshift({
+        id: Date.now() + idx,
+        week: r.week || WEEKS_LIST[0],
+        session: r.session || 'Buổi 1',
+        classIds: ids,
+        type: bpType,
+        title: r.title || 'Bài tập mới',
+        wordFile: r.wordFileName || '',
+        audioFile: r.audioFileName || '',
+        openAt: r.openAt || '',
+        closeAt: r.closeAt || '',
+        attempts: r.attempts || 3,
+        timeLimit: r.timeLimit || 0,
+        due: dueLbl,
+        done: '0 HS',
+        open: true
+      });
+      count++;
+    }
+  });
+  state.bulkRows = [];
+  state.page = state.bulkReturnPage || 'overview';
+  renderTeacher();
+  showToast('Đã giao thành công ' + count + ' mục!');
+}
 function openSingleClassPushModal(clsId, weekName) {
-  _pushMode = 'Trắc nghiệm';
-  const curCls = CLASSES.find(c => c.id === clsId) || { id: clsId, name: clsId, levelId: '' };
-  const sibs = CLASSES.filter(c => c.levelId === curCls.levelId);
-  openModal(`
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Giao bài cho ${curCls.name}</h3>
-      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#86868B] flex items-center justify-center text-sm">×</button>
-    </div>
-    ${buildSmartPushFormHtml({ weekName })}
-    ${sibs.length > 1 ? `
-      <div class="mt-3 pt-3 border-t border-black/[0.06]">
-        <div class="text-[11px] font-semibold text-[#6E6E73] mb-1.5">Giao thêm cho lớp cùng Level (${curCls.levelId})</div>
-        <div class="flex flex-wrap gap-1.5">
-          ${sibs.map(c => `<label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] cursor-pointer"><input type="checkbox" class="sp-cls accent-[#0071E3]" value="${c.id}" ${c.id===clsId?'checked':''} /><span>${c.name}</span></label>`).join('')}
-        </div>
-      </div>
-    ` : ''}
-    <div class="flex justify-end gap-2 mt-5 pt-4 border-t border-black/[0.06]">
-      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F]">Hủy</button>
-      <button type="button" onclick="const cbs=document.querySelectorAll('.sp-cls:checked');const ids=cbs.length?Array.from(cbs).map(x=>x.value):['${clsId}'];submitSmartPush(ids);" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold">Giao bài ngay</button>
-    </div>
-  `);
+  state.bulkReturnPage = state.page;
+  state.bulkPresetClsId = clsId;
+  state.bulkPushType = 'Trắc nghiệm';
+  initBulkPushRows(clsId, weekName);
+  state.page = 'bulk_push';
+  renderTeacher();
 }
-
-function toggleLevelClasses(lvId, checked) {
-  document.querySelectorAll('.mp-cls[data-level="' + lvId + '"]').forEach(cb => { cb.checked = checked; });
-}
-
 function openMultiPushModal() {
-  _pushMode = 'Trắc nghiệm';
-  openModal(`
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Giao bài cho nhiều lớp</h3>
-      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#86868B] flex items-center justify-center text-sm">×</button>
-    </div>
-    ${buildSmartPushFormHtml({})}
-    <div class="mt-4 pt-3 border-t border-black/[0.06]">
-      <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] mb-2">Chọn Level & Lớp nhận bài</div>
-      <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
-        ${LEVELS.map(lv => {
-          const lvCls = CLASSES.filter(c => c.levelId === lv.id);
-          if (lvCls.length === 0) return '';
-          return `
-            <div class="rounded-2xl bg-[#F5F5F7] p-3">
-              <label class="flex items-center justify-between text-xs font-semibold text-[#1D1D1F] mb-2 cursor-pointer">
-                <span>${lv.name}</span>
-                <span class="flex items-center gap-1.5 text-[#0071E3] font-medium"><input type="checkbox" onchange="toggleLevelClasses('${lv.id}', this.checked)" class="accent-[#0071E3]" checked />Chọn cả Level (${lvCls.length})</span>
-              </label>
-              <div class="flex flex-wrap gap-1.5">
-                ${lvCls.map(c => `<label class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-xs font-medium text-[#1D1D1F] cursor-pointer shadow-sm"><input type="checkbox" data-level="${lv.id}" class="mp-cls accent-[#0071E3]" value="${c.id}" checked /><span>${c.name}</span></label>`).join('')}
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </div>
-    <div class="flex justify-end gap-2 mt-5 pt-4 border-t border-black/[0.06]">
-      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-medium text-[#1D1D1F]">Hủy</button>
-      <button type="button" onclick="const ids=Array.from(document.querySelectorAll('.mp-cls:checked')).map(x=>x.value);submitSmartPush(ids);" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold">Giao bài ngay</button>
-    </div>
-  `);
+  state.bulkReturnPage = state.page;
+  state.bulkPresetClsId = '';
+  state.bulkPushType = 'Trắc nghiệm';
+  initBulkPushRows('', WEEKS_LIST[0] || '');
+  state.page = 'bulk_push';
+  renderTeacher();
 }
-
 function submitSmartPush(ids) {
   if (!ids || !ids.length) { showToast('Chọn ít nhất 1 lớp!'); return; }
   if (_pushMode === 'Đấu trường Từ vựng') {
@@ -3755,6 +4062,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796139493"></script>
+<script type="module" src="./app-backend.js?v=1796141035"></script>
 </body>
 </html>
