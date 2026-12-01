@@ -33,8 +33,18 @@ import {
   deleteSubmissionsByAssignment,
   saveSubmission,
   saveAttendance,
-  uploadAudioToCloudinary
+  uploadAudioToCloudinary,
+  saveVocabConfig,
+  subscribeVocabConfig,
+  saveVocabGame,
+  deleteVocabGameDoc,
+  subscribeVocabLivePlayers,
+  upsertVocabLivePlayer
 } from './firebase-service.js';
+
+// Giữ đăng nhập khi F5: tạm hiện #authBootOverlay và ẩn #loginView cho tới khi onAuthStateChanged trả kết quả
+document.getElementById('authBootOverlay')?.classList.remove('hidden');
+document.getElementById('loginView')?.classList.add('hidden');
 
 const replaceArr = (arr, next) => {
   if (!Array.isArray(arr)) return;
@@ -44,13 +54,20 @@ const replaceArr = (arr, next) => {
 
 let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
+let unsubscribeVocabLive = null;
+let unsubscribeVocabConfig = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
 window.SUBMISSIONS = window.SUBMISSIONS || [];
+window.APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
+window.VOCAB_GAMES = window.VOCAB_GAMES || [];
+window.VOCAB_LIVE_PEERS = window.VOCAB_LIVE_PEERS || {};
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
+  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
+  if (unsubscribeVocabConfig) { try { unsubscribeVocabConfig(); } catch (_) {} unsubscribeVocabConfig = null; }
 }
 
 function stripLeadingTitleLines(lines) {
@@ -214,6 +231,7 @@ async function resolveUserSession(user) {
     window.state.userRole = null;
     window.state.stuClassId = '';
     window.state.currentStudent = null;
+    document.getElementById('authBootOverlay')?.classList.add('hidden');
     document.getElementById('authSplash')?.classList.add('hidden');
     document.getElementById('appShell')?.classList.add('hidden');
     document.getElementById('pendingWaitView')?.classList.add('hidden');
@@ -226,7 +244,8 @@ async function resolveUserSession(user) {
     return;
   }
 
-  // Ngay khi user tồn tại -> ẩn #loginView và hiện #appShell
+  // Ngay khi user tồn tại -> ẩn #authBootOverlay, #loginView và hiện #appShell
+  document.getElementById('authBootOverlay')?.classList.add('hidden');
   document.getElementById('authSplash')?.classList.add('hidden');
   document.getElementById('loginView')?.classList.add('hidden');
   document.getElementById('appShell')?.classList.remove('hidden');
@@ -243,11 +262,15 @@ async function resolveUserSession(user) {
       const data = await loadTeacherPortalData();
       replaceArr(window.LEVELS, data.levels);
       replaceArr(window.CLASSES, data.classes);
-      replaceArr(window.STAFF_PERMISSIONS, data.staff);
-      replaceArr(window.PENDING_STUDENTS, data.pending);
+      replaceArr(window.STAFF_PERMISSIONS, data.staffPermissions || data.staff || []);
+      replaceArr(window.PENDING_STUDENTS, data.pendingStudents || data.pending || []);
       replaceArr(window.ASSIGNMENTS, data.assignments);
       replaceArr(window.STUDENTS, data.students);
       replaceArr(window.SUBMISSIONS, data.submissions);
+      replaceArr(window.VOCAB_GAMES, data.vocabGames || []);
+      if (data.vocabConfig && typeof data.vocabConfig === 'object') {
+        window.APP_SETTINGS.vocabMusicUrl = data.vocabConfig.vocabMusicUrl || '';
+      }
       ATTENDANCE_DOCS = data.attendance || [];
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
         window.state.selectedLevelId = window.LEVELS[0].id;
@@ -261,7 +284,9 @@ async function resolveUserSession(user) {
         onPending: (list) => { replaceArr(window.PENDING_STUDENTS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); }
+        onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; }
       });
       return;
     }
@@ -278,9 +303,17 @@ async function resolveUserSession(user) {
       replaceArr(window.ASSIGNMENTS, sData.assignments);
       replaceArr(window.STUDENTS, (sData.classmates || []).filter(x => x && typeof x === 'object'));
       replaceArr(window.SUBMISSIONS, sData.submissions);
+      replaceArr(window.VOCAB_GAMES, sData.vocabGames || []);
+      if (sData.vocabConfig && typeof sData.vocabConfig === 'object') {
+        window.APP_SETTINGS.vocabMusicUrl = sData.vocabConfig.vocabMusicUrl || '';
+      }
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
+
+      unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
+        window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || '';
+      });
 
       // Khôi phục trạng thái bài Speaking Q&A đã nộp từ Firestore
       window.SUBMISSIONS.filter(sb => String(sb.studentId) === String(stu.id) && sb.type === 'speaking_qa').forEach(sb => {
@@ -566,6 +599,62 @@ window.onPushFilePick = async function (inputEl, badgeId, titleInputId) {
 
 window.submitSmartPush = async function (ids) {
   if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
+  const isVocabMode = document.getElementById('pushTabVocab')?.classList.contains('active') || window._pushMode === 'Đấu trường Từ vựng';
+  if (isVocabMode) {
+    let batch = window.state.mpVgBatch || [];
+    if (batch.length === 0) {
+      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
+      if (raw && typeof window.parseVocabTableRows === 'function') {
+        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+        const words = window.parseVocabTableRows(rows);
+        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
+      }
+    }
+    if (batch.length === 0) { window.showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
+    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
+    const mode = document.getElementById('mpVgMode')?.value || 'live';
+    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
+    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
+    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
+    window.showToast('Đang lưu phòng Đấu trường Từ vựng lên Firestore...');
+    try {
+      let created = 0;
+      const baseTs = Date.now();
+      const tasks = [];
+      batch.forEach((b, bIdx) => {
+        ids.forEach((cid, cIdx) => {
+          const vgObj = {
+            id: `vg_${baseTs}_${bIdx}_${cIdx}`,
+            classId: cid,
+            title: b.title || 'Bộ từ mới',
+            direction,
+            mode,
+            resetWrong,
+            timeLimitType,
+            timeLimitVal,
+            openAt: b.openAt || '',
+            closeAt: b.closeAt || '',
+            musicUrl: window.APP_SETTINGS?.vocabMusicUrl || '',
+            status: 'open',
+            words: b.words
+          };
+          tasks.push(saveVocabGame(vgObj).then(() => {
+            if (!window.VOCAB_GAMES.some(x => x.id === vgObj.id)) window.VOCAB_GAMES.unshift(vgObj);
+            created++;
+          }));
+        });
+      });
+      await Promise.all(tasks);
+      window.state.mpVgBatch = [];
+      window.closeModal();
+      window.renderTeacher();
+      window.showToast(`Đã giao ${created} phòng Đấu trường Từ vựng!`);
+    } catch (err) {
+      window.showToast('Lỗi lưu Đấu trường Từ vựng: ' + (err.message || err.code || err));
+    }
+    return;
+  }
+
   const t = document.getElementById('pushTitle')?.value.trim() || 'Bài tập mới';
   const w = document.getElementById('pushWeek')?.value || window.WEEKS_LIST[0];
   const sess = document.getElementById('pushSession')?.value.trim() || 'Buổi 1';
@@ -603,6 +692,9 @@ window.submitSmartPush = async function (ids) {
 
     const trTxt = isDictQa ? (document.getElementById('pushDictQaPaste')?.value || '').trim() : '';
     const spQs = isDictQa ? (document.getElementById('pushDictQaQuestions')?.value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
+    const openAt = document.getElementById('pushOpenAt')?.value || '';
+    const closeAt = document.getElementById('pushCloseAt')?.value || '';
+    const dueLbl = closeAt ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(closeAt) : closeAt) : 'Không giới hạn';
 
     const newAssign = {
       id: String(Date.now()),
@@ -622,7 +714,9 @@ window.submitSmartPush = async function (ids) {
       transcriptText: trTxt,
       speakingQuestions: spQs,
       qaCount: spQs.length || 3,
-      due: '30/11 · 21:00',
+      openAt,
+      closeAt,
+      due: dueLbl,
       done: '0 HS',
       open: true
     };
@@ -1075,3 +1169,176 @@ window.submitSpeakingQA = async function (assignId, qLen) {
     window.showToast('Lỗi chấm điểm Speaking: ' + (err.message || err));
   }
 };
+
+// =========================================================================
+// ĐẤU TRƯỜNG TỪ VỰNG: NHẠC CHUNG (CLOUDINARY + FIRESTORE) & LIVE WATCH
+// =========================================================================
+document.addEventListener('change', async (e) => {
+  const target = e.target;
+  if (!target || target.id !== 'globalMusicFile') return;
+  const file = target.files && target.files[0];
+  if (!file) return;
+  window.showToast('Đang tải file nhạc MP3 lên Cloudinary...');
+  try {
+    const url = await uploadAudioToCloudinary(file, file.name);
+    const urlInput = document.getElementById('globalMusicUrl');
+    if (urlInput) urlInput.value = url;
+    window.showToast('Đã tải nhạc lên! Bấm "Lưu nhạc chung" để áp dụng.');
+  } catch (err) {
+    window.showToast('Lỗi tải nhạc lên Cloudinary: ' + (err.message || err));
+  }
+});
+
+window.saveGlobalVocabMusic = async function () {
+  const u = (document.getElementById('globalMusicUrl')?.value || '').trim();
+  try {
+    await saveVocabConfig({ vocabMusicUrl: u });
+    window.APP_SETTINGS.vocabMusicUrl = u;
+    window.closeModal();
+    window.renderTeacher();
+    window.showToast('Đã lưu nhạc nền chung lên hệ thống!');
+  } catch (err) {
+    window.showToast('Lỗi lưu nhạc nền: ' + (err.message || err.code || err));
+  }
+};
+
+window.createQuickVocabFromPaste = async function (clsId) {
+  const raw = (document.getElementById('vgExcelPaste')?.value || '').trim();
+  if (!raw) { window.showToast('Hãy dán 3 cột từ Excel vào ô trước!'); return; }
+  const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+  const words = typeof window.parseVocabTableRows === 'function' ? window.parseVocabTableRows(rows) : [];
+  if (words.length < 4) { window.showToast('Cần ít nhất 4 từ vựng!'); return; }
+  const title = (document.getElementById('vgQuickTitle')?.value || '').trim() || 'Bộ từ mới';
+  window.state.vgBatchPreview = [{ title, words, openAt: '', closeAt: '' }];
+  await window.saveBatchVocabGames(clsId);
+};
+
+window.saveBatchVocabGames = async function (clsId) {
+  const batch = window.state.vgBatchPreview || [];
+  if (batch.length === 0) { window.showToast('Chưa có bộ từ nào!'); return; }
+  const cfg = typeof window.getVgConfig === 'function'
+    ? window.getVgConfig(clsId)
+    : { direction: 'en_vi', mode: 'live', resetWrong: 1, timeLimitType: 'none', timeLimitVal: 0, targetClassIds: [clsId] };
+  const clsIds = (cfg.targetClassIds && cfg.targetClassIds.length) ? cfg.targetClassIds : [clsId];
+  window.showToast('Đang tạo phòng Đấu trường Từ vựng...');
+  try {
+    let created = 0;
+    const baseTs = Date.now();
+    const tasks = [];
+    batch.forEach((b, bIdx) => {
+      clsIds.forEach((cid, cIdx) => {
+        const vgObj = {
+          id: `vg_${baseTs}_${bIdx}_${cIdx}`,
+          classId: cid,
+          title: b.title || 'Bộ từ mới',
+          direction: cfg.direction,
+          mode: cfg.mode,
+          resetWrong: cfg.resetWrong,
+          timeLimitType: cfg.timeLimitType,
+          timeLimitVal: cfg.timeLimitVal,
+          openAt: b.openAt || '',
+          closeAt: b.closeAt || '',
+          musicUrl: window.APP_SETTINGS?.vocabMusicUrl || '',
+          status: 'open',
+          words: b.words
+        };
+        tasks.push(saveVocabGame(vgObj).then(() => {
+          if (!window.VOCAB_GAMES.some(x => x.id === vgObj.id)) window.VOCAB_GAMES.unshift(vgObj);
+          created++;
+        }));
+      });
+    });
+    await Promise.all(tasks);
+    window.state.vgBatchPreview = [];
+    window.renderTeacher();
+    window.showToast(`Đã tạo ${created} phòng Đấu trường Từ vựng!`);
+  } catch (err) {
+    window.showToast('Lỗi tạo phòng Đấu trường: ' + (err.message || err.code || err));
+  }
+};
+
+window.toggleVocabGameStatus = async function (vgId) {
+  const g = window.VOCAB_GAMES.find(x => x.id === vgId);
+  if (!g) return;
+  const nextStatus = g.status === 'open' ? 'closed' : 'open';
+  try {
+    await saveVocabGame({ ...g, status: nextStatus });
+    g.status = nextStatus;
+    window.renderTeacher();
+  } catch (err) {
+    window.showToast('Lỗi cập nhật trạng thái phòng: ' + (err.message || err));
+  }
+};
+
+window.deleteVocabGame = async function (vgId) {
+  if (!confirm('Xóa phòng Đấu trường Từ vựng này?')) return;
+  try {
+    await deleteVocabGameDoc(vgId);
+    const idx = window.VOCAB_GAMES.findIndex(x => x.id === vgId);
+    if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
+    window.renderTeacher();
+    window.showToast('Đã xóa phòng Đấu trường!');
+  } catch (err) {
+    window.showToast('Lỗi xóa phòng: ' + (err.message || err));
+  }
+};
+
+window.openTeacherVocabWatch = function (vgId) {
+  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
+  window.state.watchVocabGameId = vgId;
+  window.state.watchMusicOn = false;
+  if (typeof window.stopVrMusic === 'function') window.stopVrMusic();
+  unsubscribeVocabLive = subscribeVocabLivePlayers(vgId, (peers) => {
+    window.VOCAB_LIVE_PEERS[vgId] = peers;
+    if (window.state.watchVocabGameId === vgId) window.renderTeacher();
+  });
+  window.renderTeacher();
+};
+
+window.closeTeacherVocabWatch = function () {
+  if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
+  window.state.watchVocabGameId = null;
+  window.state.watchMusicOn = false;
+  if (typeof window.stopVrMusic === 'function') window.stopVrMusic();
+  window.renderTeacher();
+};
+
+const _origStartVocabRace = window.startVocabRace;
+if (typeof _origStartVocabRace === 'function') {
+  window.startVocabRace = function (vgId) {
+    _origStartVocabRace(vgId);
+    const stu = window.state.currentStudent;
+    const vr = window.state.vocabRace;
+    if (stu && vr) {
+      upsertVocabLivePlayer(vgId, stu.id, {
+        name: stu.name,
+        progress: 0,
+        total: vr.deck?.length || 0,
+        wrongCount: 0,
+        done: false
+      });
+    }
+  };
+}
+
+const _origPickVocabOption = window.pickVocabOption;
+if (typeof _origPickVocabOption === 'function') {
+  window.pickVocabOption = function (idx) {
+    _origPickVocabOption(idx);
+    const stu = window.state.currentStudent;
+    const vr = window.state.vocabRace;
+    if (stu && vr && vr.gameId) {
+      setTimeout(() => {
+        const curVr = window.state.vocabRace;
+        if (!curVr) return;
+        upsertVocabLivePlayer(curVr.gameId, stu.id, {
+          name: stu.name,
+          progress: curVr.progress || 0,
+          total: curVr.deck?.length || 0,
+          wrongCount: curVr.wrongCount || 0,
+          done: !!curVr.done
+        });
+      }, 80);
+    }
+  };
+}

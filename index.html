@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796133449" />
+  <link rel="manifest" href="./manifest.json?v=1796135197" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -123,7 +123,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (&ge;6 ký tự) *</label>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Mật khẩu (≥6 ký tự) *</label>
             <input id="regStuPass" type="password" placeholder="••••••" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600" />
           </div>
           <div>
@@ -132,7 +132,7 @@
           </div>
         </div>
         <p id="regErrorBox" class="hidden text-xs text-rose-600 font-medium"></p>
-        <button type="button" onclick="handleStudentRegister()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Tạo tài khoản &amp; Tiếp tục</button>
+        <button type="button" onclick="handleStudentRegister()" class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition">Tạo tài khoản & Tiếp tục</button>
         <div class="relative flex items-center py-1"><div class="flex-grow border-t border-slate-200"></div><span class="mx-2 text-[10px] font-medium uppercase text-slate-400">Hoặc</span><div class="flex-grow border-t border-slate-200"></div></div>
         <button type="button" onclick="handleGoogleLogin()" class="w-full py-2 rounded-md bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium transition">Tiếp tục nhanh bằng Google</button>
       </div>
@@ -1174,7 +1174,7 @@ function renderTeacher() {
                 <input id="vgQuickTitle" type="text" placeholder="Tên bộ từ (VD: Unit 5 - Cửa hàng)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                 <textarea id="vgExcelPaste" rows="7" placeholder="Dán trực tiếp 3 cột từ Excel (Ctrl + V): Tiếng anh | Phiên âm | Tiếng việt" class="w-full p-3.5 rounded-xl bg-[#F5F5F7] text-xs font-mono leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
                 <div class="flex justify-end">
-                  <button type="button" onclick="createQuickVocabFromPaste('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Mở phòng thi</button>
+                  <button type="button" onclick="createQuickVocabFromPaste('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo & Mở phòng thi</button>
                 </div>
               </div>
             `}
@@ -1328,7 +1328,7 @@ function renderTeacher() {
     const a = ASSIGNMENTS.find(x => x.id === state.assignId) || ASSIGNMENTS[0];
     const cls = CLASSES.find(c => c.id === state.classId) || CLASSES[0];
     bc.innerHTML = `
-      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level &amp; Lớp học</button>
+      <button type="button" onclick="state.page='overview';renderTeacher();" class="hover:text-slate-900">Level & Lớp học</button>
       <span>/</span>
       <button type="button" onclick="state.page='class';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
       <span>/</span>
@@ -1342,7 +1342,7 @@ function renderTeacher() {
             <button type="button" onclick="state.assignEditMode=false;state.page='class';renderTeacher();" class="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shrink-0">← Quay lại</button>
             <div>
               ${state.assignEditMode
-                ? `<input id="assignEditTitle" type="text" value="${a.title.replace(/"/g, '&quot;')}" class="px-2.5 py-1 rounded border border-slate-300 text-base font-semibold text-slate-900 w-72" />`
+                ? `<input id="assignEditTitle" type="text" value="${a.title.replace(/"/g, '"')}" class="px-2.5 py-1 rounded border border-slate-300 text-base font-semibold text-slate-900 w-72" />`
                 : `<h1 class="text-lg font-semibold text-slate-900">${a.title}</h1>`}
               <p class="text-xs text-slate-500 mt-0.5">Hạn: ${a.due} · File: ${a.wordFile || a.audioFile || '—'}</p>
             </div>
@@ -1350,7 +1350,7 @@ function renderTeacher() {
           <div class="flex gap-2">
             <button type="button" onclick="deleteAssignment('${a.id}')" class="px-3 py-1.5 rounded-md border border-slate-300 hover:border-rose-300 text-xs font-medium text-rose-600">Xóa bài</button>
             ${!state.assignEditMode
-              ? `<button type="button" onclick="state.assignEditMode=true;renderTeacher();" class="px-3.5 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium">Chỉnh sửa đề &amp; Đáp án</button>`
+              ? `<button type="button" onclick="state.assignEditMode=true;renderTeacher();" class="px-3.5 py-1.5 rounded-md bg-slate-900 text-white text-xs font-medium">Chỉnh sửa đề & Đáp án</button>`
               : `<button type="button" onclick="saveAssignmentEdits('${a.id}')" class="px-3.5 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Lưu thay đổi</button>
                  <button type="button" onclick="state.assignEditMode=false;renderTeacher();" class="px-3 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button>`}
           </div>
@@ -1394,7 +1394,7 @@ function renderTeacher() {
                 <span class="w-6 h-6 rounded bg-slate-100 text-slate-700 text-xs font-semibold flex items-center justify-center shrink-0">${idx+1}</span>
                 <div class="flex-1 text-sm">
                   ${state.assignEditMode
-                    ? `<input id="eq-p-${q.id}" type="text" value="${q.prompt.replace(/"/g, '&quot;')}" class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm mb-2" />`
+                    ? `<input id="eq-p-${q.id}" type="text" value="${q.prompt.replace(/"/g, '"')}" class="w-full px-3 py-1.5 rounded border border-slate-300 text-sm mb-2" />`
                     : `<div class="font-medium text-slate-900 mb-2">${q.prompt}</div>`}
                   ${q.type === 'mc' ? `<div class="grid grid-cols-2 gap-1.5 mb-2">${q.opts.map(o => `<div class="px-2.5 py-1.5 rounded text-xs ${o.startsWith(q.ans)?'bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium':'bg-slate-50 text-slate-600'}">${o}</div>`).join('')}</div>` : ''}
                   <div class="text-xs text-slate-600">Đáp án: <strong class="text-emerald-700">${q.ans}</strong> — ${q.explain}</div>
@@ -1693,7 +1693,8 @@ function openExcelImportModal(clsId) {
   openModal(`
     <div class="flex justify-between items-center mb-3"><h3 class="font-semibold text-base text-slate-900">Import danh sách học viên từ Excel</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
     <p class="text-xs text-slate-500 mb-3">Copy các dòng từ Excel (mỗi dòng: <strong>Họ tên [Tab/Phẩy] Gmail [Tab/Phẩy] SĐT</strong>) và dán vào đây:</p>
-    <textarea id="excelPasteBox" rows="5" placeholder="Nguyễn Văn An&#9;vanan@gmail.com&#9;0912345678&#10;Trần Thị Bình&#9;thibinh@gmail.com&#9;0987654321" class="w-full p-3 rounded-md border border-slate-300 text-xs mb-4"></textarea>
+    <textarea id="excelPasteBox" rows="5" placeholder="Nguyễn Văn An	vanan@gmail.com	0912345678
+Trần Thị Bình	thibinh@gmail.com	0987654321" class="w-full p-3 rounded-md border border-slate-300 text-xs mb-4"></textarea>
     <div class="flex justify-end gap-2">
       <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button>
       <button type="button" onclick="runExcelImport('${clsId}')" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Import vào lớp</button>
@@ -1855,15 +1856,15 @@ function renderStudent() {
                             ${sOpen ? (stuFilter === 'all' ? `
                               <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pl-2 sm:pl-4">
                                 <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm & Điền từ</div>
                                   ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
                                 </div>
                                 <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe & Shadowing</div>
                                   ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
                                 </div>
                                 <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe chép &amp; Trả lời</div>
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe chép & Trả lời</div>
                                   ${dqaList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : dqaList.map((a, i) => renderStuItem(a, i)).join('')}
                                 </div>
                               </div>
@@ -1887,7 +1888,7 @@ function renderStudent() {
       const me = STUDENTS.find(s => (s.email || '').toLowerCase() === (state.userEmail || '').toLowerCase());
       const mySubs = (me && Array.isArray(me.subs)) ? me.subs : [];
       root.innerHTML = `
-        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Lịch sử &amp; Điểm số</h1>
+        <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em] mb-5">Lịch sử & Điểm số</h1>
         <div class="apple-card overflow-hidden max-w-3xl">
           <table class="w-full text-left text-[13px]">
             <thead class="bg-[#FBFBFD] border-b border-black/[0.05] text-[11px] font-semibold uppercase text-[#86868B]">
@@ -2252,7 +2253,7 @@ function renderStudent() {
             ${state.speakingGrading
               ? `<span class="px-4 py-2 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full border-2 border-[#0071E3] border-t-transparent animate-spin"></span><span>${state.speakingGrading}</span></span>`
               : !isLocked
-              ? `<button type="button" onclick="submitSpeakingQA('${spAssignId}', ${spQs.length})" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Nộp bài &amp; Chấm điểm</button>`
+              ? `<button type="button" onclick="submitSpeakingQA('${spAssignId}', ${spQs.length})" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">Nộp bài & Chấm điểm</button>`
               : (() => {
                   const spScores = spQs.map((_, i) => parseFloat((grades[i] && grades[i].score) || 0));
                   const spAvg = spScores.reduce((a, b) => a + b, 0) / Math.max(1, spScores.length);
@@ -2271,7 +2272,7 @@ function renderStudent() {
 
         <div class="apple-card p-5 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold text-[#1D1D1F]">1. Nghe &amp; Chép chính tả</span>
+            <span class="text-sm font-semibold text-[#1D1D1F]">1. Nghe & Chép chính tả</span>
             ${dictDiff ? `<span class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold tabular-nums">${dictDiff.matched}/${dictDiff.total} từ (${dictDiff.pct}%)</span>` : ''}
           </div>
           <textarea rows="4" ${isLocked ? 'disabled' : ''} oninput="state.dictQaTexts['${spAssignId}']=this.value;" placeholder="Chép lại những gì bạn nghe được..." class="w-full p-3.5 rounded-2xl bg-[#F5F5F7] focus:bg-white border border-transparent focus:border-[#0071E3] text-sm focus:outline-none transition">${dictVal}</textarea>
@@ -2318,9 +2319,9 @@ function renderStudent() {
                     <div class="font-semibold text-[#1D1D1F]">Nội dung nghe được: <span class="font-normal text-[#424245]">"${gr.transcript}"</span></div>
                     ${(gr.contentFeedback || gr.grammarFeedback || gr.pronunciationFeedback || gr.betterSentence) ? `
                       <div class="space-y-1 text-[#424245] leading-relaxed">
-                        ${gr.contentFeedback ? `<div><strong class="text-[#1D1D1F]">• Ý &amp; Nội dung:</strong> ${gr.contentFeedback}</div>` : ''}
+                        ${gr.contentFeedback ? `<div><strong class="text-[#1D1D1F]">• Ý & Nội dung:</strong> ${gr.contentFeedback}</div>` : ''}
                         ${gr.grammarFeedback ? `<div><strong class="text-[#1D1D1F]">• Ngữ pháp:</strong> ${gr.grammarFeedback}</div>` : ''}
-                        ${gr.pronunciationFeedback ? `<div><strong class="text-[#1D1D1F]">• Phát âm &amp; Nối âm:</strong> ${gr.pronunciationFeedback}</div>` : ''}
+                        ${gr.pronunciationFeedback ? `<div><strong class="text-[#1D1D1F]">• Phát âm & Nối âm:</strong> ${gr.pronunciationFeedback}</div>` : ''}
                         ${gr.betterSentence ? `<div class="pt-1 text-[#0071E3]"><strong>• Gợi ý nói hay hơn:</strong> ${gr.betterSentence}</div>` : ''}
                       </div>
                     ` : `<div class="text-[#424245] whitespace-pre-line leading-relaxed"><strong class="text-[#0071E3]">Nhận xét:</strong> ${gr.feedback}</div>`}
@@ -3331,7 +3332,7 @@ function buildSmartPushFormHtml(opts) {
     <div class="space-y-4">
       <div class="apple-seg flex gap-1 overflow-x-auto">
         <button id="pushTabQuiz" type="button" onclick="setPushModalMode('Trắc nghiệm')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap active">Trắc nghiệm</button>
-        <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe &amp; Shadowing</button>
+        <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe & Shadowing</button>
         <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép</button>
         <button id="pushTabVocab" type="button" onclick="setPushModalMode('Đấu trường Từ vựng')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">🏁 Đấu trường Từ vựng</button>
       </div>
@@ -3488,7 +3489,7 @@ function openMultiPushModal() {
     </div>
     ${buildSmartPushFormHtml({})}
     <div class="mt-4 pt-3 border-t border-black/[0.06]">
-      <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] mb-2">Chọn Level &amp; Lớp nhận bài</div>
+      <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] mb-2">Chọn Level & Lớp nhận bài</div>
       <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
         ${LEVELS.map(lv => {
           const lvCls = CLASSES.filter(c => c.levelId === lv.id);
@@ -3571,7 +3572,7 @@ function openEditClassModal(clsId) {
   if (!cls) return;
   openModal(`
     <div class="flex justify-between items-center mb-4">
-      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Đổi tên &amp; Sửa lớp</h3>
+      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Đổi tên & Sửa lớp</h3>
       <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#86868B] flex items-center justify-center text-sm">×</button>
     </div>
     <div class="space-y-3 mb-5">
@@ -3681,6 +3682,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796133449"></script>
+<script type="module" src="./app-backend.js?v=1796135197"></script>
 </body>
 </html>
