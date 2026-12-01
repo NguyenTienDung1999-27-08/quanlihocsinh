@@ -12,11 +12,13 @@ import {
   subscribeToStudentDoc,
   subscribeTeacherCollections,
   subscribeStudentVocabGames,
+  subscribeVocabConfig,
   loadPublicBootstrap,
   loadClassesList,
   loadTeacherPortalData,
   loadStudentPortalData,
   saveSettings,
+  saveVocabConfig,
   updateCurrentUserProfile,
   setOrUpdatePassword,
   upsertStaffPermission,
@@ -52,16 +54,22 @@ let unsubscribeStudentDoc = null;
 let unsubscribeTeacherAll = null;
 let unsubscribeStudentVocabGames = null;
 let unsubscribeVocabLive = null;
+let unsubscribeVocabConfig = null;
+let unsubscribeTeacherVocabWatch = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
 window.SUBMISSIONS = window.SUBMISSIONS || [];
 window.VOCAB_GAMES = window.VOCAB_GAMES || [];
+window.APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
+window.VOCAB_LIVE_PEERS = window.VOCAB_LIVE_PEERS || {};
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
   if (unsubscribeStudentVocabGames) { try { unsubscribeStudentVocabGames(); } catch (_) {} unsubscribeStudentVocabGames = null; }
   if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
+  if (unsubscribeVocabConfig) { try { unsubscribeVocabConfig(); } catch (_) {} unsubscribeVocabConfig = null; }
+  if (unsubscribeTeacherVocabWatch) { try { unsubscribeTeacherVocabWatch(); } catch (_) {} unsubscribeTeacherVocabWatch = null; }
 }
 
 function stripLeadingTitleLines(lines) {
@@ -260,12 +268,20 @@ async function resolveUserSession(user) {
       replaceArr(window.STUDENTS, data.students);
       replaceArr(window.SUBMISSIONS, data.submissions);
       replaceArr(window.VOCAB_GAMES, data.vocabGames);
+      Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, data.vocabConfig || {});
       ATTENDANCE_DOCS = data.attendance || [];
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
         window.state.selectedLevelId = window.LEVELS[0].id;
       }
       recomputeDerivedStats();
       showLoggedInShell('teacher');
+
+      unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
+        Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, cfg || {});
+        if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.classSection === 'vocab_race') {
+          window.renderTeacher();
+        }
+      });
 
       unsubscribeTeacherAll = subscribeTeacherCollections({
         onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
@@ -292,6 +308,7 @@ async function resolveUserSession(user) {
       replaceArr(window.STUDENTS, (sData.classmates || []).filter(x => x && typeof x === 'object'));
       replaceArr(window.SUBMISSIONS, sData.submissions);
       replaceArr(window.VOCAB_GAMES, sData.vocabGames);
+      Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, sData.vocabConfig || {});
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
@@ -307,6 +324,10 @@ async function resolveUserSession(user) {
       });
 
       showLoggedInShell('student');
+
+      unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
+        Object.assign(window.APP_SETTINGS, { vocabMusicUrl: '' }, cfg || {});
+      });
 
       if (stu.classId) {
         unsubscribeStudentVocabGames = subscribeStudentVocabGames(stu.classId, (list) => {
@@ -636,6 +657,8 @@ window.submitSmartPush = async function (ids) {
 
     const trTxt = isDictQa ? (document.getElementById('pushDictQaPaste')?.value || '').trim() : '';
     const spQs = isDictQa ? (document.getElementById('pushDictQaQuestions')?.value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
+    const openAt = document.getElementById('pushOpenAt')?.value || '';
+    const closeAt = document.getElementById('pushCloseAt')?.value || '';
 
     const newAssign = {
       id: String(Date.now()),
@@ -655,6 +678,8 @@ window.submitSmartPush = async function (ids) {
       transcriptText: trTxt,
       speakingQuestions: spQs,
       qaCount: spQs.length || 3,
+      openAt,
+      closeAt,
       due: '30/11 · 21:00',
       done: '0 HS',
       open: true
@@ -1293,4 +1318,133 @@ window.pickVocabOption = function (idx) {
   };
   pushProgress();
   setTimeout(pushProgress, 620);
+};
+
+const _origOpenGlobalMusicModal = window.openGlobalMusicModal;
+window.openGlobalMusicModal = function () {
+  if (typeof _origOpenGlobalMusicModal === 'function') _origOpenGlobalMusicModal();
+  const fileEl = document.getElementById('globalMusicFile');
+  const urlEl = document.getElementById('globalMusicUrl');
+  if (fileEl && !fileEl.dataset.boundCloud) {
+    fileEl.dataset.boundCloud = '1';
+    fileEl.addEventListener('change', async () => {
+      const f = fileEl.files && fileEl.files[0];
+      if (!f) return;
+      try {
+        window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
+        const uploadedUrl = await uploadAudioToCloudinary(f, f.name);
+        if (urlEl) urlEl.value = uploadedUrl;
+        window.showToast('Đã tải nhạc nền MP3! Bấm "Lưu nhạc chung" để áp dụng.');
+      } catch (err) {
+        window.showToast('Lỗi tải MP3: ' + (err.message || err));
+      }
+    });
+  }
+};
+
+window.saveGlobalVocabMusic = async function () {
+  try {
+    const fileEl = document.getElementById('globalMusicFile');
+    const urlEl = document.getElementById('globalMusicUrl');
+    let u = (urlEl?.value || '').trim();
+    const f = fileEl?.files?.[0];
+    if (f && (!u || !u.startsWith('http'))) {
+      window.showToast('Đang tải nhạc nền MP3 lên Cloudinary...');
+      u = await uploadAudioToCloudinary(f, f.name);
+      if (urlEl) urlEl.value = u;
+    }
+    await saveVocabConfig({ vocabMusicUrl: u });
+    window.APP_SETTINGS.vocabMusicUrl = u;
+    window.closeModal();
+    window.renderTeacher();
+    window.showToast('Đã lưu nhạc nền chung lên hệ thống!');
+  } catch (err) {
+    window.showToast('Lỗi lưu nhạc nền chung: ' + (err.message || err));
+  }
+};
+
+window.saveBatchVocabGames = async function () {
+  const batch = window.state.vgBatchPreview || [];
+  if (batch.length === 0) { window.showToast('Chưa có bộ từ nào!'); return; }
+  const clsIds = Array.from(document.querySelectorAll('.vg-cls-cb:checked')).map(x => x.value);
+  if (clsIds.length === 0) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
+  const direction = document.getElementById('vgDir')?.value || 'en_vi';
+  const mode = document.getElementById('vgMode')?.value || 'live';
+  const resetWrong = Number(document.getElementById('vgReset')?.value || 1);
+  const timeLimitType = document.getElementById('vgTimeType')?.value || 'none';
+  const timeLimitVal = Number(document.getElementById('vgTimeVal')?.value || 0);
+
+  const nowTs = Date.now();
+  const gamesToSave = [];
+  batch.forEach((b, bIdx) => {
+    clsIds.forEach((cid, cIdx) => {
+      gamesToSave.push({
+        id: 'vg_' + nowTs + '_' + bIdx + '_' + cIdx,
+        classId: cid,
+        title: b.title || 'Bộ từ mới',
+        direction,
+        mode,
+        resetWrong,
+        timeLimitType,
+        timeLimitVal,
+        openAt: b.openAt || '',
+        closeAt: b.closeAt || '',
+        musicUrl: window.APP_SETTINGS.vocabMusicUrl || '',
+        status: 'open',
+        words: b.words || [],
+        createdBy: window.state.userEmail || ''
+      });
+    });
+  });
+
+  try {
+    window.showToast(`Đang lưu ${gamesToSave.length} phòng thi lên Firebase...`);
+    await Promise.all(gamesToSave.map(g => saveVocabGame(g)));
+    gamesToSave.forEach(g => {
+      if (!window.VOCAB_GAMES.some(x => x.id === g.id)) {
+        window.VOCAB_GAMES.unshift(g);
+      }
+    });
+    window.state.vgBatchPreview = [];
+    window.renderTeacher();
+    window.showToast(`Đã tạo & lên lịch ${gamesToSave.length} phòng thi cho ${clsIds.length} lớp!`);
+  } catch (err) {
+    window.showToast('Lỗi tạo phòng hàng loạt: ' + (err.message || err));
+  }
+};
+
+const _origOpenTeacherVocabWatch = window.openTeacherVocabWatch;
+window.openTeacherVocabWatch = function (vgId) {
+  if (unsubscribeTeacherVocabWatch) {
+    try { unsubscribeTeacherVocabWatch(); } catch (_) {}
+    unsubscribeTeacherVocabWatch = null;
+  }
+  if (typeof _origOpenTeacherVocabWatch === 'function') {
+    _origOpenTeacherVocabWatch(vgId);
+  } else {
+    window.state.watchVocabGameId = vgId;
+    window.state.watchMusicOn = false;
+    window.renderTeacher();
+  }
+  unsubscribeTeacherVocabWatch = subscribeVocabLivePlayers(vgId, (players) => {
+    window.VOCAB_LIVE_PEERS[vgId] = players;
+    if (window.state.watchVocabGameId === vgId) {
+      window.renderTeacher();
+    }
+  });
+};
+
+const _origCloseTeacherVocabWatch = window.closeTeacherVocabWatch;
+window.closeTeacherVocabWatch = function () {
+  if (unsubscribeTeacherVocabWatch) {
+    try { unsubscribeTeacherVocabWatch(); } catch (_) {}
+    unsubscribeTeacherVocabWatch = null;
+  }
+  if (typeof _origCloseTeacherVocabWatch === 'function') {
+    _origCloseTeacherVocabWatch();
+  } else {
+    window.state.watchVocabGameId = null;
+    window.state.watchMusicOn = false;
+    window.renderTeacher();
+  }
 };

@@ -187,21 +187,55 @@ export function subscribeTeacherCollections({
     }));
   }
   if (onVocabGames) {
-    unsubs.push(onSnapshot(collection(db, 'vocab_games'), (snap) => {
-      onVocabGames(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    }));
+    try {
+      unsubs.push(onSnapshot(
+        collection(db, 'vocab_games'),
+        (snap) => { onVocabGames(snap.docs.map(d => ({ id: d.id, ...d.data() }))); },
+        (err) => { console.warn('onVocabGames warning:', err?.code || err?.message || err); onVocabGames([]); }
+      ));
+    } catch (err) {
+      console.warn('onVocabGames init warning:', err?.message || err);
+    }
   }
   return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
 }
 
 export function subscribeStudentVocabGames(classId, callback) {
   if (!classId || !callback) return () => {};
-  return onSnapshot(
-    query(collection(db, 'vocab_games'), where('classId', '==', classId)),
-    (snap) => {
-      callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-    }
-  );
+  try {
+    return onSnapshot(
+      query(collection(db, 'vocab_games'), where('classId', '==', classId)),
+      (snap) => {
+        callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      },
+      (err) => {
+        console.warn('subscribeStudentVocabGames warning:', err?.code || err?.message || err);
+        callback([]);
+      }
+    );
+  } catch (err) {
+    console.warn('subscribeStudentVocabGames init warning:', err?.message || err);
+    return () => {};
+  }
+}
+
+export function subscribeVocabConfig(callback) {
+  if (!callback) return () => {};
+  try {
+    return onSnapshot(
+      doc(db, 'settings', 'vocab_config'),
+      (snap) => {
+        callback(snap.exists() ? snap.data() : {});
+      },
+      (err) => {
+        console.warn('subscribeVocabConfig warning:', err?.code || err?.message || err);
+        callback({});
+      }
+    );
+  } catch (err) {
+    console.warn('subscribeVocabConfig init warning:', err?.message || err);
+    return () => {};
+  }
 }
 
 export async function loadClassesList() {
@@ -223,6 +257,15 @@ export async function loadPublicBootstrap() {
 }
 
 export async function loadTeacherPortalData() {
+  const safeRun = async (label, promise, fallback) => {
+    try {
+      return await promise;
+    } catch (err) {
+      console.warn(`loadTeacherPortalData [${label}] warning:`, err?.code || err?.message || err);
+      return fallback;
+    }
+  };
+
   const [
     levelsSnap,
     classesSnap,
@@ -234,7 +277,8 @@ export async function loadTeacherPortalData() {
     staffSnap,
     librarySnap,
     vocabGamesSnap,
-    settingsSnap
+    settingsSnap,
+    vocabConfigSnap
   ] = await Promise.all([
     getDocs(collection(db, 'levels')),
     getDocs(collection(db, 'classes')),
@@ -245,8 +289,9 @@ export async function loadTeacherPortalData() {
     getDocs(collection(db, 'pending_students')),
     getDocs(collection(db, 'staff_permissions')),
     getDocs(collection(db, 'shared_library')),
-    getDocs(collection(db, 'vocab_games')),
-    getDoc(doc(db, 'settings', 'general'))
+    safeRun('vocab_games', getDocs(collection(db, 'vocab_games')), null),
+    safeRun('settings', getDoc(doc(db, 'settings', 'general')), null),
+    safeRun('vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null)
   ]);
 
   const staffPermissions = staffSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -270,8 +315,9 @@ export async function loadTeacherPortalData() {
     pendingStudents: pendingSnap.docs.map(d => ({ id: d.id, ...d.data() })),
     staffPermissions,
     sharedLibrary: librarySnap.docs.map(d => ({ id: d.id, ...d.data() })),
-    vocabGames: vocabGamesSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-    settings: settingsSnap.exists() ? settingsSnap.data() : null
+    vocabGames: vocabGamesSnap ? vocabGamesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
+    settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : {},
+    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {}
   };
 }
 
@@ -295,14 +341,16 @@ export async function loadStudentPortalData(student) {
     assignmentsSnap,
     submissionsSnap,
     vocabGamesSnap,
-    settingsSnap
+    settingsSnap,
+    vocabConfigSnap
   ] = await Promise.all([
     classId ? safeRun('class', getDoc(doc(db, 'classes', classId)), null) : Promise.resolve(null),
     classId ? safeRun('classmates', getDocs(query(collection(db, 'students'), where('classId', '==', classId))), null) : Promise.resolve(null),
     classId ? safeRun('assignments', getDocs(query(collection(db, 'assignments'), where('classIds', 'array-contains', classId))), null) : Promise.resolve(null),
     cleanEmail ? safeRun('submissions', getDocs(query(collection(db, 'submissions'), where('studentEmail', '==', cleanEmail))), null) : Promise.resolve(null),
     classId ? safeRun('vocab_games', getDocs(query(collection(db, 'vocab_games'), where('classId', '==', classId))), null) : Promise.resolve(null),
-    safeRun('settings', getDoc(doc(db, 'settings', 'general')), null)
+    safeRun('settings', getDoc(doc(db, 'settings', 'general')), null),
+    safeRun('vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null)
   ]);
 
   return {
@@ -311,7 +359,8 @@ export async function loadStudentPortalData(student) {
     assignments: assignmentsSnap ? assignmentsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     submissions: submissionsSnap ? submissionsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     vocabGames: vocabGamesSnap ? vocabGamesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
-    settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : null
+    settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : {},
+    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {}
   };
 }
 
@@ -498,6 +547,13 @@ export async function deleteVocabGameDoc(vgId) {
   await deleteDoc(doc(db, 'vocab_games', String(vgId)));
 }
 
+export async function saveVocabConfig(data) {
+  await setDoc(doc(db, 'settings', 'vocab_config'), {
+    ...data,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+}
+
 export async function updateVocabLivePlayer(gameId, uid, playerData) {
   await setDoc(doc(db, 'vocab_games', String(gameId), 'live_players', String(uid)), {
     ...playerData,
@@ -507,9 +563,21 @@ export async function updateVocabLivePlayer(gameId, uid, playerData) {
 
 export function subscribeVocabLivePlayers(gameId, callback) {
   if (!gameId || !callback) return () => {};
-  return onSnapshot(collection(db, 'vocab_games', String(gameId), 'live_players'), (snap) => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  });
+  try {
+    return onSnapshot(
+      collection(db, 'vocab_games', String(gameId), 'live_players'),
+      (snap) => {
+        callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      },
+      (err) => {
+        console.warn('subscribeVocabLivePlayers warning:', err?.code || err?.message || err);
+        callback([]);
+      }
+    );
+  } catch (err) {
+    console.warn('subscribeVocabLivePlayers init warning:', err?.message || err);
+    return () => {};
+  }
 }
 
 export async function uploadAudioToCloudinary(fileOrBlob, filename = 'audio.webm') {
