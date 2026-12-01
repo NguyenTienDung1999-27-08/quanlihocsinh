@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796142313" />
+  <link rel="manifest" href="./manifest.json?v=1796142997" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1130,7 +1130,6 @@ function renderTeacher() {
                   <input id="vgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleVocabExcelUpload(this)" />
                   <span>📊 Import Excel</span>
                 </label>
-                <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3] transition">⬇ Mẫu Excel</button>
                 <button type="button" onclick="openGlobalMusicModal()" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition">🎵 Nhạc nền</button>
                 <button type="button" onclick="openVocabSettingsModal('${cls.id}')" class="px-3.5 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-semibold text-[#0071E3] transition">⚙ Cài đặt</button>
               </div>
@@ -1350,24 +1349,22 @@ function renderTeacher() {
           </div>
         </div>
 
-        <div class="text-[11.5px] text-[#86868B] px-1">Tuần học sẽ tự động tính theo <strong class="text-[#1D1D1F]">Ngày mở</strong> bạn chọn (trống = tuần hiện tại).</div>
-
         <div class="apple-card overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse min-w-[1260px]">
+            <table class="w-full text-left text-xs border-collapse">
               <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#6E6E73]">
                 <tr>
-                  <th class="px-3 py-3 w-10 text-center">#</th>
-                  <th class="px-3 py-3 min-w-[200px]">Tên bài</th>
-                  <th class="px-3 py-3 min-w-[165px]">Ngày mở</th>
-                  <th class="px-3 py-3 min-w-[165px]">Ngày đóng</th>
-                  ${isQ ? '<th class="px-3 py-3 min-w-[160px]">File Word (.docx)</th><th class="px-3 py-3 min-w-[115px]">Lượt làm</th><th class="px-3 py-3 min-w-[115px]">Thời gian</th>' : ''}
-                  ${isSh ? '<th class="px-3 py-3 min-w-[155px]">File Audio (.mp3)</th><th class="px-3 py-3 min-w-[155px]">Transcript (.docx)</th><th class="px-3 py-3 min-w-[115px]">Lượt làm</th>' : ''}
-                  ${isDq ? '<th class="px-3 py-3 min-w-[155px]">File Audio (.mp3)</th><th class="px-3 py-3 min-w-[155px]">Full Sub (.docx)</th><th class="px-3 py-3 min-w-[155px]">Câu hỏi (.docx)</th>' : ''}
-                  ${isVg ? '<th class="px-3 py-3 min-w-[165px]">File Excel (.xlsx)</th><th class="px-3 py-3 min-w-[140px]">Chiều &amp; Chế độ</th><th class="px-3 py-3 w-24">Sai về 0</th><th class="px-3 py-3 min-w-[120px]">Giới hạn giờ</th>' : ''}
-                  <th class="px-3 py-3 min-w-[100px]">Level</th>
-                  <th class="px-3 py-3 min-w-[180px]">Lớp áp dụng</th>
-                  <th class="px-3 py-3 w-20 text-right">Thao tác</th>
+                  <th class="px-2 py-3 w-8 text-center">#</th>
+                  <th class="px-2 py-3 min-w-[140px]">Tên bài</th>
+                  <th class="px-2 py-3 w-36">Ngày mở</th>
+                  <th class="px-2 py-3 w-36">Ngày đóng</th>
+                  ${isQ ? '<th class="px-2 py-3">File Word (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th><th class="px-2 py-3 w-24">Thời gian</th>' : ''}
+                  ${isSh ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">Transcript (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th>' : ''}
+                  ${isDq ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">Full Sub (.docx)</th><th class="px-2 py-3">Câu hỏi (.docx)</th>' : ''}
+                  ${isVg ? '<th class="px-2 py-3">File Excel (.xlsx)</th><th class="px-2 py-3">Chiều &amp; Chế độ</th><th class="px-2 py-3 w-20">Sai về 0</th><th class="px-2 py-3 w-28">Giới hạn giờ</th>' : ''}
+                  <th class="px-2 py-3 w-24">Level</th>
+                  <th class="px-2 py-3">Lớp áp dụng</th>
+                  <th class="px-2 py-3 w-16 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-black/[0.05]">
@@ -1375,15 +1372,15 @@ function renderTeacher() {
                   const lvClasses = CLASSES.filter(c => c.levelId === r.levelId);
                   return `
                     <tr class="hover:bg-[#F5F5F7]/50 align-middle">
-                      <td class="px-3 py-3 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
-                      <td class="px-3 py-2.5">
-                        <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-3 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                      <td class="px-2 py-2.5 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
+                      <td class="px-2 py-2">
+                        <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                       </td>
-                      <td class="px-3 py-2.5">
-                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs" />
+                      <td class="px-2 py-2 w-36">
+                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-36 px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
                       </td>
-                      <td class="px-3 py-2.5">
-                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs" />
+                      <td class="px-2 py-2 w-36">
+                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-36 px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
                       </td>
                       ${isQ ? `
                         <td class="px-3 py-2.5">
@@ -1925,10 +1922,6 @@ function buildSmartPushFormHtml(opts) {
         </div>
       </div>
       <div id="pushVocabFields" class="hidden space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-[#6E6E73]">Đẩy file Excel nhiều Sheet (tên Sheet dạng <span class="font-semibold text-[#1D1D1F]">20-12</span>) gồm 3 cột: <span class="font-semibold text-[#1D1D1F]">Tiếng anh | Phiên âm | Tiếng việt</span></div>
-          <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-[11px] font-semibold text-[#0071E3]">⬇ Tải mẫu Excel</button>
-        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <label class="cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-3.5 text-center transition">
             <input id="mpVgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleModalVocabExcel(this)" />
@@ -4047,6 +4040,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796142313"></script>
+<script type="module" src="./app-backend.js?v=1796142997"></script>
 </body>
 </html>
