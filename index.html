@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796141035" />
+  <link rel="manifest" href="./manifest.json?v=1796142313" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -291,6 +291,16 @@ function isItemClosed(item) {
   const t = new Date(item.closeAt).getTime();
   return !isNaN(t) && t < Date.now();
 }
+function getWeekFromDate(iso) {
+  const d = iso ? new Date(iso) : new Date();
+  const base = isNaN(d.getTime()) ? new Date() : d;
+  const day = base.getDay();
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(base.getFullYear(), base.getMonth(), base.getDate() + diffToMon);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  const pad = n => String(n).padStart(2, '0');
+  return 'Tuần ' + pad(mon.getDate()) + '/' + pad(mon.getMonth() + 1) + ' – ' + pad(sun.getDate()) + '/' + pad(sun.getMonth() + 1);
+}
 function formatScheduleShort(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -521,6 +531,7 @@ function setStudentNav(tabId) {
   renderStudent();
 }
 
+// === QUẢN LÝ LỚP HỌC, ĐIỂM DANH, BẢNG GIAO BÀI EXCEL, HỌC VIÊN & PHÂN QUYỀN ===
 function renderTeacher() {
   const _sb = document.getElementById('appSidebar'); if (_sb) _sb.style.display = '';
   if (state.classSection !== 'vocab_race' && !state.watchVocabGameId && typeof stopVrMusic === 'function') stopVrMusic();
@@ -894,18 +905,36 @@ function renderTeacher() {
     `;
 
     if (state.classSection === 'assignments') {
-      if (!state.expandedSessions) state.expandedSessions = {};
+      const allWeeks = [...new Set([...WEEKS_LIST, ...clsAssigns.map(a => a.week).filter(Boolean)])];
       rightPaneHtml = `
         <div class="panel-enter space-y-4">
           <div class="flex items-center justify-between px-1">
-            <h2 class="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">Bài tập đã giao theo Tuần &amp; Buổi học</h2>
+            <h2 class="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">Bài tập đã giao theo Tuần</h2>
             <button type="button" onclick="openCreateWeekModal()" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F2F2F7] text-xs font-medium text-[#0071E3] shadow-sm border border-black/[0.05] transition">+ Tạo tuần mới</button>
           </div>
-          ${WEEKS_LIST.map(w => {
+          ${allWeeks.map(w => {
             const items = clsAssigns.filter(a => a.week === w);
             const open = !!state.expandedWeeks[w];
-            const sessNames = [...new Set(items.map(a => a.session || 'Buổi 1'))];
-            if (sessNames.length === 0) sessNames.push('Buổi 1');
+            const isDictQaT = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
+            const isShadowT = a => !isDictQaT(a) && (a.type === 'Nghe & Shadowing' || a.type === 'shadowing' || !!(a.audioUrl || a.audioFile));
+            const quizItems = items.filter(a => !isDictQaT(a) && !isShadowT(a));
+            const shadowItems = items.filter(a => isShadowT(a));
+            const dictQaItems = items.filter(a => isDictQaT(a));
+            const renderAssignRow = (a, idx) => `
+              <div class="hover-row py-2 px-3 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F5F5F7] transition">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
+                  <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${a.openAt && !isItemOpened(a) ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10.5px] font-semibold tabular-nums">Mở ${formatScheduleShort(a.openAt)}</span>` : ''}
+                  ${a.closeAt ? `<span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#6E6E73] text-[10.5px] font-medium tabular-nums">Đóng ${formatScheduleShort(a.closeAt)}</span>` : ''}
+                  <div class="hover-actions flex items-center gap-1">
+                    <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
+                    <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
+                  </div>
+                </div>
+              </div>`;
             return `
               <div class="apple-card overflow-hidden">
                 <div onmouseenter="hoverWeek('${w}')" onmouseleave="cancelHoverWeek()" class="px-5 py-3.5 flex items-center justify-between bg-[#FBFBFD] hover:bg-[#F5F5F7]/70 transition">
@@ -917,61 +946,19 @@ function renderTeacher() {
                   <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}')" class="text-xs font-medium text-[#0071E3] hover:underline">+ Thêm bài</button>
                 </div>
                 ${open ? `
-                  <div class="border-t border-black/[0.05] px-5 py-2.5 space-y-2">
-                    ${sessNames.map(sName => {
-                      const sKey = w + '::' + sName;
-                      const sOpen = state.expandedSessions[sKey] !== false;
-                      const sItems = items.filter(a => (a.session || 'Buổi 1') === sName);
-                      return `
-                        <div class="pl-4 sm:pl-6 space-y-1">
-                          <div onmouseenter="hoverSession('${sKey}')" onmouseleave="cancelHoverSession()" class="flex items-center justify-between py-1.5 px-2.5 rounded-xl hover:bg-black/[0.03] transition">
-                            <button type="button" onclick="toggleSessionManual('${sKey}', ${sOpen})" class="flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-wide text-[#6E6E73]">
-                              <span class="text-[10px]">${sOpen ? '▾' : '▸'}</span>
-                              <span>${sName}</span>
-                              <span class="text-[11px] font-normal text-[#86868B] tabular-nums">(${sItems.length})</span>
-                            </button>
-                            <button type="button" onclick="openSingleClassPushModal('${cls.id}', '${w}')" class="text-[11.5px] font-medium text-[#0071E3] hover:underline">+ Thêm bài</button>
-                          </div>
-                          ${sOpen ? (() => {
-                            const isDictQaT = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
-                            const isShadowT = a => !isDictQaT(a) && (a.type === 'Nghe & Shadowing' || a.type === 'shadowing' || !!(a.audioUrl || a.audioFile));
-                            const quizItems = sItems.filter(a => !isDictQaT(a) && !isShadowT(a));
-                            const shadowItems = sItems.filter(a => isShadowT(a));
-                            const dictQaItems = sItems.filter(a => isDictQaT(a));
-                            const renderAssignRow = (a, idx) => `
-                              <div class="hover-row py-2 px-3 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F5F5F7] transition">
-                                <div class="flex items-center gap-2 min-w-0">
-                                  <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
-                                  <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
-                                </div>
-                                <div class="flex items-center gap-2 shrink-0">
-                                  ${a.openAt && !isItemOpened(a) ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10.5px] font-semibold tabular-nums">Hẹn mở ${formatScheduleShort(a.openAt)}</span>` : ''}${a.closeAt ? `<span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#6E6E73] text-[10.5px] font-medium tabular-nums">Đóng ${formatScheduleShort(a.closeAt)}</span>` : ''}<span class="text-[11px] text-[#86868B] tabular-nums">${a.done || ''}</span>
-                                  <div class="hover-actions flex items-center gap-1">
-                                    <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
-                                    <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
-                                  </div>
-                                </div>
-                              </div>`;
-                            return `
-                              <div class="pl-5 sm:pl-7 pt-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
-                                <div class="space-y-1">
-                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Điền từ</div>
-                                  ${quizItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : quizItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
-                                </div>
-                                <div class="space-y-1">
-                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe &amp; Shadowing</div>
-                                  ${shadowItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : shadowItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
-                                </div>
-                                <div class="space-y-1">
-                                  <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe chép &amp; Trả lời</div>
-                                  ${dictQaItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : dictQaItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
-                                </div>
-                              </div>
-                            `;
-                          })() : ''}
-                        </div>
-                      `;
-                    }).join('')}
+                  <div class="border-t border-black/[0.05] px-5 py-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="space-y-1">
+                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Điền từ</div>
+                      ${quizItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : quizItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                    </div>
+                    <div class="space-y-1">
+                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe &amp; Shadowing</div>
+                      ${shadowItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : shadowItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                    </div>
+                    <div class="space-y-1">
+                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe chép &amp; Trả lời</div>
+                      ${dictQaItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : dictQaItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
+                    </div>
                   </div>
                 ` : ''}
               </div>
@@ -1212,76 +1199,7 @@ function renderTeacher() {
       `;
       }
     } else if (state.classSection === 'analytics') {
-      const tiers = [
-        { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: STUDENTS.filter(s => s.tier === 'gioi').length, dot: 'bg-blue-600' },
-        { id: 'kha', label: 'Khá (6.5–8.4đ)', count: STUDENTS.filter(s => s.tier === 'kha').length, dot: 'bg-emerald-500' },
-        { id: 'yeu', label: 'Cần hỗ trợ / Làm bừa', count: STUDENTS.filter(s => s.tier === 'yeu').length, dot: 'bg-amber-500' },
-        { id: 'chualam', label: 'Chưa làm bài', count: STUDENTS.filter(s => s.tier === 'chualam').length, dot: 'bg-rose-500' }
-      ];
-      const filteredStu = state.tierFilter ? STUDENTS.filter(s => s.tier === state.tierFilter) : [];
-      const stu = state.selectedStudentId ? STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) : null;
-
-      rightPaneHtml = `
-        <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-5 items-start">
-          <div class="w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
-            <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nhóm học lực</div>
-            ${tiers.map(t => {
-              const active = state.tierFilter === t.id;
-              return `
-                <button type="button" onmouseenter="hoverTier('${t.id}')" onmouseleave="cancelHoverTier()" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-[13px] transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3] font-semibold' : 'hover:bg-black/[0.035] text-[#1D1D1F] font-medium'}">
-                  <span class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
-                  <span class="tabular-nums ${active ? 'text-[#0071E3]' : 'text-[#86868B]'}">${t.count}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-
-          ${state.tierFilter ? `
-            <div class="panel-enter w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
-              <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Học viên (${filteredStu.length})</div>
-              ${filteredStu.map(s => {
-                const active = stu && String(stu.id) === String(s.id);
-                return `
-                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${String(s.id)}'`};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
-                    <div class="flex items-center justify-between gap-2 text-[13px]">
-                      <span class="font-medium truncate min-w-0">${s.name}</span>
-                      <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? '' : 'text-[#FF3B30]'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
-                    </div>
-                    ${s.flagNote ? `<div class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[10px] font-semibold">${s.flagNote}</div>` : ''}
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          ` : ''}
-
-          ${stu ? `
-            <div class="panel-enter flex-1 min-w-[260px] apple-card overflow-hidden">
-              <div class="px-5 py-4 flex items-center justify-between border-b border-black/[0.05]">
-                <div>
-                  <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${stu.name}</span>
-                  <div class="text-xs text-[#86868B]">${stu.email}</div>
-                </div>
-                <span class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-xs font-semibold text-[#0071E3] tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
-              </div>
-              <div class="divide-y divide-black/[0.05]">
-                ${stu.subs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
-                  <button type="button" onclick="openFullSubmissionPage('${String(stu.id)}', '${String(sb.id)}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
-                    <div>
-                      <div class="font-medium text-[#1D1D1F]">${sb.title}</div>
-                      ${sb.flag ? `<div class="mt-1 text-[11px] font-medium text-[#FF3B30]">⚠ ${sb.flag}</div>` : ''}
-                      ${(sb.type === 'shadow' || sb.type === 'dictation_qa') ? `<div class="mt-0.5 text-[11px] text-[#86868B]">Có bài nghe / ghi âm${sb.audioSavedDaysLeft ? ' (còn ' + sb.audioSavedDaysLeft + ' ngày)' : ''}</div>` : ''}
-                    </div>
-                    <div class="flex items-center gap-3 shrink-0">
-                      <span class="font-semibold text-[#0071E3] tabular-nums">${sb.score}</span>
-                      <span class="hover-actions text-xs text-[#0071E3] font-medium">Soi bài →</span>
-                    </div>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      `;
+      rightPaneHtml = renderTeacherAnalyticsPane();
     }
 
     root.innerHTML = `
@@ -1415,43 +1333,39 @@ function renderTeacher() {
     const isSh = bpType === 'Nghe & Shadowing';
     const isDq = bpType === 'Nghe chép & Trả lời';
     const isVg = bpType === 'Đấu trường Từ vựng';
-    bc.innerHTML = `<button type="button" onclick="state.page=state.bulkReturnPage||'overview';renderTeacher();" class="hover:text-slate-900">← Quay lại</button><span>/</span><span class="font-medium text-slate-900">Giao bài hàng loạt (Bảng Excel)</span>`;
+    bc.innerHTML = `<button type="button" onclick="state.page=state.bulkReturnPage||'overview';renderTeacher();" class="px-3 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F]">← Quay lại</button><span>/</span><span class="font-medium text-slate-900">Giao bài dạng bảng Excel</span>`;
     root.innerHTML = `
       <div class="panel-enter space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <button type="button" onclick="state.page=state.bulkReturnPage||'overview';renderTeacher();" class="px-3.5 py-1.5 rounded-full bg-[#E8E8ED] hover:bg-[#DCDCE3] text-xs font-semibold text-[#1D1D1F]">← Quay lại</button>
-            <h1 class="text-xl font-bold text-[#1D1D1F] tracking-[-0.02em]">Giao bài dạng bảng Excel</h1>
+          <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
+            ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
+              <button type="button" onclick="state.bulkPushType='${tp}';renderTeacher();" class="apple-seg-btn px-4 py-2 text-xs whitespace-nowrap ${bpType===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? '🏁 Đấu trường Từ vựng' : tp}</button>
+            `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="addBulkPushRow(1)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 1 hàng</button>
             <button type="button" onclick="addBulkPushRow(5)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 5 hàng</button>
-            <button type="button" onclick="copyRow1ScopeToAll()" class="px-3.5 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3]">Áp dụng Level/Lớp hàng 1 cho tất cả</button>
-            <button type="button" onclick="submitBulkPushTable()" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold shadow-sm">🚀 Giao tất cả (${rows.length} hàng)</button>
+            <button type="button" onclick="copyRow1ScopeToAll()" class="px-3.5 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3]">Đồng bộ Level/Lớp hàng 1</button>
+            <button type="button" onclick="submitBulkPushTable()" class="px-5 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold shadow-sm">Giao tất cả (${rows.length})</button>
           </div>
         </div>
 
-        <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
-          ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
-            <button type="button" onclick="state.bulkPushType='${tp}';renderTeacher();" class="apple-seg-btn px-4 py-2 text-xs whitespace-nowrap ${bpType===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? '🏁 Đấu trường Từ vựng' : tp}</button>
-          `).join('')}
-        </div>
+        <div class="text-[11.5px] text-[#86868B] px-1">Tuần học sẽ tự động tính theo <strong class="text-[#1D1D1F]">Ngày mở</strong> bạn chọn (trống = tuần hiện tại).</div>
 
         <div class="apple-card overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse min-w-[1120px]">
+            <table class="w-full text-left text-xs border-collapse min-w-[1260px]">
               <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#6E6E73]">
                 <tr>
                   <th class="px-3 py-3 w-10 text-center">#</th>
-                  ${!isVg ? '<th class="px-3 py-3 w-40">Tuần / Buổi</th>' : ''}
-                  <th class="px-3 py-3 min-w-[180px]">Tên bài</th>
-                  <th class="px-3 py-3 w-44">Ngày mở</th>
-                  <th class="px-3 py-3 w-44">Ngày đóng</th>
-                  ${isQ ? '<th class="px-3 py-3 w-44">File Word (.docx)</th><th class="px-3 py-3 w-28">Lượt làm</th><th class="px-3 py-3 w-28">Thời gian</th>' : ''}
-                  ${isSh ? '<th class="px-3 py-3 w-40">File Audio (.mp3)</th><th class="px-3 py-3 w-40">Transcript (.docx)</th><th class="px-3 py-3 w-28">Lượt làm</th>' : ''}
-                  ${isDq ? '<th class="px-3 py-3 w-40">File Audio (.mp3)</th><th class="px-3 py-3 w-40">Full Sub (.docx)</th><th class="px-3 py-3 w-40">Câu hỏi (.docx)</th>' : ''}
-                  ${isVg ? '<th class="px-3 py-3 w-44">File Excel (.xlsx)</th><th class="px-3 py-3 w-40">Chiều &amp; Chế độ</th><th class="px-3 py-3 w-24">Sai về 0</th><th class="px-3 py-3 w-28">Giới hạn giờ</th>' : ''}
-                  <th class="px-3 py-3 w-32">Level</th>
+                  <th class="px-3 py-3 min-w-[200px]">Tên bài</th>
+                  <th class="px-3 py-3 min-w-[165px]">Ngày mở</th>
+                  <th class="px-3 py-3 min-w-[165px]">Ngày đóng</th>
+                  ${isQ ? '<th class="px-3 py-3 min-w-[160px]">File Word (.docx)</th><th class="px-3 py-3 min-w-[115px]">Lượt làm</th><th class="px-3 py-3 min-w-[115px]">Thời gian</th>' : ''}
+                  ${isSh ? '<th class="px-3 py-3 min-w-[155px]">File Audio (.mp3)</th><th class="px-3 py-3 min-w-[155px]">Transcript (.docx)</th><th class="px-3 py-3 min-w-[115px]">Lượt làm</th>' : ''}
+                  ${isDq ? '<th class="px-3 py-3 min-w-[155px]">File Audio (.mp3)</th><th class="px-3 py-3 min-w-[155px]">Full Sub (.docx)</th><th class="px-3 py-3 min-w-[155px]">Câu hỏi (.docx)</th>' : ''}
+                  ${isVg ? '<th class="px-3 py-3 min-w-[165px]">File Excel (.xlsx)</th><th class="px-3 py-3 min-w-[140px]">Chiều &amp; Chế độ</th><th class="px-3 py-3 w-24">Sai về 0</th><th class="px-3 py-3 min-w-[120px]">Giới hạn giờ</th>' : ''}
+                  <th class="px-3 py-3 min-w-[100px]">Level</th>
                   <th class="px-3 py-3 min-w-[180px]">Lớp áp dụng</th>
                   <th class="px-3 py-3 w-20 text-right">Thao tác</th>
                 </tr>
@@ -1460,41 +1374,33 @@ function renderTeacher() {
                 ${rows.map((r, idx) => {
                   const lvClasses = CLASSES.filter(c => c.levelId === r.levelId);
                   return `
-                    <tr class="hover:bg-[#F5F5F7]/50 align-top">
+                    <tr class="hover:bg-[#F5F5F7]/50 align-middle">
                       <td class="px-3 py-3 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
-                      ${!isVg ? `
-                        <td class="px-3 py-2.5 space-y-1">
-                          <select onchange="state.bulkRows[${idx}].week=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-medium">
-                            ${WEEKS_LIST.map(w => `<option value="${w}" ${w===r.week?'selected':''}>${w}</option>`).join('')}
-                          </select>
-                          <input type="text" value="${r.session}" oninput="state.bulkRows[${idx}].session=this.value" placeholder="Buổi 1" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]" />
-                        </td>
-                      ` : ''}
                       <td class="px-3 py-2.5">
-                        <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                        <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-3 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                       </td>
                       <td class="px-3 py-2.5">
-                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs" />
                       </td>
                       <td class="px-3 py-2.5">
-                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs" />
                       </td>
                       ${isQ ? `
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-[11px] font-medium truncate text-center">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-xs font-medium truncate text-center">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
                             <span>${r.wordFileName || '+ Chọn .docx'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
                             <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
                             <option value="1" ${r.attempts===1?'selected':''}>1 lượt</option>
-                            <option value="99" ${r.attempts===99?'selected':''}>Không giới hạn</option>
+                            <option value="99" ${r.attempts===99?'selected':''}>Tự do</option>
                           </select>
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].timeLimit=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].timeLimit=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
                             <option value="0" ${r.timeLimit===0?'selected':''}>Tự do</option>
                             <option value="15" ${r.timeLimit===15?'selected':''}>15 phút</option>
                             <option value="30" ${r.timeLimit===30?'selected':''}>30 phút</option>
@@ -1504,39 +1410,39 @@ function renderTeacher() {
                       ` : ''}
                       ${isSh ? `
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-[11px] font-medium truncate text-center text-purple-900">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-xs font-medium truncate text-center text-purple-900">
                             <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
                             <span>${r.audioFileName || '+ Audio .mp3'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
                             <span>${r.wordFileName || '+ Transcript'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
                             <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
-                            <option value="99" ${r.attempts===99?'selected':''}>Không giới hạn</option>
+                            <option value="99" ${r.attempts===99?'selected':''}>Tự do</option>
                           </select>
                         </td>
                       ` : ''}
                       ${isDq ? `
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-[11px] font-medium truncate text-center text-emerald-900">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-xs font-medium truncate text-center text-emerald-900">
                             <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
                             <span>${r.audioFileName || '+ Audio .mp3'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
                             <span>${r.wordFileName || '+ Full Sub'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'qs', this)" />
                             <span>${r.qsFileName || '+ Câu hỏi'}</span>
                           </label>
@@ -1544,50 +1450,50 @@ function renderTeacher() {
                       ` : ''}
                       ${isVg ? `
                         <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-2.5 py-1.5 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-[11px] font-medium truncate text-center text-blue-900">
+                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-xs font-medium truncate text-center text-blue-900">
                             <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="onBulkFilePick(${idx}, 'excel', this)" />
                             <span>${r.excelFileName || '+ Excel (.xlsx)'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5 space-y-1">
-                          <select onchange="state.bulkRows[${idx}].vgDir=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].vgDir=this.value" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
                             <option value="en_vi" ${r.vgDir==='en_vi'?'selected':''}>Anh → Việt</option>
                             <option value="vi_en" ${r.vgDir==='vi_en'?'selected':''}>Việt → Anh</option>
                             <option value="mix" ${r.vgDir==='mix'?'selected':''}>2 chiều</option>
                           </select>
-                          <select onchange="state.bulkRows[${idx}].vgMode=this.value" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].vgMode=this.value" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
                             <option value="live" ${r.vgMode==='live'?'selected':''}>Live cả lớp</option>
                             <option value="open" ${r.vgMode==='open'?'selected':''}>Mở cả tuần</option>
                           </select>
                         </td>
                         <td class="px-3 py-2.5">
-                          <input type="number" min="0" max="50" value="${r.vgReset}" oninput="state.bulkRows[${idx}].vgReset=Number(this.value)||0" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] text-center font-semibold" />
+                          <input type="number" min="0" max="50" value="${r.vgReset}" oninput="state.bulkRows[${idx}].vgReset=Number(this.value)||0" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs text-center font-semibold" />
                         </td>
                         <td class="px-3 py-2.5 space-y-1">
-                          <select onchange="state.bulkRows[${idx}].vgTimeType=this.value;renderTeacher();" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                          <select onchange="state.bulkRows[${idx}].vgTimeType=this.value;renderTeacher();" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
                             <option value="none" ${r.vgTimeType==='none'?'selected':''}>Tự do</option>
                             <option value="per_q" ${r.vgTimeType==='per_q'?'selected':''}>Giây/câu</option>
                             <option value="total" ${r.vgTimeType==='total'?'selected':''}>Phút/trận</option>
                           </select>
-                          ${r.vgTimeType !== 'none' ? `<input type="number" min="1" max="120" value="${r.vgTimeVal}" oninput="state.bulkRows[${idx}].vgTimeVal=Number(this.value)||10" class="w-full px-2 py-1 rounded-lg bg-[#F5F5F7] text-[11px] text-center" />` : ''}
+                          ${r.vgTimeType !== 'none' ? `<input type="number" min="1" max="120" value="${r.vgTimeVal}" oninput="state.bulkRows[${idx}].vgTimeVal=Number(this.value)||10" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-xs text-center" />` : ''}
                         </td>
                       ` : ''}
                       <td class="px-3 py-2.5">
-                        <select onchange="changeBulkRowLevel(${idx}, this.value)" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold">
+                        <select onchange="changeBulkRowLevel(${idx}, this.value)" class="w-full min-w-[88px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-semibold">
                           ${LEVELS.map(lv => `<option value="${lv.id}" ${lv.id===r.levelId?'selected':''}>${lv.id}</option>`).join('')}
                         </select>
                       </td>
                       <td class="px-3 py-2.5">
-                        <div class="flex flex-wrap gap-1">
+                        <div class="flex flex-wrap gap-1.5">
                           ${lvClasses.map(c => {
                             const ck = r.classIds.includes(c.id);
-                            return `<label class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleBulkRowClass(${idx}, '${c.id}', this.checked)" /><span>${c.name}</span></label>`;
+                            return `<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleBulkRowClass(${idx}, '${c.id}', this.checked)" /><span>${c.name}</span></label>`;
                           }).join('')}
                         </div>
                       </td>
                       <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-                        <button type="button" onclick="duplicateBulkRow(${idx})" title="Nhân bản hàng" class="px-2 py-1 rounded bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-semibold">⧉</button>
-                        <button type="button" onclick="state.bulkRows.splice(${idx},1);renderTeacher();" title="Xóa hàng" class="px-2 py-1 rounded bg-[#FF3B30]/10 text-[#FF3B30] text-[11px] font-semibold">×</button>
+                        <button type="button" onclick="duplicateBulkRow(${idx})" title="Nhân bản hàng" class="px-2 py-1.5 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold">⧉</button>
+                        <button type="button" onclick="state.bulkRows.splice(${idx},1);renderTeacher();" title="Xóa hàng" class="px-2 py-1.5 rounded-lg bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">×</button>
                       </td>
                     </tr>
                   `;
@@ -1602,232 +1508,11 @@ function renderTeacher() {
   }
 
   if (state.page === 'submission') {
-    const cls = CLASSES.find(c => String(c.id) === String(state.selectedClassId || state.classId)) || CLASSES[0] || { name: 'Lớp học' };
-    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0] || { name: 'Học viên', email: '', subs: [] };
-    const sub = (stu.subs && (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0])) || { title: 'Bài nộp', score: '—', type: 'exam', answers: {} };
-    const linkedAssign = ASSIGNMENTS.find(a => (sub.assignmentId && String(a.id) === String(sub.assignmentId)) || (sub.title && a.title === sub.title)) || null;
-    const examDetails = (Array.isArray(sub.questionDetails) && sub.questionDetails.length > 0)
-      ? sub.questionDetails
-      : (linkedAssign && Array.isArray(linkedAssign.questions) ? linkedAssign.questions : []);
-    const qaList = Array.isArray(sub.qaResults) ? sub.qaResults : (Array.isArray(sub.speakingResults) ? sub.speakingResults : []);
-    const lineList = Array.isArray(sub.lineDetails) ? sub.lineDetails : [];
-    const ansKeys = sub.answers && typeof sub.answers === 'object' ? Object.keys(sub.answers) : [];
-
-    let bodyHtml = '';
-    if (sub.type === 'dictation_qa' || qaList.length > 0 || sub.dictationText) {
-      bodyHtml = `
-        <div class="space-y-4">
-          ${sub.dictationText ? `
-            <div class="p-4 rounded-xl bg-[#F5F5F7] text-xs space-y-1">
-              <div class="font-semibold text-[#1D1D1F]">Bài nghe chép của học viên:</div>
-              <div class="text-[#424245] whitespace-pre-line leading-relaxed">${sub.dictationText}</div>
-            </div>
-          ` : ''}
-          ${qaList.length > 0 ? qaList.map((item, i) => `
-            <div class="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
-              <div class="flex justify-between items-start gap-3">
-                <div class="font-semibold text-[#1D1D1F]">Câu ${i + 1}: ${item.question || ''}</div>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-bold shrink-0">${item.score ?? '—'}/10</span>
-              </div>
-              ${item.audioUrl ? `<audio controls src="${item.audioUrl}" class="h-8 w-full"></audio>` : ''}
-              ${item.transcript ? `<div class="text-slate-700"><strong>Nghe được:</strong> "${item.transcript}"</div>` : ''}
-              ${item.feedback ? `<div class="text-slate-600 whitespace-pre-line">${item.feedback}</div>` : ''}
-            </div>
-          `).join('') : '<div class="p-4 rounded-xl bg-slate-50 text-xs text-slate-500">Không có chi tiết câu trả lời ghi âm được lưu cho bài nộp này.</div>'}
-        </div>
-      `;
-    } else if (sub.type === 'exam' || examDetails.length > 0 || ansKeys.length > 0) {
-      if (examDetails.length > 0) {
-        bodyHtml = `
-          <div class="space-y-2.5">
-            ${examDetails.map((q, idx) => {
-              const ua = sub.answers ? sub.answers[q.id] : undefined;
-              const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
-              const ok = ua && q.ans && String(ua).trim().toLowerCase() === String(q.ans).trim().toLowerCase();
-              return `
-                <div class="p-3 rounded-xl border ${ok ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/40'} text-xs flex justify-between gap-4">
-                  <span><strong>Câu ${idx + 1}:</strong> ${q.prompt || ''}</span>
-                  <span class="shrink-0 font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}">HS điền: "${displayUa}" ${ok ? '' : (q.ans ? '(Đúng: ' + q.ans + ')' : '')}</span>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-      } else {
-        bodyHtml = `
-          <div class="space-y-2">
-            ${ansKeys.map((k, idx) => `
-              <div class="p-3 rounded-xl border border-slate-200 bg-white text-xs flex justify-between gap-4">
-                <span><strong>Câu ${idx + 1} (ID ${k}):</strong></span>
-                <span class="font-semibold text-slate-800">${sub.answers[k] || '(Bỏ trống)'}</span>
-              </div>
-            `).join('')}
-          </div>
-        `;
-      }
-    } else if (lineList.length > 0) {
-      bodyHtml = `
-        <div class="space-y-3">
-          ${lineList.map((d, i) => {
-            const sDiff = d.speechText ? compareWords(d.en || '', d.speechText) : null;
-            const dDiff = d.dictText ? compareWords(d.en || '', d.dictText) : null;
-            const bestDiff = sDiff || dDiff;
-            return `
-              <div class="p-3.5 rounded-xl border border-slate-200 text-xs space-y-2">
-                <div class="flex justify-between items-start gap-3">
-                  <div class="font-medium text-slate-900">${i + 1}. ${d.en || ''}</div>
-                  <span class="font-semibold tabular-nums shrink-0 ${(d.speechPct || d.dictPct || 0) >= 70 ? 'text-emerald-700' : 'text-rose-600'}">
-                    ${bestDiff ? `${bestDiff.matched}/${bestDiff.total} từ (${bestDiff.pct}%)` : `${d.speechPct || d.dictPct || 0}%`}
-                  </span>
-                </div>
-                ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
-                ${(d.audioUrl || d.recordingUrl) ? `<audio controls src="${d.audioUrl || d.recordingUrl}" class="h-8 w-full"></audio>` : ''}
-                ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ:</strong> "${d.dictText}"</div>` : ''}
-                ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc:</strong> "${d.speechText}"</div>` : ''}
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-    } else {
-      bodyHtml = `<div class="p-5 rounded-xl bg-slate-50 text-xs text-slate-500">Bài nộp này chỉ lưu điểm tổng (${sub.score || '—'}), chưa có dữ liệu chi tiết từng câu.</div>`;
-    }
-
-    bc.innerHTML = `
-      <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
-      <span>/</span>
-      <span class="font-medium text-slate-900">${stu.name}</span>
-    `;
-    root.innerHTML = `
-      <div class="apple-card p-6 max-w-4xl">
-        <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-black/[0.06]">
-          <div class="flex items-start gap-3">
-            <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] shrink-0">← Quay lại</button>
-            <div>
-              <h1 class="text-lg font-bold text-[#1D1D1F]">${sub.title || 'Bài nộp'}</h1>
-              <p class="text-xs text-[#86868B]">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
-              ${sub.flag ? `<div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full bg-[#FF3B30]/10 text-xs font-semibold text-[#FF3B30]">⚠ ${sub.flag}</div>` : ''}
-            </div>
-          </div>
-          <span class="text-lg font-bold text-[#0071E3] tabular-nums">${sub.score || '—'}</span>
-        </div>
-        ${sub.audioUrl ? `<div class="mb-4"><div class="text-xs font-semibold text-[#6E6E73] mb-1">File ghi âm của học viên:</div><audio controls src="${sub.audioUrl}" class="h-9 w-full"></audio></div>` : ''}
-        ${bodyHtml}
-      </div>
-    `;
+    renderTeacherSubmissionPage(bc, root);
+    return;
   }
 }
 
-
-function parseWordWorksheet(rawText) {
-  if (!rawText || !rawText.trim()) return [];
-  const lines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
-  const ansSplitIdx = lines.findIndex(l => /^đáp\s*án\b/i.test(l) || /^answer\s*key\b/i.test(l));
-  const bodyLines = ansSplitIdx >= 0 ? lines.slice(0, ansSplitIdx) : lines;
-  const ansLines = ansSplitIdx >= 0 ? lines.slice(ansSplitIdx + 1) : [];
-
-  const ansMap = {};
-  let curAnsSec = 'DEFAULT';
-  ansLines.forEach(line => {
-    const secMatch = line.match(/^([^:]+):\s*(.+)$/);
-    let content = line;
-    if (secMatch && !/^\d+\./.test(secMatch[1].trim())) {
-      curAnsSec = secMatch[1].trim().toLowerCase();
-      content = secMatch[2];
-    }
-    if (!ansMap[curAnsSec]) ansMap[curAnsSec] = {};
-    content.split(/,|\|/).forEach(part => {
-      const m = part.trim().match(/^(\d+)[\.)\:]?\s*(.+)$/);
-      if (m) ansMap[curAnsSec][m[1]] = m[2].trim();
-    });
-  });
-
-  const questions = [];
-  let curSec = 'part 1';
-  let curSecTitle = 'Part 1';
-  let curPassage = [];
-  let curQ = null;
-  let qAutoId = 1;
-
-  const flushQ = () => {
-    if (!curQ) return;
-    if (curQ.opts && curQ.opts.length > 0) {
-      curQ.type = 'mc';
-    } else if (/_{2,}|\.\.\./.test(curQ.prompt)) {
-      curQ.type = 'fill';
-    } else if (curQ.prompt.includes('/')) {
-      const slashParts = curQ.prompt.match(/([A-Za-z0-9'’\s]+\/[A-Za-z0-9'’\s]+)/);
-      if (slashParts) {
-        const rawChoices = slashParts[1].split('/').map(x => x.trim()).filter(Boolean);
-        if (rawChoices.length >= 2 && rawChoices.length <= 4) {
-          curQ.type = 'choice';
-          curQ.opts = rawChoices;
-        }
-      }
-    }
-    const secKeys = ansMap[curSec] || ansMap['DEFAULT'] || {};
-    if (!curQ.ans && secKeys[String(curQ.qNum)]) {
-      curQ.ans = secKeys[String(curQ.qNum)];
-    }
-    questions.push(curQ);
-    curQ = null;
-  };
-
-  bodyLines.forEach(line => {
-    if (/^(exercise|part|bài|section)\s+\d+/i.test(line)) {
-      flushQ();
-      curSecTitle = line.trim();
-      curSec = line.split(':')[0].trim().toLowerCase();
-      curPassage = [];
-      return;
-    }
-    const inlineMc = line.match(/^(\d+)\.\s*(.*?)\s*(A\.\s*.+?\s+B\.\s*.+)$/);
-    if (inlineMc) {
-      flushQ();
-      const opts = inlineMc[3].split(/\s+(?=[A-D]\.\s)/).map(x => x.trim());
-      const qLabel = inlineMc[2].replace(/[:]+$/, '').trim() || ('Chỗ trống (' + inlineMc[1] + ')');
-      curQ = {
-        id: qAutoId++, qNum: inlineMc[1], section: curSec, sectionTitle: curSecTitle,
-        passage: curPassage.join('\n'),
-        prompt: qLabel,
-        type: 'mc', opts, ans: '', explain: ''
-      };
-      flushQ();
-      return;
-    }
-    const qMatch = line.match(/^(\d+)\.\s+(.+)$/);
-    if (qMatch) {
-      flushQ();
-      const bodyTxt = qMatch[2].trim();
-      const startsWithA = /^A\.\s+/.test(bodyTxt);
-      curQ = {
-        id: qAutoId++, qNum: qMatch[1], section: curSec, sectionTitle: curSecTitle,
-        passage: curPassage.length ? curPassage.join('\n') : '',
-        prompt: startsWithA ? ('Chỗ trống (' + qMatch[1] + ')') : bodyTxt,
-        type: startsWithA ? 'mc' : 'fill',
-        opts: startsWithA ? [bodyTxt] : [],
-        ans: '', explain: ''
-      };
-      return;
-    }
-    if (curQ && /^[A-D]\.\s+/.test(line)) {
-      curQ.opts.push(line.trim());
-      return;
-    }
-    if (!curQ && line.length > 15 && !/^bài tập/i.test(line)) {
-      curPassage.push(line);
-    }
-  });
-  flushQ();
-  return questions;
-}
-
-function openFullSubmissionPage(stuId, subId) {
-  state.selectedStudentId = stuId;
-  state.selectedSubId = subId;
-  state.page = 'submission';
-  renderTeacher();
-}
 function openClassPage(clsId) {
   state.selectedClassId = clsId;
   state.page = 'class';
@@ -1976,6 +1661,968 @@ function runExcelImport(clsId) {
   showToast('Đã import thành công ' + count + ' học viên!');
 }
 
+
+let _hoverLvTimer = null;
+let _hoverClassTimer = null, _hoverWeekTimer = null, _hoverSessTimer = null, _hoverTierTimer = null;
+function hoverClassSection(secId) {
+  if (state.classSection === secId) return;
+  clearTimeout(_hoverClassTimer);
+  _hoverClassTimer = setTimeout(() => {
+    state.classSection = secId;
+    state.tierFilter = null;
+    state.selectedStudentId = null;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverClassSection() { clearTimeout(_hoverClassTimer); }
+let _manualToggleAt = 0;
+function toggleWeekManual(w) {
+  _manualToggleAt = Date.now();
+  clearTimeout(_hoverWeekTimer);
+  state.expandedWeeks[w] = !state.expandedWeeks[w];
+  renderTeacher();
+}
+function toggleSessionManual(sKey, curOpen) {
+  _manualToggleAt = Date.now();
+  clearTimeout(_hoverSessTimer);
+  if (!state.expandedSessions) state.expandedSessions = {};
+  state.expandedSessions[sKey] = !curOpen;
+  renderTeacher();
+}
+function hoverWeek(w) {
+  if (state.expandedWeeks[w] || Date.now() - _manualToggleAt < 650) return;
+  clearTimeout(_hoverWeekTimer);
+  _hoverWeekTimer = setTimeout(() => {
+    state.expandedWeeks[w] = true;
+    renderTeacher();
+  }, 180);
+}
+function cancelHoverWeek() { clearTimeout(_hoverWeekTimer); }
+function hoverSession(sKey) {
+  if (!state.expandedSessions) state.expandedSessions = {};
+  if (state.expandedSessions[sKey] !== false || Date.now() - _manualToggleAt < 650) return;
+  clearTimeout(_hoverSessTimer);
+  _hoverSessTimer = setTimeout(() => {
+    state.expandedSessions[sKey] = true;
+    renderTeacher();
+  }, 180);
+}
+function cancelHoverSession() { clearTimeout(_hoverSessTimer); }
+
+function hoverLevel(lvId) {
+  if (state.selectedLevelId === lvId) return;
+  clearTimeout(_hoverLvTimer);
+  _hoverLvTimer = setTimeout(() => {
+    state.selectedLevelId = lvId;
+    state.classGridPage = 1;
+    renderTeacher();
+  }, 140);
+}
+function cancelHoverLevel() {
+  clearTimeout(_hoverLvTimer);
+}
+
+function approvePending(pid) {
+  if (CLASSES.length === 0) {
+    showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
+    return;
+  }
+  const sel = document.getElementById('sel-' + pid);
+  const clsId = sel ? sel.value : '';
+  const clsExists = CLASSES.find(c => c.id === clsId);
+  if (!clsExists) {
+    showToast('Lớp đã chọn không tồn tại! Vui lòng tạo lớp trước.');
+    return;
+  }
+  const idx = PENDING_STUDENTS.findIndex(x => x.id === pid);
+  if (idx < 0) return;
+  const p = PENDING_STUDENTS[idx];
+  PENDING_STUDENTS.splice(idx, 1);
+  clsExists.students++;
+  STUDENTS.unshift({ id: Date.now(), classId: clsId, name: p.name, email: p.email, phone: p.phone, done: '0/18', avg: 0, tier: 'chualam', present: 0, absent: 0, totalSessions: 15, todayAtt: 'present', flagNote: '', subs: [] });
+  showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
+  renderTeacher();
+}
+
+function openCreateWeekModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Tạo tuần học mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <input id="newWeekName" type="text" value="Tuần 6 (Sắp tới)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="const w=document.getElementById('newWeekName').value.trim();if(w){WEEKS_LIST.unshift(w);state.expandedWeeks[w]=true;closeModal();renderTeacher();showToast('Đã tạo tuần mới!');}" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo tuần</button></div>
+  `);
+}
+
+function openProfileModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thông tin cá nhân</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <div><label class="block text-xs font-medium text-slate-600 mb-1">Gmail (không đổi)</label><input type="text" disabled value="${state.userEmail}" class="w-full px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-500" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên hiển thị *</label><input id="profName" type="text" value="${state.userName}" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo</label><input id="profPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+      <div><label class="block text-xs font-medium text-slate-700 mb-1">Đặt / Đổi mật khẩu đăng nhập (tùy chọn)</label><input id="profNewPass" type="password" placeholder="Nhập mật khẩu mới (≥6 ký tự)..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
+    </div>
+    <div class="flex items-center justify-between gap-2 pt-2"><button type="button" onclick="closeModal();logout();" class="px-3.5 py-2 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Đăng xuất</button><div class="flex gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium">Đóng</button><button type="button" onclick="saveProfile()" class="px-4 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu</button></div></div>
+  `);
+}
+function saveProfile() {
+  const n = document.getElementById('profName').value.trim();
+  if (!n) { showToast('Tên không được để trống!'); return; }
+  state.userName = n;
+  document.getElementById('headerUserBadge').textContent = n;
+  closeModal();
+  showToast('Đã cập nhật thông tin cá nhân!');
+}
+
+let _pushMode = 'Trắc nghiệm';
+
+function setPushModalMode(mode) {
+  _pushMode = mode;
+  const btns = {
+    'Trắc nghiệm': document.getElementById('pushTabQuiz'),
+    'Nghe & Shadowing': document.getElementById('pushTabShadow'),
+    'Nghe chép & Trả lời': document.getElementById('pushTabDictQa'),
+    'Đấu trường Từ vựng': document.getElementById('pushTabVocab')
+  };
+  Object.entries(btns).forEach(([k, el]) => {
+    if (el) el.className = 'apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap ' + (mode === k ? 'active' : 'text-[#6E6E73]');
+  });
+  const qBox = document.getElementById('pushQuizFields');
+  const sBox = document.getElementById('pushShadowFields');
+  const dBox = document.getElementById('pushDictQaFields');
+  const vBox = document.getElementById('pushVocabFields');
+  const cMeta = document.getElementById('pushCommonMeta');
+  const scMeta = document.getElementById('pushScheduleMeta');
+  if (qBox) qBox.classList.toggle('hidden', mode !== 'Trắc nghiệm');
+  if (sBox) sBox.classList.toggle('hidden', mode !== 'Nghe & Shadowing');
+  if (dBox) dBox.classList.toggle('hidden', mode !== 'Nghe chép & Trả lời');
+  if (vBox) vBox.classList.toggle('hidden', mode !== 'Đấu trường Từ vựng');
+  if (cMeta) cMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
+  if (scMeta) scMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
+}
+function handleModalVocabExcel(input) {
+  const file = input?.files?.[0];
+  if (!file || typeof XLSX === 'undefined') return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const batch = [];
+      wb.SheetNames.forEach(sName => {
+        const ws = wb.Sheets[sName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        const words = parseVocabTableRows(rows);
+        if (words.length >= 4) {
+          const dt = parseSheetDate(sName);
+          batch.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
+        }
+      });
+      state.mpVgBatch = batch;
+      const badge = document.getElementById('mpVgExcelBadge');
+      if (badge) badge.textContent = '✓ ' + file.name + ' (' + batch.length + ' Sheet)';
+      const listEl = document.getElementById('mpVgPreviewList');
+      if (listEl) {
+        listEl.innerHTML = batch.map((b, i) => `
+          <div class="px-3 py-2 rounded-xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold text-[#1D1D1F]">${b.title} (${b.words.length} từ)</span>
+            <span class="text-[11px] text-[#6E6E73]">${b.openAt ? 'Mở: ' + formatScheduleShort(b.openAt) : 'Mở ngay'}</span>
+          </div>
+        `).join('');
+      }
+    } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function onPushFilePick(inputEl, badgeId, titleInputId) {
+  const f = inputEl.files && inputEl.files[0];
+  const badge = document.getElementById(badgeId);
+  if (!badge) return;
+  if (f) {
+    const kb = Math.max(1, Math.round(f.size / 1024));
+    badge.innerHTML = `<span class="text-[#0071E3] font-semibold">✓ ${f.name}</span> <span class="text-[#86868B]">(${kb} KB)</span>`;
+    const tIn = document.getElementById(titleInputId);
+    if (tIn && !tIn.value.trim()) {
+      tIn.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    }
+  }
+}
+
+function buildSmartPushFormHtml(opts) {
+  const weekVal = opts.weekName || WEEKS_LIST[0];
+  return `
+    <div class="space-y-4">
+      <div class="apple-seg flex gap-1 overflow-x-auto">
+        <button id="pushTabQuiz" type="button" onclick="setPushModalMode('Trắc nghiệm')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap active">Trắc nghiệm</button>
+        <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe & Shadowing</button>
+        <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép</button>
+        <button id="pushTabVocab" type="button" onclick="setPushModalMode('Đấu trường Từ vựng')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">🏁 Đấu trường Từ vựng</button>
+      </div>
+
+      <div id="pushCommonMeta" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <input id="pushTitle" type="text" placeholder="Tên bài tập" class="sm:col-span-6 w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] text-sm focus:outline-none transition" />
+        <select id="pushWeek" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekVal?'selected':''}>${w}</option>`).join('')}</select>
+        <input id="pushSession" type="text" value="Buổi 1" placeholder="Buổi" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none" />
+      </div>
+
+      <div id="pushQuizFields" class="space-y-3">
+        <label class="block cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-4 text-center transition">
+          <input id="pushQuizDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushQuizDocxBadge', 'pushTitle')" />
+          <div id="pushQuizDocxBadge" class="text-xs font-semibold text-[#1D1D1F]">File Word (.docx)</div>
+        </label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <select id="pushAttempts" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="3">3 lượt làm</option>
+            <option value="1">1 lượt làm</option>
+            <option value="99">Không giới hạn lượt</option>
+          </select>
+          <select id="pushTimeLimit" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="0">Thời gian tự do</option>
+            <option value="15">15 phút</option>
+            <option value="30">30 phút</option>
+            <option value="45">45 phút</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="pushShadowFields" class="hidden space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="block cursor-pointer rounded-2xl bg-purple-500/[0.06] hover:bg-purple-500/[0.1] border border-dashed border-purple-500/25 p-4 text-center transition">
+            <input id="pushShadowAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'pushShadowAudioBadge', 'pushTitle')" />
+            <div id="pushShadowAudioBadge" class="text-xs font-semibold text-purple-900">Audio (.mp3 / .wav)</div>
+          </label>
+          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
+            <input id="pushShadowDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushShadowDocxBadge', 'pushTitle')" />
+            <div id="pushShadowDocxBadge" class="text-xs font-semibold text-[#1D1D1F]">Transcript (.docx)</div>
+          </label>
+        </div>
+        <textarea id="pushShadowPaste" rows="2" placeholder="Dán đoạn tiếng Anh" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+      </div>
+
+      <div id="pushDictQaFields" class="hidden space-y-3">
+        <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-3.5 text-center transition">
+          <input id="pushDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'pushDictQaAudioBadge', 'pushTitle')" />
+          <div id="pushDictQaAudioBadge" class="text-xs font-semibold text-emerald-900">Audio (.mp3 / .wav)</div>
+        </label>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold text-[#1D1D1F]">Full Sub Audio</span>
+            <label class="cursor-pointer px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[11px] font-semibold text-[#0071E3] transition">
+              <input id="pushDictQaDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushDictQaDocxBadge', 'pushTitle')" />
+              <span id="pushDictQaDocxBadge">+ Đính kèm Word (.docx)</span>
+            </label>
+          </div>
+          <textarea id="pushDictQaPaste" rows="3" placeholder="Full Sub Audio" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold text-[#1D1D1F]">Danh sách câu hỏi</span>
+            <label class="cursor-pointer px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[11px] font-semibold text-[#0071E3] transition">
+              <input id="pushDictQaQsDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushDictQaQsBadge', 'pushTitle')" />
+              <span id="pushDictQaQsBadge">+ Đính kèm Word (.docx)</span>
+            </label>
+          </div>
+          <textarea id="pushDictQaQuestions" rows="3" placeholder="Danh sách câu hỏi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
+        </div>
+      </div>
+      <div id="pushVocabFields" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-[#6E6E73]">Đẩy file Excel nhiều Sheet (tên Sheet dạng <span class="font-semibold text-[#1D1D1F]">20-12</span>) gồm 3 cột: <span class="font-semibold text-[#1D1D1F]">Tiếng anh | Phiên âm | Tiếng việt</span></div>
+          <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-[11px] font-semibold text-[#0071E3]">⬇ Tải mẫu Excel</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-3.5 text-center transition">
+            <input id="mpVgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleModalVocabExcel(this)" />
+            <div id="mpVgExcelBadge" class="text-xs font-semibold text-[#1D1D1F]">📊 Chọn file Excel (.xlsx)</div>
+          </label>
+          <textarea id="mpVgPaste" rows="2" placeholder="Hoặc dán 3 cột từ Excel (Ctrl+V)..." class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono focus:bg-white focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select id="mpVgDir" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="en_vi">Anh → Việt</option>
+            <option value="vi_en">Việt → Anh</option>
+            <option value="mix">2 chiều</option>
+          </select>
+          <select id="mpVgMode" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="live">Thi Live cả lớp</option>
+            <option value="open">Mở cả tuần</option>
+          </select>
+          <input id="mpVgReset" type="number" min="0" max="50" value="1" title="Sai bao nhiêu câu tụt về 0 (0 = không tụt)" placeholder="Sai mấy câu về 0" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
+          <div class="flex gap-1">
+            <select id="mpVgTimeType" onchange="document.getElementById('mpVgTimeVal').classList.toggle('hidden', this.value==='none')" class="flex-1 min-w-0 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+              <option value="none">Tự do giờ</option>
+              <option value="per_q">Giây/câu</option>
+              <option value="total">Phút/trận</option>
+            </select>
+            <input id="mpVgTimeVal" type="number" min="1" max="120" value="10" class="hidden w-14 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-center" />
+          </div>
+        </div>
+        <div id="mpVgPreviewList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+      </div>
+      <div id="pushScheduleMeta" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/[0.06]">
+        <div>
+          <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">Ngày giờ mở (trống = mở ngay)</label>
+          <input id="pushOpenAt" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F] focus:bg-white focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">Hạn đóng (trống = không giới hạn)</label>
+          <input id="pushCloseAt" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F] focus:bg-white focus:outline-none" />
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function makeBlankBulkRow(clsId, weekName) {
+  const cObj = clsId ? CLASSES.find(c => c.id === clsId) : CLASSES[0];
+  const lvId = cObj ? cObj.levelId : (LEVELS[0] ? LEVELS[0].id : 'LV1');
+  const cIds = clsId ? [clsId] : CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  return {
+    week: weekName || WEEKS_LIST[0] || 'Tuần 1',
+    session: 'Buổi 1',
+    title: '',
+    openAt: '',
+    closeAt: '',
+    wordFileName: '',
+    audioFileName: '',
+    qsFileName: '',
+    excelFileName: '',
+    attempts: 3,
+    timeLimit: 0,
+    vgDir: 'en_vi',
+    vgMode: 'live',
+    vgReset: 1,
+    vgTimeType: 'none',
+    vgTimeVal: 10,
+    vgWords: [],
+    levelId: lvId,
+    classIds: cIds,
+    _wordFileObj: null,
+    _audioFileObj: null,
+    _qsFileObj: null
+  };
+}
+function initBulkPushRows(clsId, weekName) {
+  state.bulkRows = [makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName)];
+}
+function addBulkPushRow(n) {
+  const ref = (state.bulkRows && state.bulkRows[state.bulkRows.length - 1]) || makeBlankBulkRow('');
+  for (let i = 0; i < n; i++) {
+    const nr = makeBlankBulkRow(ref.classIds[0] || '', ref.week);
+    nr.levelId = ref.levelId;
+    nr.classIds = [...ref.classIds];
+    state.bulkRows.push(nr);
+  }
+  renderTeacher();
+}
+function duplicateBulkRow(idx) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  const copy = { ...r, classIds: [...r.classIds], vgWords: [...(r.vgWords || [])] };
+  state.bulkRows.splice(idx + 1, 0, copy);
+  renderTeacher();
+}
+function changeBulkRowLevel(idx, lvId) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  r.levelId = lvId;
+  r.classIds = CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  renderTeacher();
+}
+function toggleBulkRowClass(idx, cid, checked) {
+  const r = state.bulkRows[idx];
+  if (!r) return;
+  if (checked && !r.classIds.includes(cid)) r.classIds.push(cid);
+  if (!checked) r.classIds = r.classIds.filter(x => x !== cid);
+  renderTeacher();
+}
+function copyRow1ScopeToAll() {
+  if (!state.bulkRows || state.bulkRows.length < 2) return;
+  const r0 = state.bulkRows[0];
+  state.bulkRows.forEach((r, i) => {
+    if (i > 0) { r.levelId = r0.levelId; r.classIds = [...r0.classIds]; }
+  });
+  renderTeacher();
+  showToast('Đã áp dụng Level & Lớp của hàng 1 cho tất cả!');
+}
+function onBulkFilePick(idx, kind, input) {
+  const f = input?.files?.[0];
+  const r = state.bulkRows[idx];
+  if (!f || !r) return;
+  if (kind === 'word') { r.wordFileName = f.name; r._wordFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
+  else if (kind === 'audio') { r.audioFileName = f.name; r._audioFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
+  else if (kind === 'qs') { r.qsFileName = f.name; r._qsFileObj = f; renderTeacher(); }
+  else if (kind === 'excel') {
+    r.excelFileName = f.name;
+    if (typeof XLSX === 'undefined') { renderTeacher(); return; }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const sheets = [];
+        wb.SheetNames.forEach(sName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, defval: '' });
+          const words = parseVocabTableRows(rows);
+          if (words.length >= 4) {
+            const dt = parseSheetDate(sName);
+            sheets.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
+          }
+        });
+        if (sheets.length === 1) {
+          r.title = r.title || sheets[0].title;
+          r.vgWords = sheets[0].words;
+          r.openAt = r.openAt || sheets[0].openAt;
+          r.closeAt = r.closeAt || sheets[0].closeAt;
+        } else if (sheets.length > 1) {
+          const base = { ...r, classIds: [...r.classIds] };
+          const expanded = sheets.map(sh => ({ ...base, title: sh.title, vgWords: sh.words, openAt: sh.openAt, closeAt: sh.closeAt, excelFileName: f.name + ' (' + sh.title + ')' }));
+          state.bulkRows.splice(idx, 1, ...expanded);
+          showToast('Đã tự tách ' + sheets.length + ' Sheet thành ' + sheets.length + ' hàng!');
+        }
+        renderTeacher();
+      } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
+    };
+    reader.readAsArrayBuffer(f);
+  }
+}
+function submitBulkPushTable() {
+  const bpType = state.bulkPushType || 'Trắc nghiệm';
+  const rows = (state.bulkRows || []).filter(r => r.title || r.wordFileName || r.audioFileName || (r.vgWords && r.vgWords.length >= 4));
+  if (rows.length === 0) { showToast('Hãy nhập ít nhất 1 hàng có tên bài hoặc file!'); return; }
+  let count = 0;
+  rows.forEach((r, idx) => {
+    const ids = r.classIds && r.classIds.length ? r.classIds : (CLASSES[0] ? [CLASSES[0].id] : []);
+    if (bpType === 'Đấu trường Từ vựng') {
+      if (!r.vgWords || r.vgWords.length < 4) return;
+      ids.forEach((cid, cIdx) => {
+        VOCAB_GAMES.unshift({
+          id: 'vg_' + Date.now() + '_' + idx + '_' + cIdx,
+          classId: cid,
+          title: r.title || 'Bộ từ mới',
+          direction: r.vgDir || 'en_vi',
+          mode: r.vgMode || 'live',
+          resetWrong: Number(r.vgReset || 0),
+          timeLimitType: r.vgTimeType || 'none',
+          timeLimitVal: Number(r.vgTimeVal || 10),
+          openAt: r.openAt || '',
+          closeAt: r.closeAt || '',
+          musicUrl: APP_SETTINGS.vocabMusicUrl || '',
+          status: 'open',
+          words: r.vgWords
+        });
+        count++;
+      });
+    } else {
+      const dueLbl = r.closeAt ? formatScheduleShort(r.closeAt) : 'Không giới hạn';
+      const autoWeek = getWeekFromDate(r.openAt);
+      if (!WEEKS_LIST.includes(autoWeek)) WEEKS_LIST.unshift(autoWeek);
+      state.expandedWeeks[autoWeek] = true;
+      ASSIGNMENTS.unshift({
+        id: Date.now() + idx,
+        week: autoWeek,
+        session: '',
+        classIds: ids,
+        type: bpType,
+        title: r.title || 'Bài tập mới',
+        wordFile: r.wordFileName || '',
+        audioFile: r.audioFileName || '',
+        openAt: r.openAt || '',
+        closeAt: r.closeAt || '',
+        attempts: r.attempts || 3,
+        timeLimit: r.timeLimit || 0,
+        due: dueLbl,
+        done: '0 HS',
+        open: true
+      });
+      count++;
+    }
+  });
+  state.bulkRows = [];
+  state.page = state.bulkReturnPage || 'overview';
+  renderTeacher();
+  showToast('Đã giao thành công ' + count + ' mục!');
+}
+function openSingleClassPushModal(clsId, weekName) {
+  state.bulkReturnPage = state.page;
+  state.bulkPresetClsId = clsId;
+  state.bulkPushType = 'Trắc nghiệm';
+  initBulkPushRows(clsId, weekName);
+  state.page = 'bulk_push';
+  renderTeacher();
+}
+function openMultiPushModal() {
+  state.bulkReturnPage = state.page;
+  state.bulkPresetClsId = '';
+  state.bulkPushType = 'Trắc nghiệm';
+  initBulkPushRows('', WEEKS_LIST[0] || '');
+  state.page = 'bulk_push';
+  renderTeacher();
+}
+function submitSmartPush(ids) {
+  if (!ids || !ids.length) { showToast('Chọn ít nhất 1 lớp!'); return; }
+  if (_pushMode === 'Đấu trường Từ vựng') {
+    let batch = state.mpVgBatch || [];
+    if (batch.length === 0) {
+      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
+      if (raw) {
+        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
+        const words = parseVocabTableRows(rows);
+        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
+      }
+    }
+    if (batch.length === 0) { showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
+    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
+    const mode = document.getElementById('mpVgMode')?.value || 'live';
+    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
+    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
+    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
+    let created = 0;
+    batch.forEach((b, bIdx) => {
+      ids.forEach((cid, cIdx) => {
+        VOCAB_GAMES.unshift({ id: 'vg_' + Date.now() + '_' + bIdx + '_' + cIdx, classId: cid, title: b.title, direction, mode, resetWrong, timeLimitType, timeLimitVal, openAt: b.openAt || '', closeAt: b.closeAt || '', musicUrl: APP_SETTINGS.vocabMusicUrl || '', status: 'open', words: b.words });
+        created++;
+      });
+    });
+    state.mpVgBatch = [];
+    closeModal();
+    renderTeacher();
+    showToast('Đã giao ' + created + ' phòng Đấu trường Từ vựng!');
+    return;
+  }
+  const t = document.getElementById('pushTitle').value.trim() || 'Bài tập mới';
+  const w = document.getElementById('pushWeek').value;
+  const sess = document.getElementById('pushSession').value.trim() || 'Buổi 1';
+  const isShadow = _pushMode === 'Nghe & Shadowing';
+  const isDictQa = _pushMode === 'Nghe chép & Trả lời';
+  const fDocx = document.getElementById(isShadow ? 'pushShadowDocx' : 'pushQuizDocx')?.files?.[0]?.name || (isShadow || isDictQa ? '' : 'De-bai.docx');
+  const fAud = document.getElementById(isDictQa ? 'pushDictQaAudio' : 'pushShadowAudio')?.files?.[0]?.name || '';
+  const trTxt = isDictQa ? (document.getElementById('pushDictQaPaste')?.value || '').trim() : '';
+  const spQs = isDictQa ? (document.getElementById('pushDictQaQuestions')?.value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
+  const openAt = document.getElementById('pushOpenAt')?.value || '';
+  const closeAt = document.getElementById('pushCloseAt')?.value || '';
+  const dueLbl = closeAt ? formatScheduleShort(closeAt) : 'Không giới hạn';
+  ASSIGNMENTS.unshift({ id: Date.now(), week: w, session: sess, classIds: ids, type: _pushMode, title: t, wordFile: fDocx, audioFile: fAud, transcriptText: trTxt, speakingQuestions: spQs, qaCount: spQs.length || 3, openAt, closeAt, due: dueLbl, done: '0 HS', open: true });
+  state.expandedWeeks[w] = true;
+  if (!state.expandedSessions) state.expandedSessions = {};
+  state.expandedSessions[w + '::' + sess] = true;
+  closeModal();
+  renderTeacher();
+  showToast('Đã giao bài "' + t + '" cho ' + ids.length + ' lớp!');
+}
+
+function openEditClassModal(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId);
+  if (!cls) return;
+  openModal(`
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Đổi tên & Sửa lớp</h3>
+      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#86868B] flex items-center justify-center text-sm">×</button>
+    </div>
+    <div class="space-y-3 mb-5">
+      <div>
+        <label class="block text-xs font-medium text-[#86868B] mb-1">Tên lớp</label>
+        <input id="ecName" type="text" value="${cls.name}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-[#86868B] mb-1">Lịch học</label>
+          <input id="ecDays" type="text" value="${cls.days.join(', ')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#86868B] mb-1">Giờ học</label>
+          <input id="ecTime" type="text" value="${cls.time}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none" />
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
+      <button type="button" onclick="saveEditClass('${clsId}')" class="px-5 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu thay đổi</button>
+    </div>
+  `);
+}
+function saveEditClass(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId);
+  if (!cls) return;
+  const n = document.getElementById('ecName').value.trim();
+  if (!n) { showToast('Tên lớp không được để trống!'); return; }
+  cls.name = n;
+  const daysRaw = document.getElementById('ecDays').value.split(',').map(x => x.trim()).filter(Boolean);
+  if (daysRaw.length) cls.days = daysRaw;
+  cls.time = document.getElementById('ecTime').value.trim() || cls.time;
+  closeModal();
+  renderTeacher();
+  showToast('Đã cập nhật lớp ' + n);
+}
+function openCreateClassModal() {
+  openModal(`
+    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thêm lớp mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
+    <div class="space-y-3 mb-4">
+      <input id="ncLevel" type="text" list="lvSuggest" value="LV1 · Tiếng Anh Nền tảng" placeholder="Tên Level..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <datalist id="lvSuggest">${LEVELS.map(l => `<option value="${l.name}">`).join('')}</datalist>
+      <input id="ncName" type="text" placeholder="Tên lớp (VD: Lớp 10A7)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+      <input id="ncTime" type="text" value="19:30" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
+    </div>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="saveNewClass()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo lớp</button></div>
+  `);
+}
+
+function saveNewClass() {
+  const lvName = document.getElementById('ncLevel').value.trim() || 'LV1 · Tiếng Anh Nền tảng';
+  const name = document.getElementById('ncName').value.trim();
+  if (!name) { showToast('Vui lòng nhập tên lớp!'); return; }
+  let lv = LEVELS.find(l => l.name.toLowerCase() === lvName.toLowerCase());
+  if (!lv) { lv = { id: 'LV' + (LEVELS.length + 1), name: lvName }; LEVELS.push(lv); }
+  const id = 'C' + Date.now().toString().slice(-3);
+  CLASSES.push({ id, levelId: lv.id, name, days: ['T2', 'T4'], time: document.getElementById('ncTime').value || '19:30', students: 0, submitted: 0, avg: 0, unsubmitted: 0, flagged: 0, startDate: '2026-09-01', endDate: '2027-01-01', pinned: false });
+  closeModal(); renderTeacher(); showToast('Đã tạo ' + name);
+}
+
+function openDeleteClassModal(clsId) {
+  openModal(`
+    <h3 class="font-semibold text-base text-rose-600 mb-2">Xác nhận xóa lớp</h3>
+    <p class="text-xs text-slate-600 mb-3">Nhập mật khẩu Admin (<strong>1111</strong>) để xóa:</p>
+    <input id="delPwd" type="password" placeholder="Mật khẩu Admin..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="if(document.getElementById('delPwd').value===ADMIN_PASSWORD){const i=CLASSES.findIndex(x=>x.id==='${clsId}');if(i>=0)CLASSES.splice(i,1);closeModal();state.page='overview';renderTeacher();showToast('Đã xóa lớp!');}else{showToast('Sai mật khẩu!');}" class="px-4 py-1.5 rounded-md bg-rose-600 text-white text-xs font-medium">Xác nhận xóa</button></div>
+  `);
+}
+
+function handleStudentRegister() {
+  const n = document.getElementById('regStuName').value.trim();
+  const e = document.getElementById('regStuEmail').value.trim().toLowerCase();
+  const pw = document.getElementById('regStuPass').value;
+  const pw2 = document.getElementById('regStuPass2').value;
+  const errBox = document.getElementById('regErrorBox');
+  errBox.classList.add('hidden');
+  if (!n || !e || !pw) { errBox.textContent = 'Điền đủ Họ tên, Gmail và Mật khẩu!'; errBox.classList.remove('hidden'); return; }
+  if (pw.length < 6) { errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!'; errBox.classList.remove('hidden'); return; }
+  if (pw !== pw2) { errBox.textContent = 'Mật khẩu nhập lại không khớp!'; errBox.classList.remove('hidden'); return; }
+  showToast('Đã tạo tài khoản cho ' + n);
+}
+function submitJoinClassRequest() {
+  const n = document.getElementById('joinName').value.trim();
+  const p = document.getElementById('joinPhone').value.trim();
+  if (!n || !p) { showToast('Vui lòng nhập Họ tên và SĐT/Zalo!'); return; }
+  document.getElementById('joinSentNotice').classList.remove('hidden');
+  showToast('Đã gửi yêu cầu vào lớp!');
+}
+
+function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
+function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); }
+
+// === THỐNG KÊ & SOI BÀI CHI TIẾT ===
+function renderTeacherAnalyticsPane() {
+  let rightPaneHtml = '';
+      const tiers = [
+        { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: STUDENTS.filter(s => s.tier === 'gioi').length, dot: 'bg-blue-600' },
+        { id: 'kha', label: 'Khá (6.5–8.4đ)', count: STUDENTS.filter(s => s.tier === 'kha').length, dot: 'bg-emerald-500' },
+        { id: 'yeu', label: 'Cần hỗ trợ / Làm bừa', count: STUDENTS.filter(s => s.tier === 'yeu').length, dot: 'bg-amber-500' },
+        { id: 'chualam', label: 'Chưa làm bài', count: STUDENTS.filter(s => s.tier === 'chualam').length, dot: 'bg-rose-500' }
+      ];
+      const filteredStu = state.tierFilter ? STUDENTS.filter(s => s.tier === state.tierFilter) : [];
+      const stu = state.selectedStudentId ? STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) : null;
+
+      rightPaneHtml = `
+        <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-5 items-start">
+          <div class="w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
+            <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nhóm học lực</div>
+            ${tiers.map(t => {
+              const active = state.tierFilter === t.id;
+              return `
+                <button type="button" onmouseenter="hoverTier('${t.id}')" onmouseleave="cancelHoverTier()" onclick="state.tierFilter='${active ? '' : t.id}'||null;state.selectedStudentId=null;renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between text-[13px] transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3] font-semibold' : 'hover:bg-black/[0.035] text-[#1D1D1F] font-medium'}">
+                  <span class="flex items-center gap-2.5"><span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${t.label}</span></span>
+                  <span class="tabular-nums ${active ? 'text-[#0071E3]' : 'text-[#86868B]'}">${t.count}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          ${state.tierFilter ? `
+            <div class="panel-enter w-full sm:w-64 shrink-0 apple-card p-2 space-y-1">
+              <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Học viên (${filteredStu.length})</div>
+              ${filteredStu.map(s => {
+                const active = stu && String(stu.id) === String(s.id);
+                return `
+                  <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${String(s.id)}'`};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
+                    <div class="flex items-center justify-between gap-2 text-[13px]">
+                      <span class="font-medium truncate min-w-0">${s.name}</span>
+                      <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? '' : 'text-[#FF3B30]'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                    </div>
+                    ${s.flagNote ? `<div class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[10px] font-semibold">${s.flagNote}</div>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          ${stu ? `
+            <div class="panel-enter flex-1 min-w-[260px] apple-card overflow-hidden">
+              <div class="px-5 py-4 flex items-center justify-between border-b border-black/[0.05]">
+                <div>
+                  <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${stu.name}</span>
+                  <div class="text-xs text-[#86868B]">${stu.email}</div>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-xs font-semibold text-[#0071E3] tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+              </div>
+              <div class="divide-y divide-black/[0.05]">
+                ${stu.subs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
+                  <button type="button" onclick="openFullSubmissionPage('${String(stu.id)}', '${String(sb.id)}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
+                    <div>
+                      <div class="font-medium text-[#1D1D1F]">${sb.title}</div>
+                      ${sb.flag ? `<div class="mt-1 text-[11px] font-medium text-[#FF3B30]">⚠ ${sb.flag}</div>` : ''}
+                      ${(sb.type === 'shadow' || sb.type === 'dictation_qa') ? `<div class="mt-0.5 text-[11px] text-[#86868B]">Có bài nghe / ghi âm${sb.audioSavedDaysLeft ? ' (còn ' + sb.audioSavedDaysLeft + ' ngày)' : ''}</div>` : ''}
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                      <span class="font-semibold text-[#0071E3] tabular-nums">${sb.score}</span>
+                      <span class="hover-actions text-xs text-[#0071E3] font-medium">Soi bài →</span>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+  return rightPaneHtml;
+}
+
+function renderTeacherSubmissionPage(bc, root) {
+    const cls = CLASSES.find(c => String(c.id) === String(state.selectedClassId || state.classId)) || CLASSES[0] || { name: 'Lớp học' };
+    const stu = STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) || STUDENTS[0] || { name: 'Học viên', email: '', subs: [] };
+    const sub = (stu.subs && (stu.subs.find(x => String(x.id) === String(state.selectedSubId)) || stu.subs[0])) || { title: 'Bài nộp', score: '—', type: 'exam', answers: {} };
+    const linkedAssign = ASSIGNMENTS.find(a => (sub.assignmentId && String(a.id) === String(sub.assignmentId)) || (sub.title && a.title === sub.title)) || null;
+    const examDetails = (Array.isArray(sub.questionDetails) && sub.questionDetails.length > 0)
+      ? sub.questionDetails
+      : (linkedAssign && Array.isArray(linkedAssign.questions) ? linkedAssign.questions : []);
+    const qaList = Array.isArray(sub.qaResults) ? sub.qaResults : (Array.isArray(sub.speakingResults) ? sub.speakingResults : []);
+    const lineList = Array.isArray(sub.lineDetails) ? sub.lineDetails : [];
+    const ansKeys = sub.answers && typeof sub.answers === 'object' ? Object.keys(sub.answers) : [];
+
+    let bodyHtml = '';
+    if (sub.type === 'dictation_qa' || qaList.length > 0 || sub.dictationText) {
+      bodyHtml = `
+        <div class="space-y-4">
+          ${sub.dictationText ? `
+            <div class="p-4 rounded-xl bg-[#F5F5F7] text-xs space-y-1">
+              <div class="font-semibold text-[#1D1D1F]">Bài nghe chép của học viên:</div>
+              <div class="text-[#424245] whitespace-pre-line leading-relaxed">${sub.dictationText}</div>
+            </div>
+          ` : ''}
+          ${qaList.length > 0 ? qaList.map((item, i) => `
+            <div class="p-4 rounded-xl border border-slate-200 text-xs space-y-2">
+              <div class="flex justify-between items-start gap-3">
+                <div class="font-semibold text-[#1D1D1F]">Câu ${i + 1}: ${item.question || ''}</div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 font-bold shrink-0">${item.score ?? '—'}/10</span>
+              </div>
+              ${item.audioUrl ? `<audio controls src="${item.audioUrl}" class="h-8 w-full"></audio>` : ''}
+              ${item.transcript ? `<div class="text-slate-700"><strong>Nghe được:</strong> "${item.transcript}"</div>` : ''}
+              ${item.feedback ? `<div class="text-slate-600 whitespace-pre-line">${item.feedback}</div>` : ''}
+            </div>
+          `).join('') : '<div class="p-4 rounded-xl bg-slate-50 text-xs text-slate-500">Không có chi tiết câu trả lời ghi âm được lưu cho bài nộp này.</div>'}
+        </div>
+      `;
+    } else if (sub.type === 'exam' || examDetails.length > 0 || ansKeys.length > 0) {
+      if (examDetails.length > 0) {
+        bodyHtml = `
+          <div class="space-y-2.5">
+            ${examDetails.map((q, idx) => {
+              const ua = sub.answers ? sub.answers[q.id] : undefined;
+              const displayUa = ua === '' || ua === undefined ? '(Bỏ trống)' : ua;
+              const ok = ua && q.ans && String(ua).trim().toLowerCase() === String(q.ans).trim().toLowerCase();
+              return `
+                <div class="p-3 rounded-xl border ${ok ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/40'} text-xs flex justify-between gap-4">
+                  <span><strong>Câu ${idx + 1}:</strong> ${q.prompt || ''}</span>
+                  <span class="shrink-0 font-semibold ${ok ? 'text-emerald-700' : 'text-rose-600'}">HS điền: "${displayUa}" ${ok ? '' : (q.ans ? '(Đúng: ' + q.ans + ')' : '')}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="space-y-2">
+            ${ansKeys.map((k, idx) => `
+              <div class="p-3 rounded-xl border border-slate-200 bg-white text-xs flex justify-between gap-4">
+                <span><strong>Câu ${idx + 1} (ID ${k}):</strong></span>
+                <span class="font-semibold text-slate-800">${sub.answers[k] || '(Bỏ trống)'}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    } else if (lineList.length > 0) {
+      bodyHtml = `
+        <div class="space-y-3">
+          ${lineList.map((d, i) => {
+            const sDiff = d.speechText ? compareWords(d.en || '', d.speechText) : null;
+            const dDiff = d.dictText ? compareWords(d.en || '', d.dictText) : null;
+            const bestDiff = sDiff || dDiff;
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 text-xs space-y-2">
+                <div class="flex justify-between items-start gap-3">
+                  <div class="font-medium text-slate-900">${i + 1}. ${d.en || ''}</div>
+                  <span class="font-semibold tabular-nums shrink-0 ${(d.speechPct || d.dictPct || 0) >= 70 ? 'text-emerald-700' : 'text-rose-600'}">
+                    ${bestDiff ? `${bestDiff.matched}/${bestDiff.total} từ (${bestDiff.pct}%)` : `${d.speechPct || d.dictPct || 0}%`}
+                  </span>
+                </div>
+                ${bestDiff ? `<div class="pt-1">${renderWordDiffHtml(bestDiff)}</div>` : ''}
+                ${(d.audioUrl || d.recordingUrl) ? `<audio controls src="${d.audioUrl || d.recordingUrl}" class="h-8 w-full"></audio>` : ''}
+                ${d.dictText ? `<div class="text-slate-600"><strong>HS gõ:</strong> "${d.dictText}"</div>` : ''}
+                ${d.speechText ? `<div class="text-slate-600"><strong>HS đọc:</strong> "${d.speechText}"</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `<div class="p-5 rounded-xl bg-slate-50 text-xs text-slate-500">Bài nộp này chỉ lưu điểm tổng (${sub.score || '—'}), chưa có dữ liệu chi tiết từng câu.</div>`;
+    }
+
+    bc.innerHTML = `
+      <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="hover:text-slate-900">${cls.name}</button>
+      <span>/</span>
+      <span class="font-medium text-slate-900">${stu.name}</span>
+    `;
+    root.innerHTML = `
+      <div class="apple-card p-6 max-w-4xl">
+        <div class="flex flex-wrap justify-between items-center gap-4 pb-4 mb-5 border-b border-black/[0.06]">
+          <div class="flex items-start gap-3">
+            <button type="button" onclick="state.page='class';state.classSection='analytics';renderTeacher();" class="px-3 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] shrink-0">← Quay lại</button>
+            <div>
+              <h1 class="text-lg font-bold text-[#1D1D1F]">${sub.title || 'Bài nộp'}</h1>
+              <p class="text-xs text-[#86868B]">Học viên: ${stu.name} · ${stu.email}${sub.duration ? ' · Thời gian làm: ' + sub.duration : ''}</p>
+              ${sub.flag ? `<div class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full bg-[#FF3B30]/10 text-xs font-semibold text-[#FF3B30]">⚠ ${sub.flag}</div>` : ''}
+            </div>
+          </div>
+          <span class="text-lg font-bold text-[#0071E3] tabular-nums">${sub.score || '—'}</span>
+        </div>
+        ${sub.audioUrl ? `<div class="mb-4"><div class="text-xs font-semibold text-[#6E6E73] mb-1">File ghi âm của học viên:</div><audio controls src="${sub.audioUrl}" class="h-9 w-full"></audio></div>` : ''}
+        ${bodyHtml}
+      </div>
+    `;
+}
+
+function openFullSubmissionPage(stuId, subId) {
+  state.selectedStudentId = stuId;
+  state.selectedSubId = subId;
+  state.page = 'submission';
+  renderTeacher();
+}
+
+function hoverTier(tierId) {
+  if (state.tierFilter === tierId) return;
+  clearTimeout(_hoverTierTimer);
+  _hoverTierTimer = setTimeout(() => {
+    state.tierFilter = tierId;
+    state.selectedStudentId = null;
+    renderTeacher();
+  }, 150);
+}
+function cancelHoverTier() { clearTimeout(_hoverTierTimer); }
+
+// === HỌC VIÊN: PHÒNG THI, SHADOWING, NGHE CHÉP & TRẢ LỜI ===
+function parseWordWorksheet(rawText) {
+  if (!rawText || !rawText.trim()) return [];
+  const lines = rawText.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const ansSplitIdx = lines.findIndex(l => /^đáp\s*án\b/i.test(l) || /^answer\s*key\b/i.test(l));
+  const bodyLines = ansSplitIdx >= 0 ? lines.slice(0, ansSplitIdx) : lines;
+  const ansLines = ansSplitIdx >= 0 ? lines.slice(ansSplitIdx + 1) : [];
+
+  const ansMap = {};
+  let curAnsSec = 'DEFAULT';
+  ansLines.forEach(line => {
+    const secMatch = line.match(/^([^:]+):\s*(.+)$/);
+    let content = line;
+    if (secMatch && !/^\d+\./.test(secMatch[1].trim())) {
+      curAnsSec = secMatch[1].trim().toLowerCase();
+      content = secMatch[2];
+    }
+    if (!ansMap[curAnsSec]) ansMap[curAnsSec] = {};
+    content.split(/,|\|/).forEach(part => {
+      const m = part.trim().match(/^(\d+)[\.)\:]?\s*(.+)$/);
+      if (m) ansMap[curAnsSec][m[1]] = m[2].trim();
+    });
+  });
+
+  const questions = [];
+  let curSec = 'part 1';
+  let curSecTitle = 'Part 1';
+  let curPassage = [];
+  let curQ = null;
+  let qAutoId = 1;
+
+  const flushQ = () => {
+    if (!curQ) return;
+    if (curQ.opts && curQ.opts.length > 0) {
+      curQ.type = 'mc';
+    } else if (/_{2,}|\.\.\./.test(curQ.prompt)) {
+      curQ.type = 'fill';
+    } else if (curQ.prompt.includes('/')) {
+      const slashParts = curQ.prompt.match(/([A-Za-z0-9'’\s]+\/[A-Za-z0-9'’\s]+)/);
+      if (slashParts) {
+        const rawChoices = slashParts[1].split('/').map(x => x.trim()).filter(Boolean);
+        if (rawChoices.length >= 2 && rawChoices.length <= 4) {
+          curQ.type = 'choice';
+          curQ.opts = rawChoices;
+        }
+      }
+    }
+    const secKeys = ansMap[curSec] || ansMap['DEFAULT'] || {};
+    if (!curQ.ans && secKeys[String(curQ.qNum)]) {
+      curQ.ans = secKeys[String(curQ.qNum)];
+    }
+    questions.push(curQ);
+    curQ = null;
+  };
+
+  bodyLines.forEach(line => {
+    if (/^(exercise|part|bài|section)\s+\d+/i.test(line)) {
+      flushQ();
+      curSecTitle = line.trim();
+      curSec = line.split(':')[0].trim().toLowerCase();
+      curPassage = [];
+      return;
+    }
+    const inlineMc = line.match(/^(\d+)\.\s*(.*?)\s*(A\.\s*.+?\s+B\.\s*.+)$/);
+    if (inlineMc) {
+      flushQ();
+      const opts = inlineMc[3].split(/\s+(?=[A-D]\.\s)/).map(x => x.trim());
+      const qLabel = inlineMc[2].replace(/[:]+$/, '').trim() || ('Chỗ trống (' + inlineMc[1] + ')');
+      curQ = {
+        id: qAutoId++, qNum: inlineMc[1], section: curSec, sectionTitle: curSecTitle,
+        passage: curPassage.join('\n'),
+        prompt: qLabel,
+        type: 'mc', opts, ans: '', explain: ''
+      };
+      flushQ();
+      return;
+    }
+    const qMatch = line.match(/^(\d+)\.\s+(.+)$/);
+    if (qMatch) {
+      flushQ();
+      const bodyTxt = qMatch[2].trim();
+      const startsWithA = /^A\.\s+/.test(bodyTxt);
+      curQ = {
+        id: qAutoId++, qNum: qMatch[1], section: curSec, sectionTitle: curSecTitle,
+        passage: curPassage.length ? curPassage.join('\n') : '',
+        prompt: startsWithA ? ('Chỗ trống (' + qMatch[1] + ')') : bodyTxt,
+        type: startsWithA ? 'mc' : 'fill',
+        opts: startsWithA ? [bodyTxt] : [],
+        ans: '', explain: ''
+      };
+      return;
+    }
+    if (curQ && /^[A-D]\.\s+/.test(line)) {
+      curQ.opts.push(line.trim());
+      return;
+    }
+    if (!curQ && line.length > 15 && !/^bài tập/i.test(line)) {
+      curPassage.push(line);
+    }
+  });
+  flushQ();
+  return questions;
+}
+
+
 function renderStudent() {
   const root = document.getElementById('studentView');
   const navGroups = [{
@@ -2075,11 +2722,15 @@ function renderStudent() {
               if (WEEKS_LIST[0]) state.stuExpandedWeeks[WEEKS_LIST[0]] = true;
             }
             if (!state.stuExpandedSessions) state.stuExpandedSessions = {};
-            return WEEKS_LIST.map((w, wIdx) => {
+            const allStuWeeks = [...new Set([...WEEKS_LIST, ...ASSIGNMENTS.filter(a => isItemOpened(a)).map(a => a.week).filter(Boolean)])];
+            return allStuWeeks.map((w, wIdx) => {
               const wItems = ASSIGNMENTS.filter(a => a.week === w && isItemOpened(a));
               if (wItems.length === 0) return '';
               const wOpen = !!state.stuExpandedWeeks[w];
-              const sessNames = [...new Set(wItems.map(a => a.session || 'Buổi 1'))];
+              const dqaList = wItems.filter(a => isDictQaFn(a));
+              const shList = wItems.filter(a => !isDictQaFn(a) && isShadowFn(a));
+              const qList = wItems.filter(a => !isDictQaFn(a) && !isShadowFn(a));
+              const pickedList = stuFilter === 'quiz' ? qList : (stuFilter === 'shadow' ? shList : dqaList);
               return `
                 <div class="apple-card overflow-hidden">
                   <button type="button" onclick="state.stuExpandedWeeks['${w}']=!state.stuExpandedWeeks['${w}'];renderStudent();" class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between bg-[#FBFBFD] hover:bg-[#F5F5F7]/70 transition text-left">
@@ -2090,45 +2741,27 @@ function renderStudent() {
                     <span class="px-2.5 py-0.5 rounded-full bg-black/[0.05] text-[11px] font-medium text-[#86868B] tabular-nums">${wItems.length} bài</span>
                   </button>
                   ${wOpen ? `
-                    <div class="border-t border-black/[0.05] p-4 sm:p-5 space-y-4">
-                      ${sessNames.map(sName => {
-                        const sKey = w + '::' + sName;
-                        const sOpen = state.stuExpandedSessions[sKey] !== false;
-                        const sItems = wItems.filter(a => (a.session || 'Buổi 1') === sName);
-                        const dqaList = sItems.filter(a => isDictQaFn(a));
-                        const shList = sItems.filter(a => !isDictQaFn(a) && isShadowFn(a));
-                        const qList = sItems.filter(a => !isDictQaFn(a) && !isShadowFn(a));
-                        const pickedList = stuFilter === 'quiz' ? qList : (stuFilter === 'shadow' ? shList : dqaList);
-                        return `
-                          <div class="pl-1 sm:pl-3 space-y-3">
-                            <button type="button" onclick="state.stuExpandedSessions['${sKey}']=!${sOpen};renderStudent();" class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#6E6E73] hover:text-[#1D1D1F] transition">
-                              <span class="text-[10px]">${sOpen ? '▾' : '▸'}</span>
-                              <span>${sName}</span>
-                              <span class="font-normal text-[#86868B] tabular-nums">(${sItems.length})</span>
-                            </button>
-                            ${sOpen ? (stuFilter === 'all' ? `
-                              <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 pl-2 sm:pl-4">
-                                <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm & Điền từ</div>
-                                  ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
-                                </div>
-                                <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe & Shadowing</div>
-                                  ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
-                                </div>
-                                <div class="space-y-2">
-                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe chép & Trả lời</div>
-                                  ${dqaList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : dqaList.map((a, i) => renderStuItem(a, i)).join('')}
-                                </div>
-                              </div>
-                            ` : `
-                              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-2 sm:pl-4">
-                                ${pickedList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : pickedList.map((a, i) => renderStuItem(a, i)).join('')}
-                              </div>
-                            `) : ''}
+                    <div class="border-t border-black/[0.05] p-4 sm:p-5">
+                      ${stuFilter === 'all' ? `
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                          <div class="space-y-2">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
+                            ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
                           </div>
-                        `;
-                      }).join('')}
+                          <div class="space-y-2">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
+                            ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
+                          </div>
+                          <div class="space-y-2">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe chép &amp; Trả lời</div>
+                            ${dqaList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : dqaList.map((a, i) => renderStuItem(a, i)).join('')}
+                          </div>
+                        </div>
+                      ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          ${pickedList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : pickedList.map((a, i) => renderStuItem(a, i)).join('')}
+                        </div>
+                      `}
                     </div>
                   ` : ''}
                 </div>
@@ -2916,74 +3549,7 @@ function speakText(text, rate = 1.0) {
   showToast('Đang phát audio...');
 }
 
-let _hoverLvTimer = null;
-let _hoverClassTimer = null, _hoverWeekTimer = null, _hoverSessTimer = null, _hoverTierTimer = null;
-function hoverClassSection(secId) {
-  if (state.classSection === secId) return;
-  clearTimeout(_hoverClassTimer);
-  _hoverClassTimer = setTimeout(() => {
-    state.classSection = secId;
-    state.tierFilter = null;
-    state.selectedStudentId = null;
-    renderTeacher();
-  }, 150);
-}
-function cancelHoverClassSection() { clearTimeout(_hoverClassTimer); }
-let _manualToggleAt = 0;
-function toggleWeekManual(w) {
-  _manualToggleAt = Date.now();
-  clearTimeout(_hoverWeekTimer);
-  state.expandedWeeks[w] = !state.expandedWeeks[w];
-  renderTeacher();
-}
-function toggleSessionManual(sKey, curOpen) {
-  _manualToggleAt = Date.now();
-  clearTimeout(_hoverSessTimer);
-  if (!state.expandedSessions) state.expandedSessions = {};
-  state.expandedSessions[sKey] = !curOpen;
-  renderTeacher();
-}
-function hoverWeek(w) {
-  if (state.expandedWeeks[w] || Date.now() - _manualToggleAt < 650) return;
-  clearTimeout(_hoverWeekTimer);
-  _hoverWeekTimer = setTimeout(() => {
-    state.expandedWeeks[w] = true;
-    renderTeacher();
-  }, 180);
-}
-function cancelHoverWeek() { clearTimeout(_hoverWeekTimer); }
-function hoverSession(sKey) {
-  if (!state.expandedSessions) state.expandedSessions = {};
-  if (state.expandedSessions[sKey] !== false || Date.now() - _manualToggleAt < 650) return;
-  clearTimeout(_hoverSessTimer);
-  _hoverSessTimer = setTimeout(() => {
-    state.expandedSessions[sKey] = true;
-    renderTeacher();
-  }, 180);
-}
-function cancelHoverSession() { clearTimeout(_hoverSessTimer); }
-function hoverTier(tierId) {
-  if (state.tierFilter === tierId) return;
-  clearTimeout(_hoverTierTimer);
-  _hoverTierTimer = setTimeout(() => {
-    state.tierFilter = tierId;
-    state.selectedStudentId = null;
-    renderTeacher();
-  }, 150);
-}
-function cancelHoverTier() { clearTimeout(_hoverTierTimer); }
-function hoverLevel(lvId) {
-  if (state.selectedLevelId === lvId) return;
-  clearTimeout(_hoverLvTimer);
-  _hoverLvTimer = setTimeout(() => {
-    state.selectedLevelId = lvId;
-    state.classGridPage = 1;
-    renderTeacher();
-  }, 140);
-}
-function cancelHoverLevel() {
-  clearTimeout(_hoverLvTimer);
-}
+// === ĐẤU TRƯỜNG TỪ VỰNG, IMPORT EXCEL NHIỀU SHEET, NHẠC NỀN & LIVE WATCH ===
 let _vrMusicAudio = null, _vrSynthTimer = null, _vrAudioCtx = null;
 function playVrSfx(type) {
   try {
@@ -3463,588 +4029,7 @@ function speakVrWord(txt) {
   try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-US'; u.rate = 0.92; speechSynthesis.speak(u); } catch (e) {}
 }
 
-function approvePending(pid) {
-  if (CLASSES.length === 0) {
-    showToast('Chưa có lớp học nào! Vui lòng tạo lớp trước khi duyệt học viên.');
-    return;
-  }
-  const sel = document.getElementById('sel-' + pid);
-  const clsId = sel ? sel.value : '';
-  const clsExists = CLASSES.find(c => c.id === clsId);
-  if (!clsExists) {
-    showToast('Lớp đã chọn không tồn tại! Vui lòng tạo lớp trước.');
-    return;
-  }
-  const idx = PENDING_STUDENTS.findIndex(x => x.id === pid);
-  if (idx < 0) return;
-  const p = PENDING_STUDENTS[idx];
-  PENDING_STUDENTS.splice(idx, 1);
-  clsExists.students++;
-  STUDENTS.unshift({ id: Date.now(), classId: clsId, name: p.name, email: p.email, phone: p.phone, done: '0/18', avg: 0, tier: 'chualam', present: 0, absent: 0, totalSessions: 15, todayAtt: 'present', flagNote: '', subs: [] });
-  showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
-  renderTeacher();
-}
 
-function openCreateWeekModal() {
-  openModal(`
-    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Tạo tuần học mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <input id="newWeekName" type="text" value="Tuần 6 (Sắp tới)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="const w=document.getElementById('newWeekName').value.trim();if(w){WEEKS_LIST.unshift(w);state.expandedWeeks[w]=true;closeModal();renderTeacher();showToast('Đã tạo tuần mới!');}" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo tuần</button></div>
-  `);
-}
-
-function openProfileModal() {
-  openModal(`
-    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thông tin cá nhân</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <div class="space-y-3 mb-4">
-      <div><label class="block text-xs font-medium text-slate-600 mb-1">Gmail (không đổi)</label><input type="text" disabled value="${state.userEmail}" class="w-full px-3 py-2 rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-500" /></div>
-      <div><label class="block text-xs font-medium text-slate-700 mb-1">Họ và tên hiển thị *</label><input id="profName" type="text" value="${state.userName}" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
-      <div><label class="block text-xs font-medium text-slate-700 mb-1">Số điện thoại / Zalo</label><input id="profPhone" type="tel" placeholder="09xx..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
-      <div><label class="block text-xs font-medium text-slate-700 mb-1">Đặt / Đổi mật khẩu đăng nhập (tùy chọn)</label><input id="profNewPass" type="password" placeholder="Nhập mật khẩu mới (≥6 ký tự)..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" /></div>
-    </div>
-    <div class="flex items-center justify-between gap-2 pt-2"><button type="button" onclick="closeModal();logout();" class="px-3.5 py-2 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Đăng xuất</button><div class="flex gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium">Đóng</button><button type="button" onclick="saveProfile()" class="px-4 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu</button></div></div>
-  `);
-}
-function saveProfile() {
-  const n = document.getElementById('profName').value.trim();
-  if (!n) { showToast('Tên không được để trống!'); return; }
-  state.userName = n;
-  document.getElementById('headerUserBadge').textContent = n;
-  closeModal();
-  showToast('Đã cập nhật thông tin cá nhân!');
-}
-
-let _pushMode = 'Trắc nghiệm';
-
-function setPushModalMode(mode) {
-  _pushMode = mode;
-  const btns = {
-    'Trắc nghiệm': document.getElementById('pushTabQuiz'),
-    'Nghe & Shadowing': document.getElementById('pushTabShadow'),
-    'Nghe chép & Trả lời': document.getElementById('pushTabDictQa'),
-    'Đấu trường Từ vựng': document.getElementById('pushTabVocab')
-  };
-  Object.entries(btns).forEach(([k, el]) => {
-    if (el) el.className = 'apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap ' + (mode === k ? 'active' : 'text-[#6E6E73]');
-  });
-  const qBox = document.getElementById('pushQuizFields');
-  const sBox = document.getElementById('pushShadowFields');
-  const dBox = document.getElementById('pushDictQaFields');
-  const vBox = document.getElementById('pushVocabFields');
-  const cMeta = document.getElementById('pushCommonMeta');
-  const scMeta = document.getElementById('pushScheduleMeta');
-  if (qBox) qBox.classList.toggle('hidden', mode !== 'Trắc nghiệm');
-  if (sBox) sBox.classList.toggle('hidden', mode !== 'Nghe & Shadowing');
-  if (dBox) dBox.classList.toggle('hidden', mode !== 'Nghe chép & Trả lời');
-  if (vBox) vBox.classList.toggle('hidden', mode !== 'Đấu trường Từ vựng');
-  if (cMeta) cMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
-  if (scMeta) scMeta.classList.toggle('hidden', mode === 'Đấu trường Từ vựng');
-}
-function handleModalVocabExcel(input) {
-  const file = input?.files?.[0];
-  if (!file || typeof XLSX === 'undefined') return;
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-      const batch = [];
-      wb.SheetNames.forEach(sName => {
-        const ws = wb.Sheets[sName];
-        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-        const words = parseVocabTableRows(rows);
-        if (words.length >= 4) {
-          const dt = parseSheetDate(sName);
-          batch.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
-        }
-      });
-      state.mpVgBatch = batch;
-      const badge = document.getElementById('mpVgExcelBadge');
-      if (badge) badge.textContent = '✓ ' + file.name + ' (' + batch.length + ' Sheet)';
-      const listEl = document.getElementById('mpVgPreviewList');
-      if (listEl) {
-        listEl.innerHTML = batch.map((b, i) => `
-          <div class="px-3 py-2 rounded-xl bg-[#F5F5F7] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-semibold text-[#1D1D1F]">${b.title} (${b.words.length} từ)</span>
-            <span class="text-[11px] text-[#6E6E73]">${b.openAt ? 'Mở: ' + formatScheduleShort(b.openAt) : 'Mở ngay'}</span>
-          </div>
-        `).join('');
-      }
-    } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function onPushFilePick(inputEl, badgeId, titleInputId) {
-  const f = inputEl.files && inputEl.files[0];
-  const badge = document.getElementById(badgeId);
-  if (!badge) return;
-  if (f) {
-    const kb = Math.max(1, Math.round(f.size / 1024));
-    badge.innerHTML = `<span class="text-[#0071E3] font-semibold">✓ ${f.name}</span> <span class="text-[#86868B]">(${kb} KB)</span>`;
-    const tIn = document.getElementById(titleInputId);
-    if (tIn && !tIn.value.trim()) {
-      tIn.value = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
-    }
-  }
-}
-
-function buildSmartPushFormHtml(opts) {
-  const weekVal = opts.weekName || WEEKS_LIST[0];
-  return `
-    <div class="space-y-4">
-      <div class="apple-seg flex gap-1 overflow-x-auto">
-        <button id="pushTabQuiz" type="button" onclick="setPushModalMode('Trắc nghiệm')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap active">Trắc nghiệm</button>
-        <button id="pushTabShadow" type="button" onclick="setPushModalMode('Nghe & Shadowing')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe & Shadowing</button>
-        <button id="pushTabDictQa" type="button" onclick="setPushModalMode('Nghe chép & Trả lời')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">Nghe chép</button>
-        <button id="pushTabVocab" type="button" onclick="setPushModalMode('Đấu trường Từ vựng')" class="apple-seg-btn py-2 px-2.5 text-xs font-semibold flex-1 whitespace-nowrap text-[#6E6E73]">🏁 Đấu trường Từ vựng</button>
-      </div>
-
-      <div id="pushCommonMeta" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-        <input id="pushTitle" type="text" placeholder="Tên bài tập" class="sm:col-span-6 w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] border border-transparent focus:bg-white focus:border-[#0071E3] text-sm focus:outline-none transition" />
-        <select id="pushWeek" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none">${WEEKS_LIST.map(w => `<option value="${w}" ${w===weekVal?'selected':''}>${w}</option>`).join('')}</select>
-        <input id="pushSession" type="text" value="Buổi 1" placeholder="Buổi" class="sm:col-span-3 w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] focus:outline-none" />
-      </div>
-
-      <div id="pushQuizFields" class="space-y-3">
-        <label class="block cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-4 text-center transition">
-          <input id="pushQuizDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushQuizDocxBadge', 'pushTitle')" />
-          <div id="pushQuizDocxBadge" class="text-xs font-semibold text-[#1D1D1F]">File Word (.docx)</div>
-        </label>
-        <div class="grid grid-cols-2 gap-2.5">
-          <select id="pushAttempts" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="3">3 lượt làm</option>
-            <option value="1">1 lượt làm</option>
-            <option value="99">Không giới hạn lượt</option>
-          </select>
-          <select id="pushTimeLimit" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="0">Thời gian tự do</option>
-            <option value="15">15 phút</option>
-            <option value="30">30 phút</option>
-            <option value="45">45 phút</option>
-          </select>
-        </div>
-      </div>
-
-      <div id="pushShadowFields" class="hidden space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label class="block cursor-pointer rounded-2xl bg-purple-500/[0.06] hover:bg-purple-500/[0.1] border border-dashed border-purple-500/25 p-4 text-center transition">
-            <input id="pushShadowAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'pushShadowAudioBadge', 'pushTitle')" />
-            <div id="pushShadowAudioBadge" class="text-xs font-semibold text-purple-900">Audio (.mp3 / .wav)</div>
-          </label>
-          <label class="block cursor-pointer rounded-2xl bg-[#0071E3]/[0.05] hover:bg-[#0071E3]/[0.09] border border-dashed border-[#0071E3]/25 p-4 text-center transition">
-            <input id="pushShadowDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushShadowDocxBadge', 'pushTitle')" />
-            <div id="pushShadowDocxBadge" class="text-xs font-semibold text-[#1D1D1F]">Transcript (.docx)</div>
-          </label>
-        </div>
-        <textarea id="pushShadowPaste" rows="2" placeholder="Dán đoạn tiếng Anh" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-      </div>
-
-      <div id="pushDictQaFields" class="hidden space-y-3">
-        <label class="block cursor-pointer rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.1] border border-dashed border-emerald-500/25 p-3.5 text-center transition">
-          <input id="pushDictQaAudio" type="file" accept="audio/*" class="hidden" onchange="onPushFilePick(this, 'pushDictQaAudioBadge', 'pushTitle')" />
-          <div id="pushDictQaAudioBadge" class="text-xs font-semibold text-emerald-900">Audio (.mp3 / .wav)</div>
-        </label>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-semibold text-[#1D1D1F]">Full Sub Audio</span>
-            <label class="cursor-pointer px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[11px] font-semibold text-[#0071E3] transition">
-              <input id="pushDictQaDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushDictQaDocxBadge', 'pushTitle')" />
-              <span id="pushDictQaDocxBadge">+ Đính kèm Word (.docx)</span>
-            </label>
-          </div>
-          <textarea id="pushDictQaPaste" rows="3" placeholder="Full Sub Audio" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-        </div>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between px-1">
-            <span class="text-xs font-semibold text-[#1D1D1F]">Danh sách câu hỏi</span>
-            <label class="cursor-pointer px-3 py-1 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[11px] font-semibold text-[#0071E3] transition">
-              <input id="pushDictQaQsDocx" type="file" accept=".docx,.txt" class="hidden" onchange="onPushFilePick(this, 'pushDictQaQsBadge', 'pushTitle')" />
-              <span id="pushDictQaQsBadge">+ Đính kèm Word (.docx)</span>
-            </label>
-          </div>
-          <textarea id="pushDictQaQuestions" rows="3" placeholder="Danh sách câu hỏi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20"></textarea>
-        </div>
-      </div>
-      <div id="pushVocabFields" class="hidden space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs text-[#6E6E73]">Đẩy file Excel nhiều Sheet (tên Sheet dạng <span class="font-semibold text-[#1D1D1F]">20-12</span>) gồm 3 cột: <span class="font-semibold text-[#1D1D1F]">Tiếng anh | Phiên âm | Tiếng việt</span></div>
-          <button type="button" onclick="downloadVocabExcelTemplate()" class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-[11px] font-semibold text-[#0071E3]">⬇ Tải mẫu Excel</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label class="cursor-pointer rounded-2xl bg-[#F5F5F7] hover:bg-[#EFEFF4] border border-dashed border-black/15 p-3.5 text-center transition">
-            <input id="mpVgExcelFile" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleModalVocabExcel(this)" />
-            <div id="mpVgExcelBadge" class="text-xs font-semibold text-[#1D1D1F]">📊 Chọn file Excel (.xlsx)</div>
-          </label>
-          <textarea id="mpVgPaste" rows="2" placeholder="Hoặc dán 3 cột từ Excel (Ctrl+V)..." class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-mono focus:bg-white focus:outline-none"></textarea>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <select id="mpVgDir" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="en_vi">Anh → Việt</option>
-            <option value="vi_en">Việt → Anh</option>
-            <option value="mix">2 chiều</option>
-          </select>
-          <select id="mpVgMode" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-            <option value="live">Thi Live cả lớp</option>
-            <option value="open">Mở cả tuần</option>
-          </select>
-          <input id="mpVgReset" type="number" min="0" max="50" value="1" title="Sai bao nhiêu câu tụt về 0 (0 = không tụt)" placeholder="Sai mấy câu về 0" class="px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
-          <div class="flex gap-1">
-            <select id="mpVgTimeType" onchange="document.getElementById('mpVgTimeVal').classList.toggle('hidden', this.value==='none')" class="flex-1 min-w-0 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
-              <option value="none">Tự do giờ</option>
-              <option value="per_q">Giây/câu</option>
-              <option value="total">Phút/trận</option>
-            </select>
-            <input id="mpVgTimeVal" type="number" min="1" max="120" value="10" class="hidden w-14 px-2 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-center" />
-          </div>
-        </div>
-        <div id="mpVgPreviewList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
-      </div>
-      <div id="pushScheduleMeta" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/[0.06]">
-        <div>
-          <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">Ngày giờ mở (trống = mở ngay)</label>
-          <input id="pushOpenAt" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F] focus:bg-white focus:outline-none" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-semibold text-[#6E6E73] mb-1">Hạn đóng (trống = không giới hạn)</label>
-          <input id="pushCloseAt" type="datetime-local" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs text-[#1D1D1F] focus:bg-white focus:outline-none" />
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function makeBlankBulkRow(clsId, weekName) {
-  const cObj = clsId ? CLASSES.find(c => c.id === clsId) : CLASSES[0];
-  const lvId = cObj ? cObj.levelId : (LEVELS[0] ? LEVELS[0].id : 'LV1');
-  const cIds = clsId ? [clsId] : CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
-  return {
-    week: weekName || WEEKS_LIST[0] || 'Tuần 1',
-    session: 'Buổi 1',
-    title: '',
-    openAt: '',
-    closeAt: '',
-    wordFileName: '',
-    audioFileName: '',
-    qsFileName: '',
-    excelFileName: '',
-    attempts: 3,
-    timeLimit: 0,
-    vgDir: 'en_vi',
-    vgMode: 'live',
-    vgReset: 1,
-    vgTimeType: 'none',
-    vgTimeVal: 10,
-    vgWords: [],
-    levelId: lvId,
-    classIds: cIds,
-    _wordFileObj: null,
-    _audioFileObj: null,
-    _qsFileObj: null
-  };
-}
-function initBulkPushRows(clsId, weekName) {
-  state.bulkRows = [makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName), makeBlankBulkRow(clsId, weekName)];
-}
-function addBulkPushRow(n) {
-  const ref = (state.bulkRows && state.bulkRows[state.bulkRows.length - 1]) || makeBlankBulkRow('');
-  for (let i = 0; i < n; i++) {
-    const nr = makeBlankBulkRow(ref.classIds[0] || '', ref.week);
-    nr.levelId = ref.levelId;
-    nr.classIds = [...ref.classIds];
-    state.bulkRows.push(nr);
-  }
-  renderTeacher();
-}
-function duplicateBulkRow(idx) {
-  const r = state.bulkRows[idx];
-  if (!r) return;
-  const copy = { ...r, classIds: [...r.classIds], vgWords: [...(r.vgWords || [])] };
-  state.bulkRows.splice(idx + 1, 0, copy);
-  renderTeacher();
-}
-function changeBulkRowLevel(idx, lvId) {
-  const r = state.bulkRows[idx];
-  if (!r) return;
-  r.levelId = lvId;
-  r.classIds = CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
-  renderTeacher();
-}
-function toggleBulkRowClass(idx, cid, checked) {
-  const r = state.bulkRows[idx];
-  if (!r) return;
-  if (checked && !r.classIds.includes(cid)) r.classIds.push(cid);
-  if (!checked) r.classIds = r.classIds.filter(x => x !== cid);
-  renderTeacher();
-}
-function copyRow1ScopeToAll() {
-  if (!state.bulkRows || state.bulkRows.length < 2) return;
-  const r0 = state.bulkRows[0];
-  state.bulkRows.forEach((r, i) => {
-    if (i > 0) { r.levelId = r0.levelId; r.classIds = [...r0.classIds]; }
-  });
-  renderTeacher();
-  showToast('Đã áp dụng Level & Lớp của hàng 1 cho tất cả!');
-}
-function onBulkFilePick(idx, kind, input) {
-  const f = input?.files?.[0];
-  const r = state.bulkRows[idx];
-  if (!f || !r) return;
-  if (kind === 'word') { r.wordFileName = f.name; r._wordFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
-  else if (kind === 'audio') { r.audioFileName = f.name; r._audioFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
-  else if (kind === 'qs') { r.qsFileName = f.name; r._qsFileObj = f; renderTeacher(); }
-  else if (kind === 'excel') {
-    r.excelFileName = f.name;
-    if (typeof XLSX === 'undefined') { renderTeacher(); return; }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      try {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
-        const sheets = [];
-        wb.SheetNames.forEach(sName => {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, defval: '' });
-          const words = parseVocabTableRows(rows);
-          if (words.length >= 4) {
-            const dt = parseSheetDate(sName);
-            sheets.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
-          }
-        });
-        if (sheets.length === 1) {
-          r.title = r.title || sheets[0].title;
-          r.vgWords = sheets[0].words;
-          r.openAt = r.openAt || sheets[0].openAt;
-          r.closeAt = r.closeAt || sheets[0].closeAt;
-        } else if (sheets.length > 1) {
-          const base = { ...r, classIds: [...r.classIds] };
-          const expanded = sheets.map(sh => ({ ...base, title: sh.title, vgWords: sh.words, openAt: sh.openAt, closeAt: sh.closeAt, excelFileName: f.name + ' (' + sh.title + ')' }));
-          state.bulkRows.splice(idx, 1, ...expanded);
-          showToast('Đã tự tách ' + sheets.length + ' Sheet thành ' + sheets.length + ' hàng!');
-        }
-        renderTeacher();
-      } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
-    };
-    reader.readAsArrayBuffer(f);
-  }
-}
-function submitBulkPushTable() {
-  const bpType = state.bulkPushType || 'Trắc nghiệm';
-  const rows = (state.bulkRows || []).filter(r => r.title || r.wordFileName || r.audioFileName || (r.vgWords && r.vgWords.length >= 4));
-  if (rows.length === 0) { showToast('Hãy nhập ít nhất 1 hàng có tên bài hoặc file!'); return; }
-  let count = 0;
-  rows.forEach((r, idx) => {
-    const ids = r.classIds && r.classIds.length ? r.classIds : (CLASSES[0] ? [CLASSES[0].id] : []);
-    if (bpType === 'Đấu trường Từ vựng') {
-      if (!r.vgWords || r.vgWords.length < 4) return;
-      ids.forEach((cid, cIdx) => {
-        VOCAB_GAMES.unshift({
-          id: 'vg_' + Date.now() + '_' + idx + '_' + cIdx,
-          classId: cid,
-          title: r.title || 'Bộ từ mới',
-          direction: r.vgDir || 'en_vi',
-          mode: r.vgMode || 'live',
-          resetWrong: Number(r.vgReset || 0),
-          timeLimitType: r.vgTimeType || 'none',
-          timeLimitVal: Number(r.vgTimeVal || 10),
-          openAt: r.openAt || '',
-          closeAt: r.closeAt || '',
-          musicUrl: APP_SETTINGS.vocabMusicUrl || '',
-          status: 'open',
-          words: r.vgWords
-        });
-        count++;
-      });
-    } else {
-      const dueLbl = r.closeAt ? formatScheduleShort(r.closeAt) : 'Không giới hạn';
-      ASSIGNMENTS.unshift({
-        id: Date.now() + idx,
-        week: r.week || WEEKS_LIST[0],
-        session: r.session || 'Buổi 1',
-        classIds: ids,
-        type: bpType,
-        title: r.title || 'Bài tập mới',
-        wordFile: r.wordFileName || '',
-        audioFile: r.audioFileName || '',
-        openAt: r.openAt || '',
-        closeAt: r.closeAt || '',
-        attempts: r.attempts || 3,
-        timeLimit: r.timeLimit || 0,
-        due: dueLbl,
-        done: '0 HS',
-        open: true
-      });
-      count++;
-    }
-  });
-  state.bulkRows = [];
-  state.page = state.bulkReturnPage || 'overview';
-  renderTeacher();
-  showToast('Đã giao thành công ' + count + ' mục!');
-}
-function openSingleClassPushModal(clsId, weekName) {
-  state.bulkReturnPage = state.page;
-  state.bulkPresetClsId = clsId;
-  state.bulkPushType = 'Trắc nghiệm';
-  initBulkPushRows(clsId, weekName);
-  state.page = 'bulk_push';
-  renderTeacher();
-}
-function openMultiPushModal() {
-  state.bulkReturnPage = state.page;
-  state.bulkPresetClsId = '';
-  state.bulkPushType = 'Trắc nghiệm';
-  initBulkPushRows('', WEEKS_LIST[0] || '');
-  state.page = 'bulk_push';
-  renderTeacher();
-}
-function submitSmartPush(ids) {
-  if (!ids || !ids.length) { showToast('Chọn ít nhất 1 lớp!'); return; }
-  if (_pushMode === 'Đấu trường Từ vựng') {
-    let batch = state.mpVgBatch || [];
-    if (batch.length === 0) {
-      const raw = (document.getElementById('mpVgPaste')?.value || '').trim();
-      if (raw) {
-        const rows = raw.split(/\r?\n/).map(line => line.includes('\t') ? line.split('\t') : line.split('|'));
-        const words = parseVocabTableRows(rows);
-        if (words.length >= 4) batch = [{ title: 'Từ vựng mới', words, openAt: '', closeAt: '' }];
-      }
-    }
-    if (batch.length === 0) { showToast('Hãy chọn file Excel hoặc dán ít nhất 4 từ vựng!'); return; }
-    const direction = document.getElementById('mpVgDir')?.value || 'en_vi';
-    const mode = document.getElementById('mpVgMode')?.value || 'live';
-    const resetWrong = Number(document.getElementById('mpVgReset')?.value || 1);
-    const timeLimitType = document.getElementById('mpVgTimeType')?.value || 'none';
-    const timeLimitVal = Number(document.getElementById('mpVgTimeVal')?.value || 0);
-    let created = 0;
-    batch.forEach((b, bIdx) => {
-      ids.forEach((cid, cIdx) => {
-        VOCAB_GAMES.unshift({ id: 'vg_' + Date.now() + '_' + bIdx + '_' + cIdx, classId: cid, title: b.title, direction, mode, resetWrong, timeLimitType, timeLimitVal, openAt: b.openAt || '', closeAt: b.closeAt || '', musicUrl: APP_SETTINGS.vocabMusicUrl || '', status: 'open', words: b.words });
-        created++;
-      });
-    });
-    state.mpVgBatch = [];
-    closeModal();
-    renderTeacher();
-    showToast('Đã giao ' + created + ' phòng Đấu trường Từ vựng!');
-    return;
-  }
-  const t = document.getElementById('pushTitle').value.trim() || 'Bài tập mới';
-  const w = document.getElementById('pushWeek').value;
-  const sess = document.getElementById('pushSession').value.trim() || 'Buổi 1';
-  const isShadow = _pushMode === 'Nghe & Shadowing';
-  const isDictQa = _pushMode === 'Nghe chép & Trả lời';
-  const fDocx = document.getElementById(isShadow ? 'pushShadowDocx' : 'pushQuizDocx')?.files?.[0]?.name || (isShadow || isDictQa ? '' : 'De-bai.docx');
-  const fAud = document.getElementById(isDictQa ? 'pushDictQaAudio' : 'pushShadowAudio')?.files?.[0]?.name || '';
-  const trTxt = isDictQa ? (document.getElementById('pushDictQaPaste')?.value || '').trim() : '';
-  const spQs = isDictQa ? (document.getElementById('pushDictQaQuestions')?.value || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [];
-  const openAt = document.getElementById('pushOpenAt')?.value || '';
-  const closeAt = document.getElementById('pushCloseAt')?.value || '';
-  const dueLbl = closeAt ? formatScheduleShort(closeAt) : 'Không giới hạn';
-  ASSIGNMENTS.unshift({ id: Date.now(), week: w, session: sess, classIds: ids, type: _pushMode, title: t, wordFile: fDocx, audioFile: fAud, transcriptText: trTxt, speakingQuestions: spQs, qaCount: spQs.length || 3, openAt, closeAt, due: dueLbl, done: '0 HS', open: true });
-  state.expandedWeeks[w] = true;
-  if (!state.expandedSessions) state.expandedSessions = {};
-  state.expandedSessions[w + '::' + sess] = true;
-  closeModal();
-  renderTeacher();
-  showToast('Đã giao bài "' + t + '" cho ' + ids.length + ' lớp!');
-}
-
-function openEditClassModal(clsId) {
-  const cls = CLASSES.find(c => c.id === clsId);
-  if (!cls) return;
-  openModal(`
-    <div class="flex justify-between items-center mb-4">
-      <h3 class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">Đổi tên & Sửa lớp</h3>
-      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#86868B] flex items-center justify-center text-sm">×</button>
-    </div>
-    <div class="space-y-3 mb-5">
-      <div>
-        <label class="block text-xs font-medium text-[#86868B] mb-1">Tên lớp</label>
-        <input id="ecName" type="text" value="${cls.name}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
-      </div>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-medium text-[#86868B] mb-1">Lịch học</label>
-          <input id="ecDays" type="text" value="${cls.days.join(', ')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none" />
-        </div>
-        <div>
-          <label class="block text-xs font-medium text-[#86868B] mb-1">Giờ học</label>
-          <input id="ecTime" type="text" value="${cls.time}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm focus:bg-white focus:outline-none" />
-        </div>
-      </div>
-    </div>
-    <div class="flex justify-end gap-2">
-      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
-      <button type="button" onclick="saveEditClass('${clsId}')" class="px-5 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu thay đổi</button>
-    </div>
-  `);
-}
-function saveEditClass(clsId) {
-  const cls = CLASSES.find(c => c.id === clsId);
-  if (!cls) return;
-  const n = document.getElementById('ecName').value.trim();
-  if (!n) { showToast('Tên lớp không được để trống!'); return; }
-  cls.name = n;
-  const daysRaw = document.getElementById('ecDays').value.split(',').map(x => x.trim()).filter(Boolean);
-  if (daysRaw.length) cls.days = daysRaw;
-  cls.time = document.getElementById('ecTime').value.trim() || cls.time;
-  closeModal();
-  renderTeacher();
-  showToast('Đã cập nhật lớp ' + n);
-}
-function openCreateClassModal() {
-  openModal(`
-    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Thêm lớp mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <div class="space-y-3 mb-4">
-      <input id="ncLevel" type="text" list="lvSuggest" value="LV1 · Tiếng Anh Nền tảng" placeholder="Tên Level..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <datalist id="lvSuggest">${LEVELS.map(l => `<option value="${l.name}">`).join('')}</datalist>
-      <input id="ncName" type="text" placeholder="Tên lớp (VD: Lớp 10A7)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-      <input id="ncTime" type="text" value="19:30" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm" />
-    </div>
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="saveNewClass()" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo lớp</button></div>
-  `);
-}
-
-function saveNewClass() {
-  const lvName = document.getElementById('ncLevel').value.trim() || 'LV1 · Tiếng Anh Nền tảng';
-  const name = document.getElementById('ncName').value.trim();
-  if (!name) { showToast('Vui lòng nhập tên lớp!'); return; }
-  let lv = LEVELS.find(l => l.name.toLowerCase() === lvName.toLowerCase());
-  if (!lv) { lv = { id: 'LV' + (LEVELS.length + 1), name: lvName }; LEVELS.push(lv); }
-  const id = 'C' + Date.now().toString().slice(-3);
-  CLASSES.push({ id, levelId: lv.id, name, days: ['T2', 'T4'], time: document.getElementById('ncTime').value || '19:30', students: 0, submitted: 0, avg: 0, unsubmitted: 0, flagged: 0, startDate: '2026-09-01', endDate: '2027-01-01', pinned: false });
-  closeModal(); renderTeacher(); showToast('Đã tạo ' + name);
-}
-
-function openDeleteClassModal(clsId) {
-  openModal(`
-    <h3 class="font-semibold text-base text-rose-600 mb-2">Xác nhận xóa lớp</h3>
-    <p class="text-xs text-slate-600 mb-3">Nhập mật khẩu Admin (<strong>1111</strong>) để xóa:</p>
-    <input id="delPwd" type="password" placeholder="Mật khẩu Admin..." class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
-    <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="if(document.getElementById('delPwd').value===ADMIN_PASSWORD){const i=CLASSES.findIndex(x=>x.id==='${clsId}');if(i>=0)CLASSES.splice(i,1);closeModal();state.page='overview';renderTeacher();showToast('Đã xóa lớp!');}else{showToast('Sai mật khẩu!');}" class="px-4 py-1.5 rounded-md bg-rose-600 text-white text-xs font-medium">Xác nhận xóa</button></div>
-  `);
-}
-
-function handleStudentRegister() {
-  const n = document.getElementById('regStuName').value.trim();
-  const e = document.getElementById('regStuEmail').value.trim().toLowerCase();
-  const pw = document.getElementById('regStuPass').value;
-  const pw2 = document.getElementById('regStuPass2').value;
-  const errBox = document.getElementById('regErrorBox');
-  errBox.classList.add('hidden');
-  if (!n || !e || !pw) { errBox.textContent = 'Điền đủ Họ tên, Gmail và Mật khẩu!'; errBox.classList.remove('hidden'); return; }
-  if (pw.length < 6) { errBox.textContent = 'Mật khẩu phải có ít nhất 6 ký tự!'; errBox.classList.remove('hidden'); return; }
-  if (pw !== pw2) { errBox.textContent = 'Mật khẩu nhập lại không khớp!'; errBox.classList.remove('hidden'); return; }
-  showToast('Đã tạo tài khoản cho ' + n);
-}
-function submitJoinClassRequest() {
-  const n = document.getElementById('joinName').value.trim();
-  const p = document.getElementById('joinPhone').value.trim();
-  if (!n || !p) { showToast('Vui lòng nhập Họ tên và SĐT/Zalo!'); return; }
-  document.getElementById('joinSentNotice').classList.remove('hidden');
-  showToast('Đã gửi yêu cầu vào lớp!');
-}
-
-function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
-function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); }
 
 document.getElementById('tabAuthLogin').addEventListener('click', () => {
   document.getElementById('formAuthLogin').classList.remove('hidden');
@@ -4062,6 +4047,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796141035"></script>
+<script type="module" src="./app-backend.js?v=1796142313"></script>
 </body>
 </html>

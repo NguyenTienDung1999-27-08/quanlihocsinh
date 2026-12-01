@@ -673,10 +673,12 @@ window.submitBulkPushTable = async function () {
           ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(r.closeAt) : r.closeAt)
           : 'Không giới hạn';
         const attemptsNum = Number(r.attempts || 3);
+        const autoWeek = (r.openAt && typeof window.getWeekFromDate === 'function') ? window.getWeekFromDate(r.openAt) : '';
+        const resolvedWeek = autoWeek || r.week || window.WEEKS_LIST[0] || '';
 
         const newAssign = {
           id: String(baseTs + idx),
-          week: r.week || window.WEEKS_LIST[0] || '',
+          week: resolvedWeek,
           session: r.session || 'Buổi 1',
           sessionName: r.session || 'Buổi 1',
           classIds: ids,
