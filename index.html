@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796198714" />
+  <link rel="manifest" href="./manifest.json?v=1796199066" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -562,7 +562,7 @@ function renderTeacher() {
 
   const bc = document.getElementById('topBreadcrumb');
   if (state.page === 'overview') {
-    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập mẫu', settings: 'Phân quyền Gmail' };
+    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập chung', settings: 'Phân quyền Gmail' };
     bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.topTab] || 'Tổng quan'}</span>`;
   }
 
@@ -4631,6 +4631,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796198714"></script>
+<script type="module" src="./app-backend.js?v=1796199066"></script>
 </body>
 </html>
