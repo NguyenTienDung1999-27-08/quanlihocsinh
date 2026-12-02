@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796196944" />
+  <link rel="manifest" href="./manifest.json?v=1796198714" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -722,21 +722,285 @@ function renderTeacher() {
   }
 
   if (state.page === 'overview' && state.topTab === 'library') {
+    const libTab = state.libTab || 'Trắc nghiệm';
+    const lvFilter = state.libLevelFilter || 'ALL';
+    const clsFilter = state.libClassFilter || 'ALL';
+    const stFilter = state.libStatusFilter || 'ALL';
+    const searchQ = (state.libSearch || '').trim().toLowerCase();
+    const isQ = libTab === 'Trắc nghiệm';
+    const isSh = libTab === 'Nghe & Shadowing';
+    const isDq = libTab === 'Nghe chép & Trả lời';
+    const isVg = libTab === 'Đấu trường Từ vựng';
+
+    if (!Array.isArray(state.libDraftRows)) state.libDraftRows = [];
+    if (!state.libEdits) state.libEdits = {};
+    if (!state.libSelectedIds) state.libSelectedIds = {};
+
+    const classesInLevel = lvFilter === 'ALL' ? CLASSES : CLASSES.filter(c => c.levelId === lvFilter);
+    const resolveItemStatus = (it, vgMode) => {
+      if (it.published === false) return 'draft';
+      if (vgMode && it.status === 'closed') return 'closed';
+      if (it.openAt && !isItemOpened(it)) return 'upcoming';
+      if (it.closeAt && isItemClosed(it)) return 'closed';
+      return 'open';
+    };
+    const statusBadgeHtml = (st) => {
+      if (st === 'draft') return '<span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[10.5px] font-semibold">Nháp</span>';
+      if (st === 'upcoming') return '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10.5px] font-semibold">Sắp mở</span>';
+      if (st === 'closed') return '<span class="px-2 py-0.5 rounded-full bg-black/[0.06] text-[#86868B] text-[10.5px] font-semibold">Đã đóng</span>';
+      return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 text-[10.5px] font-semibold">Đang mở</span>';
+    };
+
+    const newTabRows = state.libDraftRows
+      .filter(r => (r.type || 'Trắc nghiệm') === libTab)
+      .map(r => ({ ...r, _rowKey: r.id, _isNew: true, _status: 'draft' }));
+
+    const existingSource = isVg
+      ? VOCAB_GAMES.map(g => {
+          const ed = state.libEdits[g.id] || {};
+          const merged = { ...g, ...ed };
+          const clsObj = CLASSES.find(c => c.id === merged.classId);
+          return {
+            ...merged,
+            _rowKey: 'vg_' + g.id,
+            _rawId: g.id,
+            _isNew: false,
+            _isVg: true,
+            levelId: ed.levelId !== undefined ? ed.levelId : (clsObj ? clsObj.levelId : ''),
+            classIds: ed.classIds !== undefined ? ed.classIds : (merged.classId ? [merged.classId] : []),
+            _status: resolveItemStatus(merged, true)
+          };
+        })
+      : ASSIGNMENTS.filter(a => {
+          const t = a.type || 'Trắc nghiệm';
+          if (isDq) return t === 'Nghe chép & Trả lời' || t === 'dictation_qa';
+          if (isSh) return t === 'Nghe & Shadowing' || t === 'shadowing';
+          return !t.toLowerCase().includes('nghe') && !t.toLowerCase().includes('shadow') && t !== 'dictation_qa';
+        }).map(a => {
+          const ed = state.libEdits[a.id] || {};
+          const merged = { ...a, ...ed };
+          const cIds = Array.isArray(merged.classIds) ? merged.classIds : [];
+          const firstCls = CLASSES.find(c => cIds.includes(c.id));
+          return {
+            ...merged,
+            _rowKey: 'as_' + a.id,
+            _rawId: String(a.id),
+            _isNew: false,
+            _isVg: false,
+            levelId: ed.levelId !== undefined ? ed.levelId : (firstCls ? firstCls.levelId : ''),
+            classIds: cIds,
+            attempts: merged.attempts ?? merged.maxAttempts ?? 3,
+            timeLimit: merged.timeLimit ?? merged.duration ?? 0,
+            _status: resolveItemStatus(merged, false)
+          };
+        });
+
+    const allRows = [...newTabRows, ...existingSource].filter(r => {
+      if (lvFilter !== 'ALL') {
+        const hasLv = r.levelId === lvFilter || (r.classIds || []).some(cid => CLASSES.find(c => c.id === cid)?.levelId === lvFilter);
+        if (!hasLv) return false;
+      }
+      if (clsFilter !== 'ALL') {
+        if (!(r.classIds || []).includes(clsFilter)) return false;
+      }
+      if (stFilter !== 'ALL' && r._status !== stFilter) return false;
+      if (searchQ && !(r.title || '').toLowerCase().includes(searchQ)) return false;
+      return true;
+    });
+
+    const selectedCount = allRows.filter(r => !!state.libSelectedIds[r._rowKey]).length;
+    const allChecked = allRows.length > 0 && selectedCount === allRows.length;
+
     root.innerHTML = `
-      <div class="flex items-center justify-between mb-5">
-        <h1 class="text-2xl font-semibold text-slate-900 tracking-tight">Kho bài tập chung</h1>
-        ${isAdm ? `<button type="button" onclick="openMultiPushModal()" class="px-3.5 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">+ Giao cho lớp</button>` : ''}
-      </div>
-      <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
-            <tr><th class="px-5 py-3">Tên tài liệu</th><th class="px-5 py-3">File đính kèm</th><th class="px-5 py-3">Level</th><th class="px-5 py-3 text-right">Thao tác</th></tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr class="hover:bg-slate-50/70"><td class="px-5 py-3 font-medium text-slate-900">Bài tập TTSH vs ĐTSH (10 câu)</td><td class="px-5 py-3 text-blue-600">BAI-TAP-TTSH-VS-DTSH.docx</td><td class="px-5 py-3 text-slate-600">LV1</td><td class="px-5 py-3 text-right"><button type="button" onclick="openMultiPushModal()" class="font-medium text-blue-600 hover:underline">Giao bài</button></td></tr>
-            <tr class="hover:bg-slate-50/70"><td class="px-5 py-3 font-medium text-slate-900">Listening: Dealing with a Clogged Toilet</td><td class="px-5 py-3 text-blue-600">Dap-an-file-nghe.docx · clogged-toilet.mp3</td><td class="px-5 py-3 text-slate-600">LV1</td><td class="px-5 py-3 text-right"><button type="button" onclick="openMultiPushModal()" class="font-medium text-blue-600 hover:underline">Giao bài</button></td></tr>
-          </tbody>
-        </table>
+      <div class="panel-enter space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Kho bài tập chung</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            ${!isVg ? `<label class="cursor-pointer px-3.5 py-2 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-semibold text-[#0071E3] inline-flex items-center gap-1 transition"><input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onLibMultiWordPick(this)" /><span>⚡ Chọn nhiều file Word</span></label>` : ''}
+            <button type="button" onclick="addLibraryRow(1)" class="px-3 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 1 hàng</button>
+            <button type="button" onclick="addLibraryRow(5)" class="px-3 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 5 hàng</button>
+            ${selectedCount > 0 ? `<button type="button" onclick="deleteSelectedLibraryRows()" class="px-3.5 py-2 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-xs font-semibold text-[#FF3B30]">🗑️ Xóa đã chọn (${selectedCount})</button>` : ''}
+            <button type="button" onclick="saveLibraryTable('draft')" class="px-3.5 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F]">💾 Lưu nháp</button>
+            <button type="button" onclick="saveLibraryTable('publish')" class="px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-bold shadow-sm">🚀 Lưu &amp; Giao</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
+            ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
+              <button type="button" onclick="state.libTab='${tp}';renderTeacher();" class="apple-seg-btn px-3.5 py-2 text-xs whitespace-nowrap ${libTab===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? '🏁 Đấu trường Từ vựng' : tp}</button>
+            `).join('')}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="state.libLevelFilter=this.value;state.libClassFilter='ALL';renderTeacher();" class="px-3 py-2 rounded-xl bg-white border border-black/[0.08] text-xs font-semibold text-[#1D1D1F]">
+              <option value="ALL" ${lvFilter==='ALL'?'selected':''}>Level: Tất cả</option>
+              ${LEVELS.map(lv => `<option value="${lv.id}" ${lvFilter===lv.id?'selected':''}>${lv.id}</option>`).join('')}
+            </select>
+            <select onchange="state.libClassFilter=this.value;renderTeacher();" class="px-3 py-2 rounded-xl bg-white border border-black/[0.08] text-xs font-semibold text-[#1D1D1F]">
+              <option value="ALL" ${clsFilter==='ALL'?'selected':''}>Lớp: Tất cả</option>
+              ${classesInLevel.map(c => `<option value="${c.id}" ${clsFilter===c.id?'selected':''}>${c.name}</option>`).join('')}
+            </select>
+            <select onchange="state.libStatusFilter=this.value;renderTeacher();" class="px-3 py-2 rounded-xl bg-white border border-black/[0.08] text-xs font-semibold text-[#1D1D1F]">
+              <option value="ALL" ${stFilter==='ALL'?'selected':''}>Trạng thái: Tất cả</option>
+              <option value="draft" ${stFilter==='draft'?'selected':''}>Nháp</option>
+              <option value="open" ${stFilter==='open'?'selected':''}>Đang mở</option>
+              <option value="upcoming" ${stFilter==='upcoming'?'selected':''}>Sắp mở</option>
+              <option value="closed" ${stFilter==='closed'?'selected':''}>Đã đóng</option>
+            </select>
+            <input type="text" value="${escapeHtml(state.libSearch || '')}" oninput="state.libSearch=this.value;renderTeacher();" placeholder="Tìm tên bài..." class="w-44 px-3 py-2 rounded-xl bg-white border border-black/[0.08] text-xs focus:outline-none focus:border-[#0071E3]" />
+          </div>
+        </div>
+
+        <div class="apple-card overflow-hidden">
+          <div class="overflow-hidden">
+            <table class="table-fixed w-full text-left text-xs border-collapse">
+              <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[10.5px] font-semibold uppercase text-[#6E6E73]">
+                <tr>
+                  <th class="px-1.5 py-3 w-8 text-center">
+                    <input type="checkbox" class="accent-[#0071E3]" ${allChecked?'checked':''} onchange="toggleAllLibraryRows(this.checked, '${allRows.map(r=>r._rowKey).join(',')}')" />
+                  </th>
+                  <th class="px-2 py-3">Tên bài</th>
+                  <th class="px-1 py-3 w-28">Ngày mở</th>
+                  <th class="px-1 py-3 w-28">Ngày đóng</th>
+                  ${isQ ? '<th class="px-1 py-3 w-28">File (.docx)</th><th class="px-1 py-3 w-14 text-center">Lượt</th><th class="px-1 py-3 w-14 text-center">Phút</th>' : ''}
+                  ${isSh ? '<th class="px-1 py-3 w-28">Audio (.mp3)</th><th class="px-1 py-3 w-28">Transcript</th><th class="px-1 py-3 w-14 text-center">Lượt</th>' : ''}
+                  ${isDq ? '<th class="px-1 py-3 w-28">Audio (.mp3)</th><th class="px-1 py-3 w-28">File (.docx)</th>' : ''}
+                  ${isVg ? '<th class="px-1 py-3 w-28">Excel (.xlsx)</th><th class="px-1 py-3 w-24">Chế độ</th><th class="px-1 py-3 w-20">Sai0/Giờ</th>' : ''}
+                  <th class="px-1 py-3 w-16">Level</th>
+                  <th class="px-1 py-3 w-28">Lớp</th>
+                  <th class="px-1.5 py-3 w-28">Trạng thái</th>
+                  <th class="px-1.5 py-3 w-20 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-black/[0.05]">
+                ${allRows.length === 0 ? `<tr><td colspan="12" class="p-8 text-center text-xs text-[#86868B]">Chưa có bài tập nào phù hợp bộ lọc. Bấm "+ Thêm 1 hàng" hoặc "⚡ Chọn nhiều file Word".</td></tr>` : allRows.map(r => {
+                  const lvCls = CLASSES.filter(c => c.levelId === r.levelId);
+                  const rk = r._rowKey;
+                  const subCount = (!r._isNew && !r._isVg)
+                    ? SUBMISSIONS.filter(sb => String(sb.assignmentId) === String(r._rawId)).length
+                    : 0;
+                  const openDateVal = (r.openAt || '').slice(0, 10);
+                  const closeDateVal = (r.closeAt || '').slice(0, 10);
+                  const updFn = `updateLibRowField('${rk}', ${r._isNew}, ${!!r._isVg}`;
+                  return `
+                    <tr class="hover:bg-[#F5F5F7]/50 align-middle ${r._isNew ? 'bg-[#0071E3]/[0.025]' : ''}">
+                      <td class="px-1.5 py-2 text-center">
+                        <input type="checkbox" class="accent-[#0071E3]" ${state.libSelectedIds[rk]?'checked':''} onchange="state.libSelectedIds['${rk}']=this.checked;renderTeacher();" />
+                      </td>
+                      <td class="px-2 py-2">
+                        <input type="text" value="${escapeHtml(r.title || '')}" oninput="${updFn}, 'title', this.value)" placeholder="Nhập tên bài..." class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                      </td>
+                      <td class="px-1 py-2 w-28">
+                        <input type="date" value="${openDateVal}" oninput="${updFn}, 'openAt', this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      </td>
+                      <td class="px-1 py-2 w-28">
+                        <input type="date" value="${closeDateVal}" oninput="${updFn}, 'closeAt', this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      </td>
+                      ${isQ ? `
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
+                            <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
+                          </label>
+                        </td>
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        </td>
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="${updFn}, 'timeLimit', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        </td>
+                      ` : ''}
+                      ${isSh ? `
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-[11px] font-medium truncate text-center text-purple-900" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
+                            <input type="file" accept="audio/*" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'audio', this)" />
+                            <span class="block truncate">${escapeHtml(r.audioFileName || (r.audioUrl ? 'Đã có Audio' : r.audioFile) || '+ Audio')}</span>
+                          </label>
+                        </td>
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
+                            <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
+                          </label>
+                        </td>
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        </td>
+                      ` : ''}
+                      ${isDq ? `
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-[11px] font-medium truncate text-center text-emerald-900" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
+                            <input type="file" accept="audio/*" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'audio', this)" />
+                            <span class="block truncate">${escapeHtml(r.audioFileName || (r.audioUrl ? 'Đã có Audio' : r.audioFile) || '+ Audio')}</span>
+                          </label>
+                        </td>
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
+                            <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
+                          </label>
+                        </td>
+                      ` : ''}
+                      ${isVg ? `
+                        <td class="px-1 py-2 w-28">
+                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-[11px] font-medium truncate text-center text-blue-900">
+                            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'excel', this)" />
+                            <span class="block truncate">${escapeHtml(r.excelFileName || ((r.words || r.vgWords || []).length ? `${(r.words || r.vgWords).length} từ` : '+ Excel'))}</span>
+                          </label>
+                        </td>
+                        <td class="px-1 py-2 w-24 space-y-1">
+                          <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                            <option value="en_vi" ${(r.direction||r.vgDir)==='en_vi'?'selected':''}>Anh → Việt</option>
+                            <option value="vi_en" ${(r.direction||r.vgDir)==='vi_en'?'selected':''}>Việt → Anh</option>
+                            <option value="mix" ${(r.direction||r.vgDir)==='mix'?'selected':''}>2 chiều</option>
+                          </select>
+                          <select onchange="${updFn}, 'mode', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                            <option value="live" ${(r.mode||r.vgMode)==='live'?'selected':''}>Live</option>
+                            <option value="open" ${(r.mode||r.vgMode)==='open'?'selected':''}>Tự do</option>
+                          </select>
+                        </td>
+                        <td class="px-1 py-2 w-20 space-y-1">
+                          <input type="number" min="0" value="${r.resetWrong ?? r.vgReset ?? 1}" oninput="${updFn}, 'resetWrong', Number(this.value)||0)" title="Sai về 0" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[11px] text-center font-semibold" />
+                          <select onchange="${updFn}, 'timeLimitType', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                            <option value="none" ${(r.timeLimitType||r.vgTimeType)==='none'?'selected':''}>Tự do</option>
+                            <option value="per_q" ${(r.timeLimitType||r.vgTimeType)==='per_q'?'selected':''}>Giây/câu</option>
+                            <option value="total" ${(r.timeLimitType||r.vgTimeType)==='total'?'selected':''}>Phút/trận</option>
+                          </select>
+                        </td>
+                      ` : ''}
+                      <td class="px-1 py-2 w-16">
+                        <select onchange="changeLibRowLevel('${rk}', ${r._isNew}, ${!!r._isVg}, this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold">
+                          <option value="">--</option>
+                          ${LEVELS.map(lv => `<option value="${lv.id}" ${lv.id===r.levelId?'selected':''}>${lv.id}</option>`).join('')}
+                        </select>
+                      </td>
+                      <td class="px-1 py-2 w-28">
+                        <div class="flex flex-wrap gap-1">
+                          ${lvCls.map(c => {
+                            const ck = (r.classIds || []).includes(c.id);
+                            return `<label class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10.5px] cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleLibRowClass('${rk}', ${r._isNew}, ${!!r._isVg}, '${c.id}', this.checked)" /><span class="truncate max-w-[60px]">${c.name}</span></label>`;
+                          }).join('')}
+                        </div>
+                      </td>
+                      <td class="px-1.5 py-2 w-28">
+                        <div class="space-y-0.5">
+                          <div>${statusBadgeHtml(r._status)}</div>
+                          <div class="text-[10px] text-[#86868B] tabular-nums truncate">${r._isNew ? 'Chưa lưu' : (r._isVg ? `${(r.words||[]).length} từ` : `${subCount} nộp`)}</div>
+                        </div>
+                      </td>
+                      <td class="px-1.5 py-2 w-20 text-right whitespace-nowrap space-x-0.5">
+                        ${!r._isNew && !r._isVg ? `<button type="button" onclick="openAssignmentPage('${r._rawId}')" title="Mở xem đề" class="px-1.5 py-1 rounded-lg bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold">👁</button>` : ''}
+                        <button type="button" onclick="duplicateLibRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Nhân bản" class="px-1.5 py-1 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold">⧉</button>
+                        <button type="button" onclick="deleteSingleLibraryRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Xóa" class="px-1.5 py-1 rounded-lg bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">×</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     `;
     return;
@@ -907,7 +1171,7 @@ function renderTeacher() {
     `;
 
     if (state.classSection === 'assignments') {
-      const allWeeks = [...new Set([...WEEKS_LIST, ...clsAssigns.map(a => a.week).filter(Boolean)])];
+      const allWeeks = sortWeeksSmart([...new Set([...WEEKS_LIST, ...clsAssigns.map(a => a.week).filter(Boolean)])]);
       rightPaneHtml = `
         <div class="panel-enter space-y-4">
           <div class="flex items-center justify-between px-1">
@@ -923,18 +1187,23 @@ function renderTeacher() {
             const shadowItems = items.filter(a => isShadowT(a));
             const dictQaItems = items.filter(a => isDictQaT(a));
             const renderAssignRow = (a, idx) => `
-              <div class="hover-row py-2 px-3 rounded-xl flex items-center justify-between gap-2 hover:bg-[#F5F5F7] transition">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
-                  <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  ${a.openAt && !isItemOpened(a) ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10.5px] font-semibold tabular-nums">Mở ${formatScheduleShort(a.openAt)}</span>` : ''}
-                  ${a.closeAt ? `<span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#6E6E73] text-[10.5px] font-medium tabular-nums">Đóng ${formatScheduleShort(a.closeAt)}</span>` : ''}
-                  <div class="hover-actions flex items-center gap-1">
-                    <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
-                    <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
+              <div class="hover-row py-2.5 px-3 rounded-xl flex items-start justify-between gap-2 hover:bg-[#F5F5F7] transition">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-[12px] font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
+                    <button type="button" onclick="openAssignmentPage('${a.id}')" class="font-medium text-[13.5px] text-[#1D1D1F] hover:text-[#0071E3] truncate text-left">${a.title}</button>
                   </div>
+                  ${(a.published === false || (a.openAt && !isItemOpened(a)) || a.closeAt) ? `
+                    <div class="flex flex-wrap items-center gap-1.5 pl-11">
+                      ${a.published === false ? `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-semibold">Nháp</span>` : ''}
+                      ${a.openAt && !isItemOpened(a) ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10px] font-semibold tabular-nums">Mở ${formatScheduleShort(a.openAt)}</span>` : ''}
+                      ${a.closeAt ? `<span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[#6E6E73] text-[10px] font-medium tabular-nums">Đóng ${formatScheduleShort(a.closeAt)}</span>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+                <div class="hover-actions flex items-center gap-1 shrink-0 pt-0.5">
+                  <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
+                  <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
                 </div>
               </div>`;
             return `
@@ -2238,20 +2507,219 @@ function submitBulkPushTable() {
   renderTeacher();
   showToast('Đã giao thành công ' + count + ' mục!');
 }
+function sortWeeksSmart(weeksArr) {
+  const now = new Date();
+  const curY = now.getFullYear();
+  const todayMs = new Date(curY, now.getMonth(), now.getDate()).getTime();
+  const parseW = (w) => {
+    const m = String(w || '').match(/(\d{1,2})\/(\d{1,2})\s*[–\-]\s*(\d{1,2})\/(\d{1,2})/);
+    if (!m) {
+      const isCur = /đang diễn ra/i.test(String(w || ''));
+      return { isCur, startMs: isCur ? todayMs : -Infinity };
+    }
+    const d1 = Number(m[1]), m1 = Number(m[2]) - 1;
+    const d2 = Number(m[3]), m2 = Number(m[4]) - 1;
+    let y1 = curY, y2 = curY;
+    if (m2 < m1) y2 = curY + 1;
+    const startMs = new Date(y1, m1, d1).getTime();
+    const endMs = new Date(y2, m2, d2, 23, 59, 59).getTime();
+    const isCur = todayMs >= startMs && todayMs <= endMs;
+    return { isCur, startMs };
+  };
+  return [...weeksArr].sort((a, b) => {
+    const pa = parseW(a);
+    const pb = parseW(b);
+    if (pa.isCur !== pb.isCur) return pa.isCur ? -1 : 1;
+    if (pa.startMs !== pb.startMs) return pb.startMs - pa.startMs;
+    return String(b).localeCompare(String(a));
+  });
+}
+
+function addLibraryRow(n) {
+  if (!Array.isArray(state.libDraftRows)) state.libDraftRows = [];
+  const tp = state.libTab || 'Trắc nghiệm';
+  const lvId = (state.libLevelFilter && state.libLevelFilter !== 'ALL') ? state.libLevelFilter : (LEVELS[0]?.id || '');
+  const cIds = (state.libClassFilter && state.libClassFilter !== 'ALL')
+    ? [state.libClassFilter]
+    : CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  const newRows = [];
+  for (let i = 0; i < n; i++) {
+    const nr = makeBlankBulkRow('', WEEKS_LIST[0] || 'Tuần 1');
+    nr.id = 'new_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5);
+    nr.type = tp;
+    nr.levelId = lvId;
+    nr.classIds = [...cIds];
+    newRows.push(nr);
+  }
+  state.libDraftRows.unshift(...newRows);
+  renderTeacher();
+}
+
+function onLibMultiWordPick(input) {
+  const files = Array.from(input?.files || []);
+  if (files.length === 0) return;
+  if (!Array.isArray(state.libDraftRows)) state.libDraftRows = [];
+  const tp = state.libTab || 'Trắc nghiệm';
+  const fbLv = (state.libLevelFilter && state.libLevelFilter !== 'ALL') ? state.libLevelFilter : (LEVELS[0]?.id || '');
+  const fbCls = (state.libClassFilter && state.libClassFilter !== 'ALL')
+    ? [state.libClassFilter]
+    : CLASSES.filter(c => c.levelId === fbLv).map(c => c.id);
+  const newRows = files.map((f, i) => {
+    const parsed = parseBulkDocxFilename(f.name, fbLv, fbCls);
+    const nr = makeBlankBulkRow('', WEEKS_LIST[0] || 'Tuần 1');
+    nr.id = 'new_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5);
+    nr.type = tp;
+    nr.title = parsed.title;
+    nr.openAt = parsed.openAt;
+    nr.closeAt = parsed.closeAt;
+    nr.levelId = parsed.levelId;
+    nr.classIds = parsed.classIds;
+    nr.wordFileName = f.name;
+    nr._wordFileObj = f;
+    return nr;
+  });
+  state.libDraftRows.unshift(...newRows);
+  renderTeacher();
+  showToast(`Đã nạp ${files.length} file Word lên đầu bảng!`);
+}
+
+function _getLibEditTarget(rk, isNew, isVg) {
+  if (isNew) return (state.libDraftRows || []).find(x => x.id === rk);
+  const rawId = rk.replace(/^(vg_|as_)/, '');
+  if (!state.libEdits) state.libEdits = {};
+  if (!state.libEdits[rawId]) state.libEdits[rawId] = { _isVg: !!isVg, _rawId: rawId };
+  return state.libEdits[rawId];
+}
+
+function updateLibRowField(rk, isNew, isVg, field, val) {
+  const t = _getLibEditTarget(rk, isNew, isVg);
+  if (!t) return;
+  t[field] = val;
+  if (isVg && field === 'direction') t.vgDir = val;
+  if (isVg && field === 'mode') t.vgMode = val;
+  if (isVg && field === 'resetWrong') t.vgReset = val;
+  if (isVg && field === 'timeLimitType') t.vgTimeType = val;
+}
+
+function changeLibRowLevel(rk, isNew, isVg, lvId) {
+  const t = _getLibEditTarget(rk, isNew, isVg);
+  if (!t) return;
+  t.levelId = lvId;
+  t.classIds = CLASSES.filter(c => c.levelId === lvId).map(c => c.id);
+  renderTeacher();
+}
+
+function toggleLibRowClass(rk, isNew, isVg, cid, checked) {
+  const t = _getLibEditTarget(rk, isNew, isVg);
+  if (!t) return;
+  if (!Array.isArray(t.classIds)) {
+    const rawId = rk.replace(/^(vg_|as_)/, '');
+    const orig = isVg ? VOCAB_GAMES.find(g => g.id === rawId) : ASSIGNMENTS.find(a => String(a.id) === rawId);
+    t.classIds = isVg ? (orig?.classId ? [orig.classId] : []) : [...(orig?.classIds || [])];
+  }
+  if (checked && !t.classIds.includes(cid)) t.classIds.push(cid);
+  if (!checked) t.classIds = t.classIds.filter(x => x !== cid);
+  renderTeacher();
+}
+
+function onLibFilePick(rk, isNew, kind, input) {
+  const f = input?.files?.[0];
+  const t = _getLibEditTarget(rk, isNew, (state.libTab === 'Đấu trường Từ vựng'));
+  if (!f || !t) return;
+  if (kind === 'word') {
+    const parsed = parseBulkDocxFilename(f.name, t.levelId, t.classIds);
+    t.wordFileName = f.name;
+    t._wordFileObj = f;
+    if (!t.title) t.title = parsed.title;
+    if (!t.openAt && parsed.openAt) t.openAt = parsed.openAt;
+    if (!t.closeAt && parsed.closeAt) t.closeAt = parsed.closeAt;
+    if (parsed.levelId && parsed.classIds.length) { t.levelId = parsed.levelId; t.classIds = parsed.classIds; }
+    renderTeacher();
+  } else if (kind === 'audio') {
+    t.audioFileName = f.name;
+    t._audioFileObj = f;
+    if (!t.title) t.title = f.name.replace(/\.[^.]+$/, '');
+    renderTeacher();
+  } else if (kind === 'excel') {
+    t.excelFileName = f.name;
+    if (typeof XLSX === 'undefined') { renderTeacher(); return; }
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const sheets = [];
+        wb.SheetNames.forEach(sName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1, defval: '' });
+          const words = parseVocabTableRows(rows);
+          if (words.length >= 4) {
+            const dt = parseSheetDate(sName);
+            sheets.push({ title: sName, words, openAt: dt.openAt, closeAt: dt.closeAt });
+          }
+        });
+        if (sheets.length >= 1) {
+          t.title = t.title || sheets[0].title;
+          t.vgWords = sheets[0].words;
+          t.words = sheets[0].words;
+          if (sheets[0].openAt) t.openAt = sheets[0].openAt;
+          if (sheets[0].closeAt) t.closeAt = sheets[0].closeAt;
+        }
+        renderTeacher();
+      } catch (err) { showToast('Lỗi đọc Excel: ' + err.message); }
+    };
+    reader.readAsArrayBuffer(f);
+  }
+}
+
+function toggleAllLibraryRows(checked, keysCsv) {
+  if (!state.libSelectedIds) state.libSelectedIds = {};
+  (keysCsv ? keysCsv.split(',') : []).filter(Boolean).forEach(k => {
+    state.libSelectedIds[k] = checked;
+  });
+  renderTeacher();
+}
+
+function duplicateLibRow(rk, isNew, isVg) {
+  if (!Array.isArray(state.libDraftRows)) state.libDraftRows = [];
+  const rawId = rk.replace(/^(vg_|as_)/, '');
+  const src = isNew
+    ? state.libDraftRows.find(x => x.id === rk)
+    : (isVg ? VOCAB_GAMES.find(g => g.id === rawId) : ASSIGNMENTS.find(a => String(a.id) === rawId));
+  if (!src) return;
+  const nr = makeBlankBulkRow('', src.week || WEEKS_LIST[0] || 'Tuần 1');
+  nr.id = 'new_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+  nr.type = state.libTab || src.type || 'Trắc nghiệm';
+  nr.title = (src.title || '') + ' (Bản sao)';
+  nr.openAt = (src.openAt || '').slice(0, 10);
+  nr.closeAt = (src.closeAt || '').slice(0, 10);
+  nr.attempts = src.attempts ?? src.maxAttempts ?? 3;
+  nr.timeLimit = src.timeLimit ?? src.duration ?? 0;
+  nr.vgWords = [...(src.words || src.vgWords || [])];
+  const cIds = isVg ? (src.classId ? [src.classId] : []) : [...(src.classIds || [])];
+  nr.classIds = cIds;
+  nr.levelId = CLASSES.find(c => cIds.includes(c.id))?.levelId || src.levelId || '';
+  state.libDraftRows.unshift(nr);
+  renderTeacher();
+}
+
 function openSingleClassPushModal(clsId, weekName) {
-  state.bulkReturnPage = state.page;
-  state.bulkPresetClsId = clsId;
-  state.bulkPushType = 'Trắc nghiệm';
-  initBulkPushRows(clsId, weekName);
-  state.page = 'bulk_push';
+  const cls = CLASSES.find(c => c.id === clsId);
+  state.page = 'overview';
+  state.topTab = 'library';
+  state.libLevelFilter = cls ? cls.levelId : 'ALL';
+  state.libClassFilter = clsId || 'ALL';
+  state.libStatusFilter = 'ALL';
+  state.libSearch = '';
+  if (!state.libTab) state.libTab = 'Trắc nghiệm';
   renderTeacher();
 }
 function openMultiPushModal() {
-  state.bulkReturnPage = state.page;
-  state.bulkPresetClsId = '';
-  state.bulkPushType = 'Trắc nghiệm';
-  initBulkPushRows('', WEEKS_LIST[0] || '');
-  state.page = 'bulk_push';
+  state.page = 'overview';
+  state.topTab = 'library';
+  state.libLevelFilter = 'ALL';
+  state.libClassFilter = 'ALL';
+  state.libStatusFilter = 'ALL';
+  state.libSearch = '';
+  if (!state.libTab) state.libTab = 'Trắc nghiệm';
   renderTeacher();
 }
 function submitSmartPush(ids) {
@@ -2784,7 +3252,7 @@ function renderStudent() {
 
       root.innerHTML = `
         ${(() => {
-          const openGames = VOCAB_GAMES.filter(vg => vg.status === 'open' && isItemOpened(vg) && !isItemClosed(vg) && (!state.stuClassId || vg.classId === state.stuClassId));
+          const openGames = VOCAB_GAMES.filter(vg => vg.published !== false && vg.status === 'open' && isItemOpened(vg) && !isItemClosed(vg) && (!state.stuClassId || vg.classId === state.stuClassId));
           if (openGames.length === 0) return '';
           return `
             <div class="mb-5 space-y-2.5">
@@ -2819,9 +3287,9 @@ function renderStudent() {
               if (WEEKS_LIST[0]) state.stuExpandedWeeks[WEEKS_LIST[0]] = true;
             }
             if (!state.stuExpandedSessions) state.stuExpandedSessions = {};
-            const allStuWeeks = [...new Set([...WEEKS_LIST, ...ASSIGNMENTS.filter(a => isItemOpened(a)).map(a => a.week).filter(Boolean)])];
+            const allStuWeeks = [...new Set([...WEEKS_LIST, ...ASSIGNMENTS.filter(a => a.published !== false && isItemOpened(a)).map(a => a.week).filter(Boolean)])];
             return allStuWeeks.map((w, wIdx) => {
-              const wItems = ASSIGNMENTS.filter(a => a.week === w && isItemOpened(a));
+              const wItems = ASSIGNMENTS.filter(a => a.week === w && a.published !== false && isItemOpened(a));
               if (wItems.length === 0) return '';
               const wOpen = !!state.stuExpandedWeeks[w];
               const dqaList = wItems.filter(a => isDictQaFn(a));
@@ -4163,6 +4631,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796196944"></script>
+<script type="module" src="./app-backend.js?v=1796198714"></script>
 </body>
 </html>

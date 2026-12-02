@@ -753,6 +753,301 @@ window.submitBulkPushTable = async function () {
   }
 };
 
+window.saveLibraryTable = async function (actionMode) {
+  const isPublish = actionMode === 'publish';
+  const draftRows = (window.state.libDraftRows || []).filter(r =>
+    r.title || r.wordFileName || r.audioFileName || r._wordFileObj || r._audioFileObj || (r.vgWords && r.vgWords.length >= 4) || (r.words && r.words.length >= 4)
+  );
+  const editEntries = Object.entries(window.state.libEdits || {});
+
+  if (draftRows.length === 0 && editEntries.length === 0) {
+    if (isPublish) {
+      const draftExisting = [
+        ...window.ASSIGNMENTS.filter(a => a.published === false).map(a => ({ _isVg: false, _rawId: String(a.id) })),
+        ...window.VOCAB_GAMES.filter(g => g.published === false).map(g => ({ _isVg: true, _rawId: String(g.id) }))
+      ];
+      if (draftExisting.length === 0) {
+        window.showToast('Không có thay đổi hoặc bản nháp nào cần lưu!');
+        return;
+      }
+      if (!confirm(`Xác nhận Lưu & Giao ${draftExisting.length} bài nháp cho học viên?`)) return;
+      try {
+        window.showToast('Đang xuất bản các bài nháp...');
+        for (const item of draftExisting) {
+          if (item._isVg) {
+            const g = window.VOCAB_GAMES.find(x => String(x.id) === item._rawId);
+            if (g) { g.published = true; await saveVocabGame({ ...g, published: true }); }
+          } else {
+            const a = window.ASSIGNMENTS.find(x => String(x.id) === item._rawId);
+            if (a) { a.published = true; await updateAssignment(a.id, { published: true }); }
+          }
+        }
+        recomputeDerivedStats();
+        window.renderTeacher();
+        window.showToast(`Đã giao ${draftExisting.length} bài cho học viên!`);
+      } catch (err) {
+        window.showToast('Lỗi xuất bản: ' + (err.message || err));
+      }
+      return;
+    }
+    window.showToast('Chưa có thay đổi nào để lưu!');
+    return;
+  }
+
+  if (isPublish && !confirm(`Xác nhận Lưu & Giao (${draftRows.length} bài mới, ${editEntries.length} bài đã sửa) cho học viên?`)) {
+    return;
+  }
+
+  window.showToast(isPublish ? 'Đang lưu & giao bài lên Firebase...' : 'Đang lưu nháp lên Firebase...');
+  try {
+    const baseTs = Date.now();
+    let savedCount = 0;
+
+    for (let i = 0; i < draftRows.length; i++) {
+      const r = draftRows[i];
+      const tp = r.type || window.state.libTab || 'Trắc nghiệm';
+      const ids = r.classIds && r.classIds.length ? r.classIds : (window.CLASSES[0] ? [window.CLASSES[0].id] : []);
+      const normOpenAt = r.openAt ? (/^\d{4}-\d{2}-\d{2}$/.test(r.openAt) ? `${r.openAt}T00:00` : r.openAt) : '';
+      const normCloseAt = r.closeAt ? (/^\d{4}-\d{2}-\d{2}$/.test(r.closeAt) ? `${r.closeAt}T23:59` : r.closeAt) : '';
+
+      if (tp === 'Đấu trường Từ vựng') {
+        const words = r.words || r.vgWords || [];
+        if (words.length < 4) continue;
+        for (let cIdx = 0; cIdx < ids.length; cIdx++) {
+          const vgObj = {
+            id: `vg_${baseTs}_${i}_${cIdx}`,
+            classId: ids[cIdx],
+            title: r.title || 'Bộ từ mới',
+            direction: r.direction || r.vgDir || 'en_vi',
+            mode: r.mode || r.vgMode || 'live',
+            resetWrong: Number(r.resetWrong ?? r.vgReset ?? 1),
+            timeLimitType: r.timeLimitType || r.vgTimeType || 'none',
+            timeLimitVal: Number(r.timeLimitVal ?? r.vgTimeVal ?? 10),
+            openAt: normOpenAt,
+            closeAt: normCloseAt,
+            musicUrl: window.APP_SETTINGS?.vocabMusicUrl || '',
+            status: 'open',
+            published: isPublish,
+            words
+          };
+          await saveVocabGame(vgObj);
+          if (!window.VOCAB_GAMES.some(x => x.id === vgObj.id)) window.VOCAB_GAMES.unshift(vgObj);
+          savedCount++;
+        }
+      } else {
+        let contentText = '';
+        let questions = [];
+        let lines = [];
+        let transcriptText = '';
+        let speakingQuestions = [];
+
+        if (r._wordFileObj) {
+          const parsed = await extractDocxText(r._wordFileObj);
+          contentText = parsed.contentText || '';
+          if (tp === 'Trắc nghiệm' && contentText && typeof window.parseWordWorksheet === 'function') {
+            questions = window.parseWordWorksheet(contentText);
+          } else if (tp === 'Nghe & Shadowing' && contentText) {
+            lines = parseShadowingLines(contentText);
+          } else if (tp === 'Nghe chép & Trả lời' && contentText) {
+            const sp = splitDictQaDocxText(contentText);
+            transcriptText = sp.transcriptText;
+            speakingQuestions = sp.speakingQuestions;
+          }
+        }
+
+        let audioUrl = '';
+        if (r._audioFileObj) {
+          audioUrl = await uploadAudioToCloudinary(r._audioFileObj, r._audioFileObj.name);
+        }
+
+        const attemptsNum = (r.attempts === 0 || r.attempts === '0') ? 0 : (Number(r.attempts) || 3);
+        const autoWeek = (normOpenAt && typeof window.getWeekFromDate === 'function') ? window.getWeekFromDate(normOpenAt) : '';
+        const resolvedWeek = autoWeek || r.week || window.WEEKS_LIST[0] || '';
+        const dueLbl = normCloseAt ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(normCloseAt) : normCloseAt) : 'Không giới hạn';
+
+        const newAssign = {
+          id: String(baseTs + i),
+          week: resolvedWeek,
+          session: r.session || 'Buổi 1',
+          sessionName: r.session || 'Buổi 1',
+          classIds: ids,
+          type: tp,
+          title: r.title || 'Bài tập mới',
+          wordFile: r.wordFileName || (r._wordFileObj ? r._wordFileObj.name : ''),
+          contentText,
+          questions,
+          lines,
+          audioFile: audioUrl || r.audioFileName || '',
+          audioDataUrl: audioUrl,
+          audioUrl,
+          transcriptText,
+          speakingQuestions,
+          qaCount: speakingQuestions.length || 3,
+          openAt: normOpenAt,
+          closeAt: normCloseAt,
+          attempts: attemptsNum,
+          maxAttempts: attemptsNum,
+          timeLimit: Number(r.timeLimit || 0),
+          duration: Number(r.timeLimit || 0),
+          due: dueLbl,
+          done: '0 HS',
+          open: true,
+          published: isPublish
+        };
+        await createAssignment(newAssign);
+        if (!window.ASSIGNMENTS.some(a => String(a.id) === newAssign.id)) window.ASSIGNMENTS.unshift(newAssign);
+        savedCount++;
+      }
+    }
+
+    for (const [rawId, ed] of editEntries) {
+      const normOpenAt = ed.openAt !== undefined ? (ed.openAt ? (/^\d{4}-\d{2}-\d{2}$/.test(ed.openAt) ? `${ed.openAt}T00:00` : ed.openAt) : '') : undefined;
+      const normCloseAt = ed.closeAt !== undefined ? (ed.closeAt ? (/^\d{4}-\d{2}-\d{2}$/.test(ed.closeAt) ? `${ed.closeAt}T23:59` : ed.closeAt) : '') : undefined;
+
+      if (ed._isVg) {
+        const g = window.VOCAB_GAMES.find(x => String(x.id) === String(rawId));
+        if (!g) continue;
+        const patch = {
+          title: ed.title !== undefined ? ed.title : g.title,
+          direction: ed.direction || ed.vgDir || g.direction,
+          mode: ed.mode || ed.vgMode || g.mode,
+          resetWrong: ed.resetWrong !== undefined ? Number(ed.resetWrong) : g.resetWrong,
+          timeLimitType: ed.timeLimitType || ed.vgTimeType || g.timeLimitType,
+          openAt: normOpenAt !== undefined ? normOpenAt : (g.openAt || ''),
+          closeAt: normCloseAt !== undefined ? normCloseAt : (g.closeAt || ''),
+          words: ed.words || ed.vgWords || g.words || [],
+          classId: Array.isArray(ed.classIds) && ed.classIds.length ? ed.classIds[0] : g.classId,
+          published: isPublish ? true : (g.published ?? false)
+        };
+        await saveVocabGame({ ...g, ...patch });
+        Object.assign(g, patch);
+        savedCount++;
+      } else {
+        const a = window.ASSIGNMENTS.find(x => String(x.id) === String(rawId));
+        if (!a) continue;
+        const patch = {};
+        if (ed.title !== undefined) patch.title = ed.title;
+        if (normOpenAt !== undefined) {
+          patch.openAt = normOpenAt;
+          if (normOpenAt && typeof window.getWeekFromDate === 'function') patch.week = window.getWeekFromDate(normOpenAt);
+        }
+        if (normCloseAt !== undefined) {
+          patch.closeAt = normCloseAt;
+          patch.due = normCloseAt ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(normCloseAt) : normCloseAt) : 'Không giới hạn';
+        }
+        if (ed.attempts !== undefined) {
+          const att = (ed.attempts === 0 || ed.attempts === '0') ? 0 : Number(ed.attempts);
+          patch.attempts = att;
+          patch.maxAttempts = att;
+        }
+        if (ed.timeLimit !== undefined) {
+          patch.timeLimit = Number(ed.timeLimit) || 0;
+          patch.duration = patch.timeLimit;
+        }
+        if (Array.isArray(ed.classIds)) patch.classIds = ed.classIds;
+        if (ed._wordFileObj) {
+          const parsed = await extractDocxText(ed._wordFileObj);
+          patch.wordFile = parsed.name;
+          patch.contentText = parsed.contentText || '';
+          const tp = a.type || 'Trắc nghiệm';
+          if (tp === 'Trắc nghiệm' && patch.contentText && typeof window.parseWordWorksheet === 'function') {
+            patch.questions = window.parseWordWorksheet(patch.contentText);
+          } else if (tp === 'Nghe & Shadowing' && patch.contentText) {
+            patch.lines = parseShadowingLines(patch.contentText);
+          } else if ((tp === 'Nghe chép & Trả lời' || tp === 'dictation_qa') && patch.contentText) {
+            const sp = splitDictQaDocxText(patch.contentText);
+            patch.transcriptText = sp.transcriptText;
+            patch.speakingQuestions = sp.speakingQuestions;
+            patch.qaCount = sp.speakingQuestions.length || 3;
+          }
+        }
+        if (ed._audioFileObj) {
+          const audioUrl = await uploadAudioToCloudinary(ed._audioFileObj, ed._audioFileObj.name);
+          patch.audioFile = audioUrl;
+          patch.audioDataUrl = audioUrl;
+          patch.audioUrl = audioUrl;
+        }
+        if (isPublish) patch.published = true;
+        await updateAssignment(a.id, patch);
+        Object.assign(a, patch);
+        savedCount++;
+      }
+    }
+
+    const savedDraftIds = new Set(draftRows.map(r => r.id));
+    window.state.libDraftRows = (window.state.libDraftRows || []).filter(r => !savedDraftIds.has(r.id));
+    window.state.libEdits = {};
+    recomputeDerivedStats();
+    window.renderTeacher();
+    window.showToast(isPublish ? `Đã Lưu & Giao ${savedCount} bài thành công!` : `Đã lưu nháp ${savedCount} bài!`);
+  } catch (err) {
+    console.error('saveLibraryTable error:', err);
+    window.showToast('Lỗi lưu bảng: ' + (err.message || err.code || err));
+  }
+};
+
+window.deleteSingleLibraryRow = async function (rk, isNew, isVg) {
+  if (!confirm('Xóa bài tập này?')) return;
+  try {
+    if (isNew) {
+      window.state.libDraftRows = (window.state.libDraftRows || []).filter(r => r.id !== rk);
+    } else {
+      const rawId = rk.replace(/^(vg_|as_)/, '');
+      if (isVg) {
+        await deleteVocabGameDoc(rawId);
+        const idx = window.VOCAB_GAMES.findIndex(g => String(g.id) === rawId);
+        if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
+      } else {
+        await deleteAssignmentDoc(rawId);
+        await deleteSubmissionsByAssignment(rawId);
+        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
+        if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+      }
+      if (window.state.libEdits) delete window.state.libEdits[rawId];
+    }
+    if (window.state.libSelectedIds) delete window.state.libSelectedIds[rk];
+    recomputeDerivedStats();
+    window.renderTeacher();
+    window.showToast('Đã xóa!');
+  } catch (err) {
+    window.showToast('Lỗi xóa: ' + (err.message || err));
+  }
+};
+
+window.deleteSelectedLibraryRows = async function () {
+  const keys = Object.entries(window.state.libSelectedIds || {}).filter(([, v]) => v).map(([k]) => k);
+  if (keys.length === 0) { window.showToast('Chưa tick chọn dòng nào!'); return; }
+  if (!confirm(`Xác nhận xóa ${keys.length} bài tập đã chọn?`)) return;
+
+  window.showToast(`Đang xóa ${keys.length} mục...`);
+  try {
+    for (const rk of keys) {
+      if (rk.startsWith('new_')) {
+        window.state.libDraftRows = (window.state.libDraftRows || []).filter(r => r.id !== rk);
+      } else if (rk.startsWith('vg_')) {
+        const rawId = rk.slice(3);
+        await deleteVocabGameDoc(rawId);
+        const idx = window.VOCAB_GAMES.findIndex(g => String(g.id) === rawId);
+        if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
+        if (window.state.libEdits) delete window.state.libEdits[rawId];
+      } else if (rk.startsWith('as_')) {
+        const rawId = rk.slice(3);
+        await deleteAssignmentDoc(rawId);
+        await deleteSubmissionsByAssignment(rawId);
+        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
+        if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+        if (window.state.libEdits) delete window.state.libEdits[rawId];
+      }
+      delete window.state.libSelectedIds[rk];
+    }
+    recomputeDerivedStats();
+    window.renderTeacher();
+    window.showToast(`Đã xóa ${keys.length} mục!`);
+  } catch (err) {
+    window.showToast('Lỗi xóa hàng loạt: ' + (err.message || err));
+  }
+};
+
 window.submitSmartPush = async function (ids) {
   if (!ids || !ids.length) { window.showToast('Chọn ít nhất 1 lớp!'); return; }
   const isVocabMode = document.getElementById('pushTabVocab')?.classList.contains('active') || window._pushMode === 'Đấu trường Từ vựng';
