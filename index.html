@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796143637" />
+  <link rel="manifest" href="./manifest.json?v=1796192916" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1342,6 +1342,7 @@ function renderTeacher() {
             `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            ${!isVg ? `<label class="cursor-pointer px-3.5 py-2 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-xs font-semibold text-[#0071E3] inline-flex items-center gap-1 transition"><input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkMultiWordPick(this)" /><span>⚡ Chọn nhiều file Word</span></label>` : ''}
             <button type="button" onclick="addBulkPushRow(1)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 1 hàng</button>
             <button type="button" onclick="addBulkPushRow(5)" class="px-3.5 py-2 rounded-full bg-white border border-black/[0.08] hover:bg-[#F2F2F7] text-xs font-semibold text-[#1D1D1F]">+ Thêm 5 hàng</button>
             <button type="button" onclick="copyRow1ScopeToAll()" class="px-3.5 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#0071E3]">Đồng bộ Level/Lớp hàng 1</button>
@@ -1360,7 +1361,7 @@ function renderTeacher() {
                   <th class="px-2 py-3 w-36">Ngày đóng</th>
                   ${isQ ? '<th class="px-2 py-3">File Word (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th><th class="px-2 py-3 w-24">Thời gian</th>' : ''}
                   ${isSh ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">Transcript (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th>' : ''}
-                  ${isDq ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">Full Sub (.docx)</th><th class="px-2 py-3">Câu hỏi (.docx)</th>' : ''}
+                  ${isDq ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">File Word (.docx)</th>' : ''}
                   ${isVg ? '<th class="px-2 py-3">File Excel (.xlsx)</th><th class="px-2 py-3">Chiều &amp; Chế độ</th><th class="px-2 py-3 w-20">Sai về 0</th><th class="px-2 py-3 w-28">Giới hạn giờ</th>' : ''}
                   <th class="px-2 py-3 w-24">Level</th>
                   <th class="px-2 py-3">Lớp áp dụng</th>
@@ -1385,24 +1386,15 @@ function renderTeacher() {
                       ${isQ ? `
                         <td class="px-3 py-2.5">
                           <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-xs font-medium truncate text-center">
-                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
                             <span>${r.wordFileName || '+ Chọn .docx'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
-                            <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
-                            <option value="1" ${r.attempts===1?'selected':''}>1 lượt</option>
-                            <option value="99" ${r.attempts===99?'selected':''}>Tự do</option>
-                          </select>
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].timeLimit=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
-                            <option value="0" ${r.timeLimit===0?'selected':''}>Tự do</option>
-                            <option value="15" ${r.timeLimit===15?'selected':''}>15 phút</option>
-                            <option value="30" ${r.timeLimit===30?'selected':''}>30 phút</option>
-                            <option value="45" ${r.timeLimit===45?'selected':''}>45 phút</option>
-                          </select>
+                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="state.bulkRows[${idx}].timeLimit=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
                       ` : ''}
                       ${isSh ? `
@@ -1414,15 +1406,12 @@ function renderTeacher() {
                         </td>
                         <td class="px-3 py-2.5">
                           <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
-                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
                             <span>${r.wordFileName || '+ Transcript'}</span>
                           </label>
                         </td>
                         <td class="px-3 py-2.5">
-                          <select onchange="state.bulkRows[${idx}].attempts=Number(this.value)" class="w-full min-w-[105px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-medium">
-                            <option value="3" ${r.attempts===3?'selected':''}>3 lượt</option>
-                            <option value="99" ${r.attempts===99?'selected':''}>Tự do</option>
-                          </select>
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
                       ` : ''}
                       ${isDq ? `
@@ -1434,14 +1423,8 @@ function renderTeacher() {
                         </td>
                         <td class="px-3 py-2.5">
                           <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
-                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
-                            <span>${r.wordFileName || '+ Full Sub'}</span>
-                          </label>
-                        </td>
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
-                            <input type="file" accept=".docx,.txt" class="hidden" onchange="onBulkFilePick(${idx}, 'qs', this)" />
-                            <span>${r.qsFileName || '+ Câu hỏi'}</span>
+                            <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
+                            <span>${r.wordFileName || '+ Chọn .docx'}</span>
                           </label>
                         </td>
                       ` : ''}
@@ -2044,11 +2027,126 @@ function copyRow1ScopeToAll() {
   renderTeacher();
   showToast('Đã áp dụng Level & Lớp của hàng 1 cho tất cả!');
 }
+function parseBulkDocxFilename(filename, fallbackLevelId, fallbackClassIds) {
+  let base = String(filename || '').replace(/\.[^.]+$/, '').trim();
+  const curYear = new Date().getFullYear();
+  let openAt = '';
+  let closeAt = '';
+
+  const dateMatches = [...base.matchAll(/\b(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{2,4}))?\b/g)];
+  if (dateMatches.length >= 1) {
+    const m1 = dateMatches[0];
+    const dd = String(m1[1]).padStart(2, '0');
+    const mm = String(m1[2]).padStart(2, '0');
+    const yyyy = m1[3] ? (m1[3].length === 2 ? '20' + m1[3] : m1[3]) : String(curYear);
+    openAt = `${yyyy}-${mm}-${dd}T00:00`;
+    base = base.replace(m1[0], ' ');
+  }
+  if (dateMatches.length >= 2) {
+    const m2 = dateMatches[1];
+    const dd = String(m2[1]).padStart(2, '0');
+    const mm = String(m2[2]).padStart(2, '0');
+    const yyyy = m2[3] ? (m2[3].length === 2 ? '20' + m2[3] : m2[3]) : String(curYear);
+    closeAt = `${yyyy}-${mm}-${dd}T23:59`;
+    base = base.replace(m2[0], ' ');
+  }
+
+  let levelId = fallbackLevelId || '';
+  let classIds = Array.isArray(fallbackClassIds) ? [...fallbackClassIds] : [];
+  let matchedScope = false;
+
+  const escRx = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const sortedClasses = [...(CLASSES || [])].sort((a, b) => (b.name || '').length - (a.name || '').length);
+  for (const c of sortedClasses) {
+    const candidates = [c.name, c.id].filter(Boolean);
+    for (const cand of candidates) {
+      const rx = new RegExp(`(?:^|[\\s_\\-\\[\\(])${escRx(cand)}(?=$|[\\s_\\-\\]\\)])`, 'i');
+      if (rx.test(base)) {
+        levelId = c.levelId || levelId;
+        classIds = [c.id];
+        base = base.replace(rx, ' ');
+        matchedScope = true;
+        break;
+      }
+    }
+    if (matchedScope) break;
+  }
+
+  if (!matchedScope) {
+    const sortedLevels = [...(LEVELS || [])].sort((a, b) => (b.name || '').length - (a.name || '').length);
+    for (const lv of sortedLevels) {
+      const candidates = [lv.id, lv.name].filter(Boolean);
+      for (const cand of candidates) {
+        const rx = new RegExp(`(?:^|[\\s_\\-\\[\\(])${escRx(cand)}(?=$|[\\s_\\-\\]\\)])`, 'i');
+        if (rx.test(base)) {
+          levelId = lv.id;
+          classIds = (CLASSES || []).filter(c => c.levelId === lv.id).map(c => c.id);
+          base = base.replace(rx, ' ');
+          matchedScope = true;
+          break;
+        }
+      }
+      if (matchedScope) break;
+    }
+  }
+
+  const cleanTitle = base.replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim() || String(filename || '').replace(/\.[^.]+$/, '').trim();
+  return { title: cleanTitle, openAt, closeAt, levelId, classIds };
+}
+
+function onBulkMultiWordPick(input, startIdx) {
+  const files = Array.from(input?.files || []);
+  if (files.length === 0) return;
+  const baseRow = (typeof startIdx === 'number' && state.bulkRows[startIdx])
+    ? state.bulkRows[startIdx]
+    : ((state.bulkRows && state.bulkRows[0]) || makeBlankBulkRow(''));
+
+  const newRows = files.map(f => {
+    const parsed = parseBulkDocxFilename(f.name, baseRow.levelId, baseRow.classIds);
+    const nr = makeBlankBulkRow('', baseRow.week);
+    nr.title = parsed.title;
+    nr.openAt = parsed.openAt;
+    nr.closeAt = parsed.closeAt;
+    nr.levelId = parsed.levelId;
+    nr.classIds = parsed.classIds;
+    nr.wordFileName = f.name;
+    nr._wordFileObj = f;
+    return nr;
+  });
+
+  if (typeof startIdx === 'number') {
+    state.bulkRows.splice(startIdx, 1, ...newRows);
+  } else {
+    const allBlank = (state.bulkRows || []).every(r => !r.title && !r.wordFileName && !r.audioFileName && !r._wordFileObj && !r._audioFileObj);
+    if (allBlank) state.bulkRows = newRows;
+    else state.bulkRows.push(...newRows);
+  }
+  renderTeacher();
+  showToast(`Đã nạp ${files.length} file Word vào bảng!`);
+}
+
 function onBulkFilePick(idx, kind, input) {
-  const f = input?.files?.[0];
+  const files = Array.from(input?.files || []);
+  if (kind === 'word' && files.length > 1) {
+    onBulkMultiWordPick(input, idx);
+    return;
+  }
+  const f = files[0];
   const r = state.bulkRows[idx];
   if (!f || !r) return;
-  if (kind === 'word') { r.wordFileName = f.name; r._wordFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
+  if (kind === 'word') {
+    const parsed = parseBulkDocxFilename(f.name, r.levelId, r.classIds);
+    r.wordFileName = f.name;
+    r._wordFileObj = f;
+    if (!r.title) r.title = parsed.title;
+    if (!r.openAt && parsed.openAt) r.openAt = parsed.openAt;
+    if (!r.closeAt && parsed.closeAt) r.closeAt = parsed.closeAt;
+    if (parsed.levelId && parsed.classIds.length) {
+      r.levelId = parsed.levelId;
+      r.classIds = parsed.classIds;
+    }
+    renderTeacher();
+  }
   else if (kind === 'audio') { r.audioFileName = f.name; r._audioFileObj = f; if (!r.title) r.title = f.name.replace(/\.[^.]+$/, ''); renderTeacher(); }
   else if (kind === 'qs') { r.qsFileName = f.name; r._qsFileObj = f; renderTeacher(); }
   else if (kind === 'excel') {
@@ -4066,6 +4164,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796143637"></script>
+<script type="module" src="./app-backend.js?v=1796192916"></script>
 </body>
 </html>

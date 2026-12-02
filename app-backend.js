@@ -597,6 +597,32 @@ window.onPushFilePick = async function (inputEl, badgeId, titleInputId) {
   }
 };
 
+function splitDictQaDocxText(rawText) {
+  const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return { transcriptText: '', speakingQuestions: [] };
+
+  const qMarkerRx = /^\s*(?:\[(?:CAU\s*HOI|CÂU\s*HỎI|QUESTIONS?)\]|(?:CÂU\s*HỎI|CAU\s*HOI|QUESTIONS?)\s*:)\s*/im;
+  const subHeaderRx = /^\s*(?:\[SUB\]|SUB:|TRANSCRIPT:|BÀI NGHE:|NOI DUNG:|NỘI DUNG:)\s*/i;
+
+  const match = text.match(qMarkerRx);
+  if (!match) {
+    return {
+      transcriptText: text.replace(subHeaderRx, '').trim(),
+      speakingQuestions: []
+    };
+  }
+
+  const splitIdx = match.index;
+  const subPart = text.slice(0, splitIdx).replace(subHeaderRx, '').trim();
+  const qPart = text.slice(splitIdx + match[0].length).trim();
+  const speakingQuestions = qPart
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  return { transcriptText: subPart, speakingQuestions };
+}
+
 window.submitBulkPushTable = async function () {
   const bpType = window.state.bulkPushType || 'Trắc nghiệm';
   const rows = (window.state.bulkRows || []).filter(r =>
@@ -654,11 +680,13 @@ window.submitBulkPushTable = async function () {
           } else if (bpType === 'Nghe & Shadowing' && contentText) {
             lines = parseShadowingLines(contentText);
           } else if (bpType === 'Nghe chép & Trả lời' && contentText) {
-            transcriptText = contentText;
+            const splitRes = splitDictQaDocxText(contentText);
+            transcriptText = splitRes.transcriptText;
+            speakingQuestions = splitRes.speakingQuestions;
           }
         }
 
-        if (r._qsFileObj) {
+        if (r._qsFileObj && speakingQuestions.length === 0) {
           const qsParsed = await extractDocxText(r._qsFileObj);
           speakingQuestions = (qsParsed.contentText || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
         }
@@ -672,7 +700,7 @@ window.submitBulkPushTable = async function () {
         const dueLbl = r.closeAt
           ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(r.closeAt) : r.closeAt)
           : 'Không giới hạn';
-        const attemptsNum = Number(r.attempts || 3);
+        const attemptsNum = (r.attempts === 0 || r.attempts === '0') ? 0 : (Number(r.attempts) || 3);
         const autoWeek = (r.openAt && typeof window.getWeekFromDate === 'function') ? window.getWeekFromDate(r.openAt) : '';
         const resolvedWeek = autoWeek || r.week || window.WEEKS_LIST[0] || '';
 
