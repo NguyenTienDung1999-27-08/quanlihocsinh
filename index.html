@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796199066" />
+  <link rel="manifest" href="./manifest.json?v=1796200418" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -303,6 +303,9 @@ function getWeekFromDate(iso) {
   const pad = n => String(n).padStart(2, '0');
   return 'Tuần ' + pad(mon.getDate()) + '/' + pad(mon.getMonth() + 1) + ' – ' + pad(sun.getDate()) + '/' + pad(sun.getMonth() + 1);
 }
+function escapeHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 function formatScheduleShort(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -311,6 +314,7 @@ function formatScheduleShort(iso) {
   return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 var VOCAB_GAMES = [];
+var SUBMISSIONS = window.SUBMISSIONS || [];
 var ASSIGNMENTS = [
   { id: 1, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A2'], type: 'Trắc nghiệm', title: 'Bài tập TTSH vs ĐTSH (10 câu)', wordFile: 'BAI-TAP-TTSH-VS-DTSH.docx', audioFile: '', due: '27/11 · 21:00', done: '28/42 HS', open: true },
   { id: 2, week: 'Tuần 5 (Đang diễn ra)', classIds: ['A1', 'A3'], type: 'Nghe & Shadowing', title: 'Listening: Dealing with a Clogged Toilet', wordFile: 'Dap-an-file-nghe.docx', audioFile: 'clogged-toilet.mp3', due: '28/11 · 21:00', done: '25/42 HS', open: true },
@@ -4631,6 +4635,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796199066"></script>
+<script type="module" src="./app-backend.js?v=1796200418"></script>
 </body>
 </html>
