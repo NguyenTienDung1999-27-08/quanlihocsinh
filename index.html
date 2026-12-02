@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796200418" />
+  <link rel="manifest" href="./manifest.json?v=1796203570" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -856,29 +856,29 @@ function renderTeacher() {
           </div>
         </div>
 
-        <div class="apple-card overflow-hidden">
+        <div class="bg-white rounded-lg border border-slate-300 overflow-hidden shadow-sm">
           <div class="overflow-hidden">
             <table class="table-fixed w-full text-left text-xs border-collapse">
-              <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[10.5px] font-semibold uppercase text-[#6E6E73]">
+              <thead class="bg-[#F1F5F9] text-[11px] font-bold uppercase text-[#334155]">
                 <tr>
-                  <th class="px-1.5 py-3 w-8 text-center">
+                  <th class="border border-slate-200 px-2 py-2 w-8 text-center">
                     <input type="checkbox" class="accent-[#0071E3]" ${allChecked?'checked':''} onchange="toggleAllLibraryRows(this.checked, '${allRows.map(r=>r._rowKey).join(',')}')" />
                   </th>
-                  <th class="px-2 py-3">Tên bài</th>
-                  <th class="px-1 py-3 w-28">Ngày mở</th>
-                  <th class="px-1 py-3 w-28">Ngày đóng</th>
-                  ${isQ ? '<th class="px-1 py-3 w-28">File (.docx)</th><th class="px-1 py-3 w-14 text-center">Lượt</th><th class="px-1 py-3 w-14 text-center">Phút</th>' : ''}
-                  ${isSh ? '<th class="px-1 py-3 w-28">Audio (.mp3)</th><th class="px-1 py-3 w-28">Transcript</th><th class="px-1 py-3 w-14 text-center">Lượt</th>' : ''}
-                  ${isDq ? '<th class="px-1 py-3 w-28">Audio (.mp3)</th><th class="px-1 py-3 w-28">File (.docx)</th>' : ''}
-                  ${isVg ? '<th class="px-1 py-3 w-28">Excel (.xlsx)</th><th class="px-1 py-3 w-24">Chế độ</th><th class="px-1 py-3 w-20">Sai0/Giờ</th>' : ''}
-                  <th class="px-1 py-3 w-16">Level</th>
-                  <th class="px-1 py-3 w-28">Lớp</th>
-                  <th class="px-1.5 py-3 w-28">Trạng thái</th>
-                  <th class="px-1.5 py-3 w-20 text-right">Thao tác</th>
+                  <th class="border border-slate-200 px-2 py-2">Tên bài</th>
+                  <th class="border border-slate-200 px-2 py-2 w-28">Ngày mở</th>
+                  <th class="border border-slate-200 px-2 py-2 w-28">Ngày đóng</th>
+                  ${isQ ? '<th class="border border-slate-200 px-2 py-2 w-28">File (.docx)</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Lượt</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Phút</th>' : ''}
+                  ${isSh ? '<th class="border border-slate-200 px-2 py-2 w-28">Audio (.mp3)</th><th class="border border-slate-200 px-2 py-2 w-28">Transcript</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Lượt</th>' : ''}
+                  ${isDq ? '<th class="border border-slate-200 px-2 py-2 w-28">Audio (.mp3)</th><th class="border border-slate-200 px-2 py-2 w-28">File (.docx)</th>' : ''}
+                  ${isVg ? '<th class="border border-slate-200 px-2 py-2 w-28">Excel (.xlsx)</th><th class="border border-slate-200 px-2 py-2 w-24">Chế độ</th><th class="border border-slate-200 px-2 py-2 w-20">Sai0/Giờ</th>' : ''}
+                  <th class="border border-slate-200 px-2 py-2 w-16">Level</th>
+                  <th class="border border-slate-200 px-2 py-2 w-28">Lớp</th>
+                  <th class="border border-slate-200 px-2 py-2 w-24">Trạng thái</th>
+                  <th class="border border-slate-200 px-2 py-2 w-24 text-right whitespace-nowrap">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-black/[0.05]">
-                ${allRows.length === 0 ? `<tr><td colspan="12" class="p-8 text-center text-xs text-[#86868B]">Chưa có bài tập nào phù hợp bộ lọc. Bấm "+ Thêm 1 hàng" hoặc "⚡ Chọn nhiều file Word".</td></tr>` : allRows.map(r => {
+              <tbody>
+                ${allRows.length === 0 ? `<tr><td colspan="12" class="border border-slate-200 p-8 text-center text-xs text-slate-500">Chưa có bài tập nào phù hợp bộ lọc. Bấm "+ Thêm 1 hàng" hoặc "⚡ Chọn nhiều file Word".</td></tr>` : allRows.map(r => {
                   const lvCls = CLASSES.filter(c => c.levelId === r.levelId);
                   const rk = r._rowKey;
                   const subCount = (!r._isNew && !r._isVg)
@@ -886,117 +886,119 @@ function renderTeacher() {
                     : 0;
                   const openDateVal = (r.openAt || '').slice(0, 10);
                   const closeDateVal = (r.closeAt || '').slice(0, 10);
+                  const openDateCls = openDateVal ? 'bg-transparent text-slate-700' : 'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium';
+                  const closeDateCls = closeDateVal ? 'bg-transparent text-slate-700' : 'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium';
                   const updFn = `updateLibRowField('${rk}', ${r._isNew}, ${!!r._isVg}`;
                   return `
-                    <tr class="hover:bg-[#F5F5F7]/50 align-middle ${r._isNew ? 'bg-[#0071E3]/[0.025]' : ''}">
-                      <td class="px-1.5 py-2 text-center">
+                    <tr class="odd:bg-white even:bg-slate-50/60 hover:bg-blue-50/40 align-middle">
+                      <td class="border border-slate-200 px-2 py-1.5 text-center">
                         <input type="checkbox" class="accent-[#0071E3]" ${state.libSelectedIds[rk]?'checked':''} onchange="state.libSelectedIds['${rk}']=this.checked;renderTeacher();" />
                       </td>
-                      <td class="px-2 py-2">
-                        <input type="text" value="${escapeHtml(r.title || '')}" oninput="${updFn}, 'title', this.value)" placeholder="Nhập tên bài..." class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                      <td class="border border-slate-200 px-2 py-1.5">
+                        <input type="text" value="${escapeHtml(r.title || '')}" oninput="${updFn}, 'title', this.value)" placeholder="Nhập tên bài..." class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-xs font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
                       </td>
-                      <td class="px-1 py-2 w-28">
-                        <input type="date" value="${openDateVal}" oninput="${updFn}, 'openAt', this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <td class="border border-slate-200 px-2 py-1.5 w-28">
+                        <input type="date" value="${openDateVal}" oninput="${updFn}, 'openAt', this.value);this.className='w-full px-1 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0071E3] '+(this.value?'bg-transparent text-slate-700':'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium');" class="w-full px-1 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0071E3] ${openDateCls}" />
                       </td>
-                      <td class="px-1 py-2 w-28">
-                        <input type="date" value="${closeDateVal}" oninput="${updFn}, 'closeAt', this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <td class="border border-slate-200 px-2 py-1.5 w-28">
+                        <input type="date" value="${closeDateVal}" oninput="${updFn}, 'closeAt', this.value);this.className='w-full px-1 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0071E3] '+(this.value?'bg-transparent text-slate-700':'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium');" class="w-full px-1 py-0.5 text-[11px] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0071E3] ${closeDateCls}" />
                       </td>
                       ${isQ ? `
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-[#0071E3] hover:underline truncate" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
-                            <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
+                            <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ Chọn .docx')}</span>
                           </label>
                         </td>
-                        <td class="px-1 py-2 w-14">
-                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        <td class="border border-slate-200 px-2 py-1.5 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-0.5 py-0.5 bg-transparent focus:bg-white text-xs font-semibold text-center text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
                         </td>
-                        <td class="px-1 py-2 w-14">
-                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="${updFn}, 'timeLimit', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        <td class="border border-slate-200 px-2 py-1.5 w-14">
+                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="${updFn}, 'timeLimit', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-0.5 py-0.5 bg-transparent focus:bg-white text-xs font-semibold text-center text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
                         </td>
                       ` : ''}
                       ${isSh ? `
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-[11px] font-medium truncate text-center text-purple-900" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-purple-700 hover:underline truncate" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
                             <input type="file" accept="audio/*" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'audio', this)" />
                             <span class="block truncate">${escapeHtml(r.audioFileName || (r.audioUrl ? 'Đã có Audio' : r.audioFile) || '+ Audio')}</span>
                           </label>
                         </td>
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-[#0071E3] hover:underline truncate" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
                             <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
                           </label>
                         </td>
-                        <td class="px-1 py-2 w-14">
-                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs font-semibold text-center" />
+                        <td class="border border-slate-200 px-2 py-1.5 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="${updFn}, 'attempts', this.value===''?0:Math.max(0,Number(this.value)))" placeholder="0=tự do" class="w-full px-0.5 py-0.5 bg-transparent focus:bg-white text-xs font-semibold text-center text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
                         </td>
                       ` : ''}
                       ${isDq ? `
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-[11px] font-medium truncate text-center text-emerald-900" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-emerald-700 hover:underline truncate" title="${escapeHtml(r.audioFileName || r.audioFile || '')}">
                             <input type="file" accept="audio/*" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'audio', this)" />
                             <span class="block truncate">${escapeHtml(r.audioFileName || (r.audioUrl ? 'Đã có Audio' : r.audioFile) || '+ Audio')}</span>
                           </label>
                         </td>
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-[#0071E3] hover:underline truncate" title="${escapeHtml(r.wordFileName || r.wordFile || '')}">
                             <input type="file" accept=".docx,.txt" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'word', this)" />
                             <span class="block truncate">${escapeHtml(r.wordFileName || r.wordFile || '+ .docx')}</span>
                           </label>
                         </td>
                       ` : ''}
                       ${isVg ? `
-                        <td class="px-1 py-2 w-28">
-                          <label class="block w-full cursor-pointer px-2 py-1.5 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-[11px] font-medium truncate text-center text-blue-900">
+                        <td class="border border-slate-200 px-2 py-1.5 w-28">
+                          <label class="block w-full cursor-pointer py-0.5 text-[11px] font-medium text-[#0071E3] hover:underline truncate">
                             <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="onLibFilePick('${rk}', ${r._isNew}, 'excel', this)" />
                             <span class="block truncate">${escapeHtml(r.excelFileName || ((r.words || r.vgWords || []).length ? `${(r.words || r.vgWords).length} từ` : '+ Excel'))}</span>
                           </label>
                         </td>
-                        <td class="px-1 py-2 w-24 space-y-1">
-                          <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                        <td class="border border-slate-200 px-2 py-1.5 w-24 space-y-0.5">
+                          <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                             <option value="en_vi" ${(r.direction||r.vgDir)==='en_vi'?'selected':''}>Anh → Việt</option>
                             <option value="vi_en" ${(r.direction||r.vgDir)==='vi_en'?'selected':''}>Việt → Anh</option>
                             <option value="mix" ${(r.direction||r.vgDir)==='mix'?'selected':''}>2 chiều</option>
                           </select>
-                          <select onchange="${updFn}, 'mode', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                          <select onchange="${updFn}, 'mode', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                             <option value="live" ${(r.mode||r.vgMode)==='live'?'selected':''}>Live</option>
                             <option value="open" ${(r.mode||r.vgMode)==='open'?'selected':''}>Tự do</option>
                           </select>
                         </td>
-                        <td class="px-1 py-2 w-20 space-y-1">
-                          <input type="number" min="0" value="${r.resetWrong ?? r.vgReset ?? 1}" oninput="${updFn}, 'resetWrong', Number(this.value)||0)" title="Sai về 0" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[11px] text-center font-semibold" />
-                          <select onchange="${updFn}, 'timeLimitType', this.value)" class="w-full px-1 py-1 rounded bg-[#F5F5F7] text-[10.5px]">
+                        <td class="border border-slate-200 px-2 py-1.5 w-20 space-y-0.5">
+                          <input type="number" min="0" value="${r.resetWrong ?? r.vgReset ?? 1}" oninput="${updFn}, 'resetWrong', Number(this.value)||0)" title="Sai về 0" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[11px] text-center font-semibold focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
+                          <select onchange="${updFn}, 'timeLimitType', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                             <option value="none" ${(r.timeLimitType||r.vgTimeType)==='none'?'selected':''}>Tự do</option>
                             <option value="per_q" ${(r.timeLimitType||r.vgTimeType)==='per_q'?'selected':''}>Giây/câu</option>
                             <option value="total" ${(r.timeLimitType||r.vgTimeType)==='total'?'selected':''}>Phút/trận</option>
                           </select>
                         </td>
                       ` : ''}
-                      <td class="px-1 py-2 w-16">
-                        <select onchange="changeLibRowLevel('${rk}', ${r._isNew}, ${!!r._isVg}, this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold">
+                      <td class="border border-slate-200 px-2 py-1.5 w-16">
+                        <select onchange="changeLibRowLevel('${rk}', ${r._isNew}, ${!!r._isVg}, this.value)" class="w-full px-0.5 py-0.5 bg-transparent focus:bg-white text-[11px] font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                           <option value="">--</option>
                           ${LEVELS.map(lv => `<option value="${lv.id}" ${lv.id===r.levelId?'selected':''}>${lv.id}</option>`).join('')}
                         </select>
                       </td>
-                      <td class="px-1 py-2 w-28">
+                      <td class="border border-slate-200 px-2 py-1.5 w-28">
                         <div class="flex flex-wrap gap-1">
                           ${lvCls.map(c => {
                             const ck = (r.classIds || []).includes(c.id);
-                            return `<label class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10.5px] cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleLibRowClass('${rk}', ${r._isNew}, ${!!r._isVg}, '${c.id}', this.checked)" /><span class="truncate max-w-[60px]">${c.name}</span></label>`;
+                            return `<label class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[10.5px] cursor-pointer ${ck?'bg-blue-50 text-[#0071E3] font-semibold':'text-slate-500 hover:bg-slate-100'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleLibRowClass('${rk}', ${r._isNew}, ${!!r._isVg}, '${c.id}', this.checked)" /><span class="truncate max-w-[58px]">${c.name}</span></label>`;
                           }).join('')}
                         </div>
                       </td>
-                      <td class="px-1.5 py-2 w-28">
+                      <td class="border border-slate-200 px-2 py-1.5 w-24">
                         <div class="space-y-0.5">
                           <div>${statusBadgeHtml(r._status)}</div>
-                          <div class="text-[10px] text-[#86868B] tabular-nums truncate">${r._isNew ? 'Chưa lưu' : (r._isVg ? `${(r.words||[]).length} từ` : `${subCount} nộp`)}</div>
+                          <div class="text-[10px] text-slate-500 tabular-nums truncate">${r._isNew ? 'Chưa lưu' : (r._isVg ? `${(r.words||[]).length} từ` : `${subCount} nộp`)}</div>
                         </div>
                       </td>
-                      <td class="px-1.5 py-2 w-20 text-right whitespace-nowrap space-x-0.5">
-                        ${!r._isNew && !r._isVg ? `<button type="button" onclick="openAssignmentPage('${r._rawId}')" title="Mở xem đề" class="px-1.5 py-1 rounded-lg bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold">👁</button>` : ''}
-                        <button type="button" onclick="duplicateLibRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Nhân bản" class="px-1.5 py-1 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold">⧉</button>
-                        <button type="button" onclick="deleteSingleLibraryRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Xóa" class="px-1.5 py-1 rounded-lg bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">×</button>
+                      <td class="border border-slate-200 px-2 py-1.5 w-24 text-right whitespace-nowrap space-x-1">
+                        ${!r._isNew && !r._isVg ? `<button type="button" onclick="openAssignmentPage('${r._rawId}')" title="Mở xem đề" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-[#0071E3] text-xs font-semibold">👁</button>` : ''}
+                        <button type="button" onclick="duplicateLibRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Nhân bản" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">⧉</button>
+                        <button type="button" onclick="deleteSingleLibraryRow('${rk}', ${r._isNew}, ${!!r._isVg})" title="Xóa" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold">×</button>
                       </td>
                     </tr>
                   `;
@@ -4635,6 +4637,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796200418"></script>
+<script type="module" src="./app-backend.js?v=1796203570"></script>
 </body>
 </html>
