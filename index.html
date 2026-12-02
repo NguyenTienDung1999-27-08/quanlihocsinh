@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796192916" />
+  <link rel="manifest" href="./manifest.json?v=1796196944" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -283,12 +283,14 @@ var APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
 window.APP_SETTINGS = APP_SETTINGS;
 function isItemOpened(item) {
   if (!item || !item.openAt) return true;
-  const t = new Date(item.openAt).getTime();
+  const raw = /^\d{4}-\d{2}-\d{2}$/.test(item.openAt) ? item.openAt + 'T00:00' : item.openAt;
+  const t = new Date(raw).getTime();
   return isNaN(t) || t <= Date.now();
 }
 function isItemClosed(item) {
   if (!item || !item.closeAt) return false;
-  const t = new Date(item.closeAt).getTime();
+  const raw = /^\d{4}-\d{2}-\d{2}$/.test(item.closeAt) ? item.closeAt + 'T23:59' : item.closeAt;
+  const t = new Date(raw).getTime();
   return !isNaN(t) && t < Date.now();
 }
 function getWeekFromDate(iso) {
@@ -1351,21 +1353,21 @@ function renderTeacher() {
         </div>
 
         <div class="apple-card overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+          <div class="overflow-hidden">
+            <table class="table-fixed w-full text-left text-xs border-collapse">
               <thead class="bg-[#FBFBFD] border-b border-black/[0.06] text-[11px] font-semibold uppercase text-[#6E6E73]">
                 <tr>
-                  <th class="px-2 py-3 w-8 text-center">#</th>
-                  <th class="px-2 py-3 min-w-[140px]">Tên bài</th>
-                  <th class="px-2 py-3 w-36">Ngày mở</th>
-                  <th class="px-2 py-3 w-36">Ngày đóng</th>
-                  ${isQ ? '<th class="px-2 py-3">File Word (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th><th class="px-2 py-3 w-24">Thời gian</th>' : ''}
-                  ${isSh ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">Transcript (.docx)</th><th class="px-2 py-3 w-24">Lượt làm</th>' : ''}
-                  ${isDq ? '<th class="px-2 py-3">File Audio (.mp3)</th><th class="px-2 py-3">File Word (.docx)</th>' : ''}
-                  ${isVg ? '<th class="px-2 py-3">File Excel (.xlsx)</th><th class="px-2 py-3">Chiều &amp; Chế độ</th><th class="px-2 py-3 w-20">Sai về 0</th><th class="px-2 py-3 w-28">Giới hạn giờ</th>' : ''}
-                  <th class="px-2 py-3 w-24">Level</th>
-                  <th class="px-2 py-3">Lớp áp dụng</th>
-                  <th class="px-2 py-3 w-16 text-right">Thao tác</th>
+                  <th class="px-1.5 py-3 w-8 text-center">#</th>
+                  <th class="px-2 py-3">Tên bài</th>
+                  <th class="px-1.5 py-3 w-32">Ngày mở</th>
+                  <th class="px-1.5 py-3 w-32">Ngày đóng</th>
+                  ${isQ ? '<th class="px-1.5 py-3 w-32">File (.docx)</th><th class="px-1 py-3 w-14 text-center">Lượt</th><th class="px-1 py-3 w-14 text-center">Phút</th>' : ''}
+                  ${isSh ? '<th class="px-1.5 py-3 w-32">Audio (.mp3)</th><th class="px-1.5 py-3 w-32">Transcript</th><th class="px-1 py-3 w-14 text-center">Lượt</th>' : ''}
+                  ${isDq ? '<th class="px-1.5 py-3 w-32">Audio (.mp3)</th><th class="px-1.5 py-3 w-32">File (.docx)</th>' : ''}
+                  ${isVg ? '<th class="px-1.5 py-3 w-32">Excel (.xlsx)</th><th class="px-1.5 py-3 w-28">Chiều &amp; Chế độ</th><th class="px-1 py-3 w-14 text-center">Sai 0</th><th class="px-1.5 py-3 w-24">Giới hạn</th>' : ''}
+                  <th class="px-1.5 py-3 w-16">Level</th>
+                  <th class="px-1.5 py-3 w-28">Lớp</th>
+                  <th class="px-1.5 py-3 w-16 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-black/[0.05]">
@@ -1373,107 +1375,107 @@ function renderTeacher() {
                   const lvClasses = CLASSES.filter(c => c.levelId === r.levelId);
                   return `
                     <tr class="hover:bg-[#F5F5F7]/50 align-middle">
-                      <td class="px-2 py-2.5 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
+                      <td class="px-1.5 py-2.5 text-center font-semibold text-[#86868B] tabular-nums">${idx + 1}</td>
                       <td class="px-2 py-2">
                         <input type="text" value="${r.title}" oninput="state.bulkRows[${idx}].title=this.value" placeholder="Nhập tên bài..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                       </td>
-                      <td class="px-2 py-2 w-36">
-                        <input type="datetime-local" value="${r.openAt}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-36 px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <td class="px-1.5 py-2 w-32">
+                        <input type="date" value="${(r.openAt || '').slice(0, 10)}" oninput="state.bulkRows[${idx}].openAt=this.value" class="w-full px-1.5 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
                       </td>
-                      <td class="px-2 py-2 w-36">
-                        <input type="datetime-local" value="${r.closeAt}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-36 px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
+                      <td class="px-1.5 py-2 w-32">
+                        <input type="date" value="${(r.closeAt || '').slice(0, 10)}" oninput="state.bulkRows[${idx}].closeAt=this.value" class="w-full px-1.5 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px]" />
                       </td>
                       ${isQ ? `
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-xs font-medium truncate text-center">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] hover:bg-[#EFEFF4] text-[11px] font-medium truncate text-center" title="${r.wordFileName || ''}">
                             <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
-                            <span>${r.wordFileName || '+ Chọn .docx'}</span>
+                            <span class="block truncate">${r.wordFileName || '+ Chọn .docx'}</span>
                           </label>
                         </td>
-                        <td class="px-3 py-2.5">
-                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
-                        <td class="px-3 py-2.5">
-                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="state.bulkRows[${idx}].timeLimit=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.timeLimit ?? 0}" oninput="state.bulkRows[${idx}].timeLimit=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
                       ` : ''}
                       ${isSh ? `
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-xs font-medium truncate text-center text-purple-900">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-purple-400/40 bg-purple-500/[0.06] text-[11px] font-medium truncate text-center text-purple-900" title="${r.audioFileName || ''}">
                             <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
-                            <span>${r.audioFileName || '+ Audio .mp3'}</span>
+                            <span class="block truncate">${r.audioFileName || '+ Audio'}</span>
                           </label>
                         </td>
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${r.wordFileName || ''}">
                             <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
-                            <span>${r.wordFileName || '+ Transcript'}</span>
+                            <span class="block truncate">${r.wordFileName || '+ Transcript'}</span>
                           </label>
                         </td>
-                        <td class="px-3 py-2.5">
-                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full min-w-[90px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" value="${r.attempts ?? 3}" oninput="state.bulkRows[${idx}].attempts=this.value===''?0:Math.max(0,Number(this.value))" placeholder="0 = tự do" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] focus:bg-white text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
                         </td>
                       ` : ''}
                       ${isDq ? `
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-xs font-medium truncate text-center text-emerald-900">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-emerald-500/40 bg-emerald-500/[0.06] text-[11px] font-medium truncate text-center text-emerald-900" title="${r.audioFileName || ''}">
                             <input type="file" accept="audio/*" class="hidden" onchange="onBulkFilePick(${idx}, 'audio', this)" />
-                            <span>${r.audioFileName || '+ Audio .mp3'}</span>
+                            <span class="block truncate">${r.audioFileName || '+ Audio'}</span>
                           </label>
                         </td>
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-xs font-medium truncate text-center">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-black/15 bg-[#F5F5F7] text-[11px] font-medium truncate text-center" title="${r.wordFileName || ''}">
                             <input type="file" accept=".docx,.txt" multiple class="hidden" onchange="onBulkFilePick(${idx}, 'word', this)" />
-                            <span>${r.wordFileName || '+ Chọn .docx'}</span>
+                            <span class="block truncate">${r.wordFileName || '+ Chọn .docx'}</span>
                           </label>
                         </td>
                       ` : ''}
                       ${isVg ? `
-                        <td class="px-3 py-2.5">
-                          <label class="block cursor-pointer px-3 py-2 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-xs font-medium truncate text-center text-blue-900">
+                        <td class="px-1.5 py-2 w-32">
+                          <label class="block w-full cursor-pointer px-2 py-2 rounded-lg border border-dashed border-blue-400/50 bg-blue-500/[0.06] text-[11px] font-medium truncate text-center text-blue-900" title="${r.excelFileName || ''}">
                             <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="onBulkFilePick(${idx}, 'excel', this)" />
-                            <span>${r.excelFileName || '+ Excel (.xlsx)'}</span>
+                            <span class="block truncate">${r.excelFileName || '+ Excel'}</span>
                           </label>
                         </td>
-                        <td class="px-3 py-2.5 space-y-1">
-                          <select onchange="state.bulkRows[${idx}].vgDir=this.value" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
+                        <td class="px-1.5 py-2 w-28 space-y-1">
+                          <select onchange="state.bulkRows[${idx}].vgDir=this.value" class="w-full px-1.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
                             <option value="en_vi" ${r.vgDir==='en_vi'?'selected':''}>Anh → Việt</option>
                             <option value="vi_en" ${r.vgDir==='vi_en'?'selected':''}>Việt → Anh</option>
                             <option value="mix" ${r.vgDir==='mix'?'selected':''}>2 chiều</option>
                           </select>
-                          <select onchange="state.bulkRows[${idx}].vgMode=this.value" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
-                            <option value="live" ${r.vgMode==='live'?'selected':''}>Live cả lớp</option>
-                            <option value="open" ${r.vgMode==='open'?'selected':''}>Mở cả tuần</option>
+                          <select onchange="state.bulkRows[${idx}].vgMode=this.value" class="w-full px-1.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
+                            <option value="live" ${r.vgMode==='live'?'selected':''}>Live</option>
+                            <option value="open" ${r.vgMode==='open'?'selected':''}>Tự do</option>
                           </select>
                         </td>
-                        <td class="px-3 py-2.5">
-                          <input type="number" min="0" max="50" value="${r.vgReset}" oninput="state.bulkRows[${idx}].vgReset=Number(this.value)||0" class="w-full px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs text-center font-semibold" />
+                        <td class="px-1 py-2 w-14">
+                          <input type="number" min="0" max="50" value="${r.vgReset}" oninput="state.bulkRows[${idx}].vgReset=Number(this.value)||0" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-xs text-center font-semibold" />
                         </td>
-                        <td class="px-3 py-2.5 space-y-1">
-                          <select onchange="state.bulkRows[${idx}].vgTimeType=this.value;renderTeacher();" class="w-full px-2.5 py-1.5 rounded-lg bg-[#F5F5F7] text-xs">
+                        <td class="px-1.5 py-2 w-24 space-y-1">
+                          <select onchange="state.bulkRows[${idx}].vgTimeType=this.value;renderTeacher();" class="w-full px-1.5 py-1 rounded-lg bg-[#F5F5F7] text-[11px]">
                             <option value="none" ${r.vgTimeType==='none'?'selected':''}>Tự do</option>
                             <option value="per_q" ${r.vgTimeType==='per_q'?'selected':''}>Giây/câu</option>
                             <option value="total" ${r.vgTimeType==='total'?'selected':''}>Phút/trận</option>
                           </select>
-                          ${r.vgTimeType !== 'none' ? `<input type="number" min="1" max="120" value="${r.vgTimeVal}" oninput="state.bulkRows[${idx}].vgTimeVal=Number(this.value)||10" class="w-full px-2 py-1.5 rounded-lg bg-[#F5F5F7] text-xs text-center" />` : ''}
+                          ${r.vgTimeType !== 'none' ? `<input type="number" min="1" max="120" value="${r.vgTimeVal}" oninput="state.bulkRows[${idx}].vgTimeVal=Number(this.value)||10" class="w-full px-1.5 py-1 rounded-lg bg-[#F5F5F7] text-xs text-center" />` : ''}
                         </td>
                       ` : ''}
-                      <td class="px-3 py-2.5">
-                        <select onchange="changeBulkRowLevel(${idx}, this.value)" class="w-full min-w-[88px] px-2.5 py-2 rounded-lg bg-[#F5F5F7] text-xs font-semibold">
+                      <td class="px-1.5 py-2 w-16">
+                        <select onchange="changeBulkRowLevel(${idx}, this.value)" class="w-full px-1 py-1.5 rounded-lg bg-[#F5F5F7] text-[11px] font-semibold">
                           ${LEVELS.map(lv => `<option value="${lv.id}" ${lv.id===r.levelId?'selected':''}>${lv.id}</option>`).join('')}
                         </select>
                       </td>
-                      <td class="px-3 py-2.5">
-                        <div class="flex flex-wrap gap-1.5">
+                      <td class="px-1.5 py-2 w-28">
+                        <div class="flex flex-wrap gap-1">
                           ${lvClasses.map(c => {
                             const ck = r.classIds.includes(c.id);
-                            return `<label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleBulkRowClass(${idx}, '${c.id}', this.checked)" /><span>${c.name}</span></label>`;
+                            return `<label class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] cursor-pointer ${ck?'bg-[#0071E3]/10 text-[#0071E3] font-semibold':'bg-[#F5F5F7] text-[#6E6E73]'}"><input type="checkbox" class="accent-[#0071E3]" ${ck?'checked':''} onchange="toggleBulkRowClass(${idx}, '${c.id}', this.checked)" /><span class="truncate max-w-[68px]">${c.name}</span></label>`;
                           }).join('')}
                         </div>
                       </td>
-                      <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-                        <button type="button" onclick="duplicateBulkRow(${idx})" title="Nhân bản hàng" class="px-2 py-1.5 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold">⧉</button>
-                        <button type="button" onclick="state.bulkRows.splice(${idx},1);renderTeacher();" title="Xóa hàng" class="px-2 py-1.5 rounded-lg bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">×</button>
+                      <td class="px-1.5 py-2 w-16 text-right whitespace-nowrap space-x-0.5">
+                        <button type="button" onclick="duplicateBulkRow(${idx})" title="Nhân bản hàng" class="px-1.5 py-1 rounded-lg bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold">⧉</button>
+                        <button type="button" onclick="state.bulkRows.splice(${idx},1);renderTeacher();" title="Xóa hàng" class="px-1.5 py-1 rounded-lg bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">×</button>
                       </td>
                     </tr>
                   `;
@@ -2028,69 +2030,66 @@ function copyRow1ScopeToAll() {
   showToast('Đã áp dụng Level & Lớp của hàng 1 cho tất cả!');
 }
 function parseBulkDocxFilename(filename, fallbackLevelId, fallbackClassIds) {
-  let base = String(filename || '').replace(/\.[^.]+$/, '').trim();
+  let base = String(filename || '').replace(/(\.(docx|doc|txt|xlsx|xls|csv))+$/i, '').trim();
   const curYear = new Date().getFullYear();
   let openAt = '';
   let closeAt = '';
 
-  const dateMatches = [...base.matchAll(/\b(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{2,4}))?\b/g)];
+  const dateMatches = [...base.matchAll(/(\d{1,2})[-/](\d{1,2})(?:[-/](\d{2,4}))?/g)]
+    .filter(m => Number(m[1]) >= 1 && Number(m[1]) <= 31 && Number(m[2]) >= 1 && Number(m[2]) <= 12);
   if (dateMatches.length >= 1) {
     const m1 = dateMatches[0];
     const dd = String(m1[1]).padStart(2, '0');
     const mm = String(m1[2]).padStart(2, '0');
     const yyyy = m1[3] ? (m1[3].length === 2 ? '20' + m1[3] : m1[3]) : String(curYear);
-    openAt = `${yyyy}-${mm}-${dd}T00:00`;
-    base = base.replace(m1[0], ' ');
+    openAt = `${yyyy}-${mm}-${dd}`;
   }
   if (dateMatches.length >= 2) {
     const m2 = dateMatches[1];
     const dd = String(m2[1]).padStart(2, '0');
     const mm = String(m2[2]).padStart(2, '0');
     const yyyy = m2[3] ? (m2[3].length === 2 ? '20' + m2[3] : m2[3]) : String(curYear);
-    closeAt = `${yyyy}-${mm}-${dd}T23:59`;
-    base = base.replace(m2[0], ' ');
+    closeAt = `${yyyy}-${mm}-${dd}`;
   }
+  dateMatches.forEach(m => { base = base.replace(m[0], ' '); });
 
   let levelId = fallbackLevelId || '';
   let classIds = Array.isArray(fallbackClassIds) ? [...fallbackClassIds] : [];
   let matchedScope = false;
 
-  const escRx = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const sortedClasses = [...(CLASSES || [])].sort((a, b) => (b.name || '').length - (a.name || '').length);
-  for (const c of sortedClasses) {
-    const candidates = [c.name, c.id].filter(Boolean);
-    for (const cand of candidates) {
-      const rx = new RegExp(`(?:^|[\\s_\\-\\[\\(])${escRx(cand)}(?=$|[\\s_\\-\\]\\)])`, 'i');
-      if (rx.test(base)) {
-        levelId = c.levelId || levelId;
-        classIds = [c.id];
-        base = base.replace(rx, ' ');
+  const tokens = base.split(/[\s_]+/).filter(Boolean);
+  const keptTokens = [];
+  for (const tok of tokens) {
+    if (!matchedScope) {
+      const tokLow = tok.toLowerCase();
+      const matchedCls = (CLASSES || []).find(c => {
+        const nm = (c.name || '').toLowerCase();
+        const shortNm = nm.replace(/^lớp\s+/i, '').trim();
+        return tokLow === nm || tokLow === shortNm || tokLow === (c.id || '').toLowerCase();
+      });
+      if (matchedCls) {
+        levelId = matchedCls.levelId || levelId;
+        classIds = [matchedCls.id];
         matchedScope = true;
-        break;
+        continue;
+      }
+      const matchedLv = (LEVELS || []).find(lv => {
+        const idLow = (lv.id || '').toLowerCase();
+        const nmLow = (lv.name || '').toLowerCase();
+        return tokLow === idLow || tokLow === nmLow;
+      });
+      if (matchedLv) {
+        levelId = matchedLv.id;
+        classIds = (CLASSES || []).filter(c => c.levelId === matchedLv.id).map(c => c.id);
+        matchedScope = true;
+        continue;
       }
     }
-    if (matchedScope) break;
+    keptTokens.push(tok);
   }
 
-  if (!matchedScope) {
-    const sortedLevels = [...(LEVELS || [])].sort((a, b) => (b.name || '').length - (a.name || '').length);
-    for (const lv of sortedLevels) {
-      const candidates = [lv.id, lv.name].filter(Boolean);
-      for (const cand of candidates) {
-        const rx = new RegExp(`(?:^|[\\s_\\-\\[\\(])${escRx(cand)}(?=$|[\\s_\\-\\]\\)])`, 'i');
-        if (rx.test(base)) {
-          levelId = lv.id;
-          classIds = (CLASSES || []).filter(c => c.levelId === lv.id).map(c => c.id);
-          base = base.replace(rx, ' ');
-          matchedScope = true;
-          break;
-        }
-      }
-      if (matchedScope) break;
-    }
-  }
-
-  const cleanTitle = base.replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim() || String(filename || '').replace(/\.[^.]+$/, '').trim();
+  const cleanTitle = keptTokens.join(' ').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+    || String(filename || '').replace(/(\.(docx|doc|txt|xlsx|xls|csv))+$/i, '').trim();
   return { title: cleanTitle, openAt, closeAt, levelId, classIds };
 }
 
@@ -4164,6 +4163,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796192916"></script>
+<script type="module" src="./app-backend.js?v=1796196944"></script>
 </body>
 </html>

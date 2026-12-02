@@ -641,6 +641,8 @@ window.submitBulkPushTable = async function () {
     for (let idx = 0; idx < rows.length; idx++) {
       const r = rows[idx];
       const ids = r.classIds && r.classIds.length ? r.classIds : (window.CLASSES[0] ? [window.CLASSES[0].id] : []);
+      const normOpenAt = r.openAt ? (/^\d{4}-\d{2}-\d{2}$/.test(r.openAt) ? `${r.openAt}T00:00` : r.openAt) : '';
+      const normCloseAt = r.closeAt ? (/^\d{4}-\d{2}-\d{2}$/.test(r.closeAt) ? `${r.closeAt}T23:59` : r.closeAt) : '';
 
       if (bpType === 'Đấu trường Từ vựng') {
         if (!r.vgWords || r.vgWords.length < 4) continue;
@@ -655,8 +657,8 @@ window.submitBulkPushTable = async function () {
             resetWrong: Number(r.vgReset || 0),
             timeLimitType: r.vgTimeType || 'none',
             timeLimitVal: Number(r.vgTimeVal || 10),
-            openAt: r.openAt || '',
-            closeAt: r.closeAt || '',
+            openAt: normOpenAt,
+            closeAt: normCloseAt,
             musicUrl: window.APP_SETTINGS?.vocabMusicUrl || '',
             status: 'open',
             words: r.vgWords
@@ -697,11 +699,11 @@ window.submitBulkPushTable = async function () {
           audioUrl = await uploadAudioToCloudinary(r._audioFileObj, r._audioFileObj.name);
         }
 
-        const dueLbl = r.closeAt
-          ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(r.closeAt) : r.closeAt)
+        const dueLbl = normCloseAt
+          ? (typeof window.formatScheduleShort === 'function' ? window.formatScheduleShort(normCloseAt) : normCloseAt)
           : 'Không giới hạn';
         const attemptsNum = (r.attempts === 0 || r.attempts === '0') ? 0 : (Number(r.attempts) || 3);
-        const autoWeek = (r.openAt && typeof window.getWeekFromDate === 'function') ? window.getWeekFromDate(r.openAt) : '';
+        const autoWeek = (normOpenAt && typeof window.getWeekFromDate === 'function') ? window.getWeekFromDate(normOpenAt) : '';
         const resolvedWeek = autoWeek || r.week || window.WEEKS_LIST[0] || '';
 
         const newAssign = {
@@ -722,8 +724,8 @@ window.submitBulkPushTable = async function () {
           transcriptText,
           speakingQuestions,
           qaCount: speakingQuestions.length || 3,
-          openAt: r.openAt || '',
-          closeAt: r.closeAt || '',
+          openAt: normOpenAt,
+          closeAt: normCloseAt,
           attempts: attemptsNum,
           maxAttempts: attemptsNum,
           timeLimit: Number(r.timeLimit || 0),
