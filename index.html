@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796203570" />
+  <link rel="manifest" href="./manifest.json?v=1796204933" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4239,6 +4239,9 @@ function parseSheetDate(name) {
   const closeAt = dObj.getFullYear() + '-' + pad(dObj.getMonth() + 1) + '-' + pad(dObj.getDate()) + 'T23:59';
   return { openAt, closeAt };
 }
+function escapeVrHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 function parseVocabTableRows(rows) {
   const words = [];
   (rows || []).forEach(r => {
@@ -4246,10 +4249,19 @@ function parseVocabTableRows(rows) {
     const c0 = String(r[0] || '').trim();
     const c1 = String(r[1] || '').trim();
     const c2 = String(r[2] || '').trim();
+    const c3 = String(r[3] || '').trim();
     if (!c0) return;
     if (/^(tiếng anh|english|word|từ)$/i.test(c0)) return;
-    if (c2) words.push({ en: c0, ipa: c1, vi: c2 });
-    else if (c1) words.push({ en: c0, ipa: '', vi: c1 });
+    const img = /^https?:\/\/\S+/i.test(c3) ? c3 : '';
+    if (c2) {
+      const w = { en: c0, ipa: c1, vi: c2 };
+      if (img) w.img = img;
+      words.push(w);
+    } else if (c1) {
+      const w = { en: c0, ipa: '', vi: c1 };
+      if (img) w.img = img;
+      words.push(w);
+    }
   });
   return words;
 }
@@ -4257,20 +4269,20 @@ function downloadVocabExcelTemplate() {
   if (typeof XLSX === 'undefined') { showToast('Đang tải thư viện Excel, thử lại sau 2 giây!'); return; }
   const wb = XLSX.utils.book_new();
   const s1 = XLSX.utils.aoa_to_sheet([
-    ['Tiếng anh', 'Phiên âm', 'Tiếng việt'],
-    ['Cashier (n)', '/kæˈʃɪr/', 'Thu ngân'],
-    ['Bag (v)', '/bæɡ/', 'Bỏ vào túi'],
-    ['Storage - Warehouse (n)', '/ˈstɔːrɪdʒ/', 'Cái kho'],
-    ['Counter (n)', '/ˈkaʊntər/', 'Cái quầy'],
-    ['Cash register (n.p)', '/ˈkæʃ redʒɪstər/', 'Máy tính tiền'],
-    ['Machinery (n)', '/məˈʃiːnəri/', 'Máy móc']
+    ['Tiếng anh', 'Phiên âm', 'Tiếng việt', 'Ảnh (link URL)'],
+    ['Cashier (n)', '/kæˈʃɪr/', 'Thu ngân', ''],
+    ['Bag (v)', '/bæɡ/', 'Bỏ vào túi', ''],
+    ['Storage - Warehouse (n)', '/ˈstɔːrɪdʒ/', 'Cái kho', ''],
+    ['Counter (n)', '/ˈkaʊntər/', 'Cái quầy', ''],
+    ['Cash register (n.p)', '/ˈkæʃ redʒɪstər/', 'Máy tính tiền', ''],
+    ['Machinery (n)', '/məˈʃiːnəri/', 'Máy móc', '']
   ]);
   const s2 = XLSX.utils.aoa_to_sheet([
-    ['Tiếng anh', 'Phiên âm', 'Tiếng việt'],
-    ['Clogged (adj)', '/klɑːɡd/', 'Bị tắc nghẽn'],
-    ['Plunger (n)', '/ˈplʌndʒər/', 'Cây thông bồn cầu'],
-    ['Rubber gloves (n.p)', '/ˈrʌbər ɡlʌvz/', 'Găng tay cao su'],
-    ['Germs (n)', '/dʒɜːrmz/', 'Vi khuẩn, mầm bệnh']
+    ['Tiếng anh', 'Phiên âm', 'Tiếng việt', 'Ảnh (link URL)'],
+    ['Clogged (adj)', '/klɑːɡd/', 'Bị tắc nghẽn', ''],
+    ['Plunger (n)', '/ˈplʌndʒər/', 'Cây thông bồn cầu', ''],
+    ['Rubber gloves (n.p)', '/ˈrʌbər ɡlʌvz/', 'Găng tay cao su', ''],
+    ['Germs (n)', '/dʒɜːrmz/', 'Vi khuẩn, mầm bệnh', '']
   ]);
   XLSX.utils.book_append_sheet(wb, s1, '20-12');
   XLSX.utils.book_append_sheet(wb, s2, '22-12');
@@ -4522,7 +4534,10 @@ function startVocabRace(vgId) {
     const ask = dir === 'en_vi' ? item.en : item.vi;
     const correct = dir === 'en_vi' ? item.vi : item.en;
     const others = shuf(vg.words.filter(w => w.en !== item.en)).slice(0, 3);
-    const opts = shuf([{ text: correct, ok: true }, ...others.map(o => ({ text: dir === 'en_vi' ? o.vi : o.en, ok: false }))]);
+    const opts = shuf([
+      { text: correct, img: dir === 'en_vi' ? (item.img || '') : '', ok: true },
+      ...others.map(o => ({ text: dir === 'en_vi' ? o.vi : o.en, img: dir === 'en_vi' ? (o.img || '') : '', ok: false }))
+    ]);
     return { ask, ipa: dir === 'en_vi' ? (item.ipa || '') : '', correct, opts, pair: item };
   });
   const tType = vg.timeLimitType || 'none';
@@ -4619,6 +4634,473 @@ function speakVrWord(txt) {
   try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-US'; u.rate = 0.92; speechSynthesis.speak(u); } catch (e) {}
 }
 
+function playAnagramWinSfx() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    if (!_vrCtx) _vrCtx = new C();
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const o = _vrCtx.createOscillator(), g = _vrCtx.createGain();
+      o.type = 'sine';
+      const t0 = _vrCtx.currentTime + i * 0.065;
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.11, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.22);
+      o.connect(g); g.connect(_vrCtx.destination);
+      o.start(t0); o.stop(t0 + 0.23);
+    });
+  } catch (e) {}
+}
+
+function renderVocabModeSwitcher(gameId, activeMode) {
+  const safeId = escapeVrHtml(gameId);
+  return `
+    <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-full text-[11px] font-semibold shrink-0">
+      <button type="button" onclick="startVocabRace('${safeId}')" class="px-2.5 py-1 rounded-full transition ${activeMode === 'race' ? 'bg-white text-[#4255FF] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">🏁 Đua Quizlet Live</button>
+      <button type="button" onclick="startVocabAnagram('${safeId}')" class="px-2.5 py-1 rounded-full transition ${activeMode === 'anagram' ? 'bg-white text-[#0EA5E9] shadow-sm' : 'text-slate-600 hover:text-slate-900'}">🧩 Ghép chữ (Anagram)</button>
+    </div>
+  `;
+}
+
+function parseAnagramWord(rawEn) {
+  const raw = String(rawEn || '').trim();
+  const posMatches = raw.match(/\([^)]*\)/g) || [];
+  const posHint = posMatches.join(' ').trim();
+  let cleanEn = raw.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  if (!cleanEn) cleanEn = raw;
+  const slots = [];
+  const letters = [];
+  for (let i = 0; i < cleanEn.length; i++) {
+    const ch = cleanEn[i];
+    if (ch === ' ' || ch === '-') {
+      slots.push({ type: 'fixed', char: ch });
+    } else {
+      const up = ch.toUpperCase();
+      slots.push({ type: 'slot', target: up, filledTileId: null });
+      letters.push(up);
+    }
+  }
+  const tiles = letters.map((ch, idx) => ({ id: idx, char: ch, used: false }));
+  const origStr = letters.join('');
+  const allSame = letters.every(c => c === letters[0]);
+  if (tiles.length > 1 && !allSame) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      tiles.sort(() => Math.random() - 0.5);
+      if (tiles.map(t => t.char).join('') !== origStr) break;
+    }
+  }
+  return { cleanEn, posHint, slots, tiles };
+}
+
+function startVocabAnagram(vgId) {
+  const vg = VOCAB_GAMES.find(x => x.id === vgId);
+  if (!vg || !vg.words || vg.words.length === 0) return;
+  stopVrTimer();
+  stopVrMusic();
+  const shuf = a => [...a].sort(() => Math.random() - 0.5);
+  const deck = shuf(vg.words).map(item => {
+    const parsed = parseAnagramWord(item.en);
+    return {
+      en: item.en,
+      cleanEn: parsed.cleanEn,
+      posHint: parsed.posHint,
+      vi: item.vi || '',
+      ipa: item.ipa || '',
+      img: item.img || '',
+      slots: parsed.slots,
+      tiles: parsed.tiles,
+      solved: false,
+      wrongAttempt: false,
+      earned: 0
+    };
+  }).filter(d => d.tiles.length > 0);
+  if (deck.length === 0) return;
+  state.vocabAnagram = {
+    gameId: vg.id,
+    title: vg.title,
+    deck,
+    qIdx: 0,
+    score: 0,
+    solvedCount: 0,
+    done: false
+  };
+  state.stuPageMode = 'vocab_anagram';
+  renderStudent();
+}
+
+function pickAnagramTile(tileId) {
+  const va = state.vocabAnagram;
+  if (!va || va.done) return;
+  const cur = va.deck[va.qIdx];
+  if (!cur || cur.solved) return;
+  const tile = cur.tiles.find(t => t.id === tileId && !t.used);
+  if (!tile) return;
+  const nextSlot = cur.slots.find(s => s.type === 'slot' && s.filledTileId === null);
+  if (!nextSlot) return;
+  nextSlot.filledTileId = tile.id;
+  tile.used = true;
+  cur.wrongAttempt = false;
+  const fillable = cur.slots.filter(s => s.type === 'slot');
+  const allFilled = fillable.every(s => s.filledTileId !== null);
+  if (allFilled) {
+    const isCorrect = fillable.every(s => {
+      const t = cur.tiles.find(x => x.id === s.filledTileId);
+      return t && t.char === s.target;
+    });
+    if (isCorrect) {
+      cur.solved = true;
+      cur.earned = fillable.length;
+      va.score += cur.earned;
+      va.solvedCount++;
+      playAnagramWinSfx();
+      renderStudent();
+      const solvedIdx = va.qIdx;
+      setTimeout(() => {
+        if (state.stuPageMode !== 'vocab_anagram' || state.vocabAnagram !== va || va.done || va.qIdx !== solvedIdx) return;
+        if (va.qIdx < va.deck.length - 1) {
+          va.qIdx++;
+        } else {
+          va.done = true;
+        }
+        renderStudent();
+      }, 1100);
+      return;
+    } else {
+      cur.wrongAttempt = true;
+      playVrSfx('no');
+    }
+  }
+  renderStudent();
+}
+
+function returnAnagramSlot(slotIdx) {
+  const va = state.vocabAnagram;
+  if (!va || va.done) return;
+  const cur = va.deck[va.qIdx];
+  if (!cur || cur.solved) return;
+  const slot = cur.slots[slotIdx];
+  if (!slot || slot.type !== 'slot' || slot.filledTileId === null) return;
+  const tile = cur.tiles.find(t => t.id === slot.filledTileId);
+  if (tile) tile.used = false;
+  slot.filledTileId = null;
+  cur.wrongAttempt = false;
+  renderStudent();
+}
+
+function prevAnagramWord() {
+  const va = state.vocabAnagram;
+  if (!va || va.done || va.qIdx <= 0) return;
+  va.qIdx--;
+  renderStudent();
+}
+
+function nextAnagramWord() {
+  const va = state.vocabAnagram;
+  if (!va || va.done) return;
+  if (va.qIdx < va.deck.length - 1) {
+    va.qIdx++;
+  } else {
+    va.done = true;
+  }
+  renderStudent();
+}
+
+if (!window._vrAnagramKeyBound) {
+  window._vrAnagramKeyBound = true;
+  document.addEventListener('keydown', function (e) {
+    if (state.stuPageMode !== 'vocab_anagram' || !state.vocabAnagram || state.vocabAnagram.done) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const va = state.vocabAnagram;
+    const cur = va.deck[va.qIdx];
+    if (!cur || cur.solved) return;
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      for (let i = cur.slots.length - 1; i >= 0; i--) {
+        if (cur.slots[i].type === 'slot' && cur.slots[i].filledTileId !== null) {
+          returnAnagramSlot(i);
+          break;
+        }
+      }
+      return;
+    }
+    if (e.key && e.key.length === 1 && !/\s/.test(e.key)) {
+      const ch = e.key.toUpperCase();
+      const tile = cur.tiles.find(t => !t.used && t.char === ch);
+      if (tile) {
+        e.preventDefault();
+        pickAnagramTile(tile.id);
+      }
+    }
+  });
+}
+
+function renderVocabRaceView() {
+  const root = document.getElementById('studentView');
+  const topHdr = document.getElementById('appTopHeader');
+  if (topHdr) { topHdr.classList.add('hidden', 'md:flex'); }
+  const mBar = document.getElementById('mobileStudentTabBar'); if (mBar) mBar.classList.add('hidden');
+  const vr = state.vocabRace;
+  if (!vr) { state.stuPageMode = 'home'; renderStudent(); return; }
+  const total = vr.deck.length;
+  if (vr.done) {
+    const ranked = [{ id: 'me', name: state.userName || 'Bạn', av: '🍐', progress: vr.progress }, ...(vr.peers || [])].sort((a, b) => b.progress - a.progress);
+    const myRank = ranked.findIndex(x => x.id === 'me') + 1;
+    root.innerHTML = `
+      <div class="min-h-[85vh] flex items-center justify-center p-4">
+        <div class="apple-card p-6 sm:p-8 max-w-lg w-full space-y-5">
+          <div class="text-center space-y-1">
+            <div class="text-4xl">${myRank === 1 ? '🏆' : '👏'}</div>
+            <h2 class="text-xl font-bold text-[#2E3856]">${vr.progress >= total ? 'Hoàn thành đường đua!' : 'Đã kết thúc'}</h2>
+            <p class="text-xs text-[#86868B]">Hạng #${myRank} · ${vr.progress}/${total} · Sai ${vr.wrongCount} lần</p>
+          </div>
+          <div class="space-y-1.5">
+            ${ranked.map((r, i) => `
+              <div class="px-4 py-2.5 rounded-xl flex items-center justify-between text-xs ${r.id==='me' ? 'bg-teal-50 text-teal-800 font-bold border border-teal-200' : 'bg-[#F5F5F7] text-[#1D1D1F]'}">
+                <span>${i + 1}. ${r.av || '🦊'} ${escapeVrHtml(r.name)}</span>
+                <span class="tabular-nums font-bold">${r.progress} / ${total}</span>
+              </div>
+            `).join('')}
+          </div>
+          ${vr.wrongLog.length > 0 ? `
+            <div class="rounded-xl bg-rose-50 p-3.5 space-y-1">
+              <div class="text-xs font-bold text-rose-700">Từ vừa sai (${vr.wrongLog.length})</div>
+              ${vr.wrongLog.map(w => `<div class="text-xs text-[#1D1D1F]"><strong>${escapeVrHtml(w.en)}</strong> — ${escapeVrHtml(w.vi)}</div>`).join('')}
+            </div>
+          ` : ''}
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="stopVrMusic();state.stuPageMode='home';renderStudent();" class="flex-1 py-2.5 px-3 rounded-full bg-[#F2F2F7] text-xs font-bold text-[#1D1D1F]">Thoát</button>
+            <button type="button" onclick="startVocabAnagram('${vr.gameId}')" class="flex-1 py-2.5 px-3 rounded-full bg-sky-50 text-[#0EA5E9] border border-sky-200 text-xs font-bold">🧩 Ghép chữ</button>
+            <button type="button" onclick="startVocabRace('${vr.gameId}')" class="flex-1 py-2.5 px-3 rounded-full bg-[#4255FF] text-white text-xs font-bold">Chơi lại</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const cur = vr.deck[vr.qIdx];
+  const racers = [...(vr.peers || []), { id: 'me', name: state.userName || 'Bạn', av: '🍐', progress: vr.progress }];
+  const myPct = Math.min(98, Math.round((vr.progress / Math.max(1, total)) * 100));
+  root.innerHTML = `
+    <div class="-m-4 sm:-m-6 min-h-[100dvh] bg-[#F6F7FB] flex flex-col">
+      <header class="bg-white border-b border-slate-200/80 px-3 sm:px-6 py-2 min-h-14 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="font-bold text-sm sm:text-base text-[#2E3856] truncate max-w-[160px] sm:max-w-xs">${escapeVrHtml(vr.title)}</div>
+          ${renderVocabModeSwitcher(vr.gameId, 'race')}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          ${vr.timeLimitType && vr.timeLimitType !== 'none' ? `<span id="vrClockPill" class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 text-xs font-bold tabular-nums">⏱ ${vr.timeLeftFmt || ''}</span>` : ''}<span class="text-xs sm:text-sm font-bold text-[#2E3856] tabular-nums">${vr.progress} / ${total}</span>
+          <span class="w-7 h-7 rounded-full bg-teal-50 border border-teal-300 flex items-center justify-center text-sm">🍐</span>
+          <button type="button" onclick="toggleVrMusic()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-xs">${vr.musicOn ? '🔊' : '🔇'}</button>
+          <button type="button" onclick="stopVrMusic();vr.done=true;renderStudent();" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#2E3856]">Kết thúc</button>
+        </div>
+      </header>
+
+      ${vr.wrongMode ? `
+        <div class="bg-[#E14A3B] text-white px-4 sm:px-8 py-2 flex items-center justify-between text-xs sm:text-sm font-bold">
+          <span>😔 Chưa đúng! ${vr.resetWrong ? 'Tụt về vạch 0/' + total : 'Sai ' + vr.wrongStreak + '/' + vr.resetWrong}</span>
+          <span id="vrWrongCd" class="w-6 h-6 rounded-full border-2 border-white flex items-center justify-center text-xs tabular-nums">${vr.wrongCd}</span>
+        </div>
+      ` : `
+        <div class="relative h-1.5 bg-slate-200/80 w-full">
+          <div style="width:${myPct}%" class="h-full bg-[#14B8A6] transition-all duration-500"></div>
+          ${racers.map(r => {
+            const pct = Math.min(97, Math.max(1.5, Math.round((r.progress / Math.max(1, total)) * 95) + 1.5));
+            const isMe = r.id === 'me';
+            return `<div style="left:${pct}%" title="${escapeVrHtml(r.name)}: ${r.progress}/${total}" class="absolute -top-2.5 -translate-x-1/2 w-6 h-6 rounded-full bg-white shadow border-2 ${isMe ? 'border-[#14B8A6] z-20 scale-110' : 'border-slate-300 z-10 opacity-85'} flex items-center justify-center text-xs transition-all duration-500">${r.av || '🦊'}</div>`;
+          }).join('')}
+        </div>
+      `}
+
+      ${vr.wrongMode ? `
+        <div class="flex-1 flex flex-col items-center justify-center p-6">
+          <div class="max-w-xl w-full space-y-8">
+            <div class="text-center text-3xl sm:text-4xl font-bold text-[#2E3856]">${escapeVrHtml(cur.ask)}</div>
+            <div class="space-y-5 text-sm sm:text-base">
+              <div><div class="text-xs font-semibold text-slate-400 mb-1">Bạn cho rằng:</div><div class="text-[#2E3856] font-medium">${escapeVrHtml(cur.opts[vr.pickedOpt]?.text || '')}</div></div>
+              <div><div class="text-xs font-semibold text-emerald-600 mb-1">Đáp án đúng:</div><div class="text-[#2E3856] font-semibold">${escapeVrHtml(cur.correct)}</div></div>
+            </div>
+          </div>
+        </div>
+      ` : `
+        <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 gap-6 sm:gap-10">
+          <div class="text-center space-y-1.5 cursor-pointer" onclick="speakText('${cur.ask.replace(/'/g, "\\'")}', 1)">
+            <div class="text-2xl sm:text-4xl font-bold text-[#2E3856] tracking-tight">${escapeVrHtml(cur.ask)}</div>
+            ${cur.ipa ? `<div class="text-lg sm:text-2xl font-bold text-[#2E3856]">-</div><div class="text-xl sm:text-3xl font-bold text-[#2E3856]">${escapeVrHtml(cur.ipa)}</div>` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 max-w-4xl w-full">
+            ${cur.opts.map((opt, idx) => `
+              <button type="button" ${vr.answered ? 'disabled' : ''} onclick="pickVocabOption(${idx})" class="px-4 sm:px-5 py-3.5 min-h-[92px] sm:min-h-[108px] rounded-xl flex items-center ${opt.img ? 'justify-start text-left' : 'justify-center text-center'} gap-3 transition ${vr.answered && opt.ok ? 'bg-[#A7F3D0] border border-[#34D399]' : 'bg-white shadow-sm border border-transparent hover:border-slate-300'}">
+                ${opt.img ? `<img src="${escapeVrHtml(opt.img)}" alt="" class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover shrink-0 border border-slate-200/80 bg-slate-50" onerror="this.style.display='none'" />` : ''}
+                <span class="text-sm sm:text-base font-medium text-[#2E3856]">${escapeVrHtml(opt.text)}</span>
+                ${(vr.answered && opt.ok) ? '<span class="ml-auto w-7 h-7 rounded-full bg-white text-emerald-600 font-bold flex items-center justify-center shrink-0">✓</span>' : ''}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderVocabAnagramView() {
+  const root = document.getElementById('studentView');
+  const topHdr = document.getElementById('appTopHeader');
+  if (topHdr) { topHdr.classList.add('hidden', 'md:flex'); }
+  const mBar = document.getElementById('mobileStudentTabBar'); if (mBar) mBar.classList.add('hidden');
+  const va = state.vocabAnagram;
+  if (!va) { state.stuPageMode = 'home'; renderStudent(); return; }
+  const total = va.deck.length;
+
+  if (va.done) {
+    root.innerHTML = `
+      <div class="min-h-[85vh] flex items-center justify-center p-4">
+        <div class="apple-card p-6 sm:p-8 max-w-lg w-full space-y-5">
+          <div class="text-center space-y-1.5">
+            <div class="text-4xl">${va.solvedCount >= total ? '🏆' : '🧩'}</div>
+            <h2 class="text-xl font-bold text-[#1D1D1F]">Tổng kết Ghép chữ</h2>
+            <p class="text-sm font-bold text-[#0EA5E9]">+${va.score} điểm · Hoàn thành ${va.solvedCount}/${total} từ</p>
+          </div>
+          <div class="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+            ${va.deck.map((w, i) => `
+              <div class="px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs ${w.solved ? 'bg-sky-50 border border-sky-200 text-sky-900' : 'bg-[#F5F5F7] text-[#6E6E73]'}">
+                <div class="min-w-0">
+                  <span class="font-bold text-[#1D1D1F]">${i + 1}. ${escapeVrHtml(w.en)}</span>
+                  <span class="ml-1.5">${escapeVrHtml(w.vi)}</span>
+                </div>
+                <span class="font-bold shrink-0 ${w.solved ? 'text-[#0EA5E9]' : 'text-slate-400'}">${w.solved ? '+' + w.earned + 'đ' : 'Chưa xong'}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="state.stuPageMode='home';renderStudent();" class="flex-1 py-2.5 px-3 rounded-full bg-[#F2F2F7] text-xs font-bold text-[#1D1D1F]">Thoát</button>
+            <button type="button" onclick="startVocabRace('${va.gameId}')" class="flex-1 py-2.5 px-3 rounded-full bg-indigo-50 text-[#4255FF] border border-indigo-200 text-xs font-bold">🏁 Quizlet Live</button>
+            <button type="button" onclick="startVocabAnagram('${va.gameId}')" class="flex-1 py-2.5 px-3 rounded-full bg-[#0EA5E9] text-white text-xs font-bold">Chơi lại</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const cur = va.deck[va.qIdx];
+  const wordGroups = [];
+  let currentGroup = [];
+  cur.slots.forEach((s, idx) => {
+    if (s.type === 'fixed' && s.char === ' ') {
+      if (currentGroup.length) { wordGroups.push(currentGroup); currentGroup = []; }
+    } else {
+      currentGroup.push({ ...s, idx });
+    }
+  });
+  if (currentGroup.length) wordGroups.push(currentGroup);
+
+  root.innerHTML = `
+    <div class="-m-4 sm:-m-6 min-h-[100dvh] bg-[#F6F7FB] flex flex-col">
+      <header class="bg-white border-b border-slate-200/80 px-3 sm:px-6 py-2 min-h-14 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="font-bold text-sm sm:text-base text-[#2E3856] truncate max-w-[160px] sm:max-w-xs">${escapeVrHtml(va.title)}</div>
+          ${renderVocabModeSwitcher(va.gameId, 'anagram')}
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-2.5 py-1 rounded-full bg-sky-50 text-[#0EA5E9] border border-sky-200 text-xs font-bold tabular-nums">⭐ ${va.score} điểm</span>
+          <span class="text-xs sm:text-sm font-bold text-[#2E3856] tabular-nums">${va.qIdx + 1} / ${total}</span>
+          <button type="button" onclick="vaDoneConfirm()" class="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#2E3856]">Kết thúc</button>
+        </div>
+      </header>
+
+      <div class="w-full h-1.5 bg-slate-200/80">
+        <div style="width:${Math.round(((va.qIdx + (cur.solved ? 1 : 0)) / Math.max(1, total)) * 100)}%" class="h-full bg-[#0EA5E9] transition-all duration-300"></div>
+      </div>
+
+      <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 items-center max-w-4xl w-full">
+          <div class="md:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3 min-h-[200px]">
+            ${cur.img ? `<img src="${escapeVrHtml(cur.img)}" alt="" class="w-36 h-36 sm:w-44 sm:h-44 rounded-xl object-cover border border-slate-200 bg-slate-50" onerror="this.style.display='none'" />` : '<div class="w-12 h-12 rounded-2xl bg-sky-50 text-[#0EA5E9] flex items-center justify-center text-2xl">🧩</div>'}
+            <div class="space-y-1">
+              <div class="text-xl sm:text-2xl font-bold text-[#1D1D1F] leading-snug">
+                ${escapeVrHtml(cur.vi)}
+                ${cur.posHint ? `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold align-middle">${escapeVrHtml(cur.posHint)}</span>` : ''}
+              </div>
+              ${cur.ipa ? `<div class="text-sm sm:text-base font-medium text-[#6E6E73]">${escapeVrHtml(cur.ipa)}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="md:col-span-7 flex flex-col items-center gap-5 w-full">
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="speakVrWord('${cur.cleanEn.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white shadow-sm border border-slate-200 hover:border-[#0EA5E9] text-sm font-semibold text-[#1D1D1F] transition active:scale-95">
+                <span class="text-lg">🔊</span>
+                <span>Nghe phát âm</span>
+              </button>
+              ${cur.solved ? `<span class="px-3 py-1.5 rounded-full bg-[#0EA5E9] text-white text-xs font-extrabold shadow-sm animate-bounce">+${cur.earned} điểm</span>` : ''}
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2 min-h-[48px]">
+              ${cur.tiles.map(t => `
+                <button type="button" ${t.used || cur.solved ? 'disabled' : ''} onclick="pickAnagramTile(${t.id})" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-bold text-base sm:text-lg flex items-center justify-center transition ${t.used ? 'bg-slate-200 text-transparent border border-slate-200 shadow-none cursor-default' : 'bg-slate-700 hover:bg-slate-800 text-white shadow-sm active:scale-95 cursor-pointer'}">${escapeVrHtml(t.char)}</button>
+              `).join('')}
+            </div>
+
+            <div class="w-full bg-white/80 rounded-2xl border border-slate-200/90 p-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 min-h-[76px]">
+              ${wordGroups.map(grp => `
+                <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                  ${grp.map(item => {
+                    if (item.type === 'fixed') {
+                      return `<span class="px-1 font-bold text-xl text-slate-500 select-none">${escapeVrHtml(item.char)}</span>`;
+                    }
+                    const tile = item.filledTileId !== null ? cur.tiles.find(t => t.id === item.filledTileId) : null;
+                    let cls = 'bg-slate-50 border-2 border-dashed border-slate-300 text-transparent';
+                    if (cur.solved) {
+                      cls = 'bg-[#0EA5E9] border-2 border-[#0EA5E9] text-white shadow-md scale-105';
+                    } else if (tile) {
+                      cls = cur.wrongAttempt
+                        ? 'bg-rose-50 border-2 border-rose-400 text-rose-700 cursor-pointer'
+                        : 'bg-white border-2 border-slate-700 text-slate-800 shadow-sm hover:border-rose-400 cursor-pointer';
+                    }
+                    return `<button type="button" ${!tile || cur.solved ? 'disabled' : ''} onclick="returnAnagramSlot(${item.idx})" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-bold text-base sm:text-lg flex items-center justify-center transition-all ${cls}">${tile ? escapeVrHtml(tile.char) : '_'}</button>`;
+                  }).join('')}
+                </div>
+              `).join('')}
+            </div>
+
+            ${cur.wrongAttempt ? `<div class="text-xs font-semibold text-rose-600">Chưa đúng thứ tự! Chạm vào ô chữ bên dưới hoặc bấm Backspace để sửa.</div>` : `<div class="text-[11px] text-[#86868B]">Chạm chữ cái hoặc gõ bàn phím để ghép · Backspace để trả chữ</div>`}
+
+            <div class="flex items-center gap-3 pt-1">
+              <button type="button" ${va.qIdx <= 0 ? 'disabled' : ''} onclick="prevAnagramWord()" class="w-10 h-10 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-sm font-bold text-[#1D1D1F] disabled:opacity-40 hover:bg-slate-50">◀</button>
+              <span class="text-xs font-semibold text-[#6E6E73] tabular-nums">Từ ${va.qIdx + 1} / ${total}</span>
+              <button type="button" onclick="nextAnagramWord()" class="w-10 h-10 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-sm font-bold text-[#1D1D1F] hover:bg-slate-50">▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function vaDoneConfirm() {
+  if (state.vocabAnagram) {
+    state.vocabAnagram.done = true;
+    renderStudent();
+  }
+}
+
+const _origRenderStudentForVocab = typeof renderStudent === 'function' ? renderStudent : null;
+if (_origRenderStudentForVocab) {
+  window.renderStudent = function () {
+    if (state.stuPageMode === 'vocab_race') {
+      renderVocabRaceView();
+      return;
+    }
+    if (state.stuPageMode === 'vocab_anagram') {
+      renderVocabAnagramView();
+      return;
+    }
+    return _origRenderStudentForVocab.apply(this, arguments);
+  };
+  renderStudent = window.renderStudent;
+}
+
 
 
 document.getElementById('tabAuthLogin').addEventListener('click', () => {
@@ -4637,6 +5119,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796203570"></script>
+<script type="module" src="./app-backend.js?v=1796204933"></script>
 </body>
 </html>
