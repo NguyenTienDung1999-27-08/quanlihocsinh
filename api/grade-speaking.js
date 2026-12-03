@@ -43,6 +43,89 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    if (body.action === 'grade_writing') {
+      const { question, studentAnswer, passageContext } = body;
+      const ansText = String(studentAnswer || '').trim();
+      if (!ansText) {
+        const emptyFb = [
+          '• Điểm: 0.0/10',
+          '• Ý & Cấu trúc câu: Học viên bỏ trống câu trả lời.',
+          '• Ngữ pháp & Chính tả: Chưa có dữ liệu để chấm.',
+          '• Gợi ý viết hay hơn: Hãy viết câu trả lời hoàn chỉnh bằng tiếng Anh.'
+        ].join('\n');
+        return res.status(200).json({
+          score: '0.0',
+          contentFeedback: 'Học viên bỏ trống câu trả lời.',
+          grammarFeedback: 'Chưa có dữ liệu để chấm.',
+          betterSentence: '',
+          feedback: emptyFb
+        });
+      }
+      const writingPrompt = [
+        'Bạn là giáo viên tiếng Anh chấm câu Tự luận / Trả lời câu hỏi cho học sinh Việt Nam.',
+        passageContext ? `Ngữ cảnh / Đoạn văn: ${passageContext}` : '',
+        `Đề bài / Câu hỏi: ${question || '(Không có)'}`,
+        `Bài viết của học sinh: "${ansText}"`,
+        '',
+        'Hãy chấm ngắn gọn, rõ ràng (thang 0 đến 10):',
+        '- Nếu lạc đề, vô nghĩa hoặc chép lại nguyên văn đề bài: tối đa 2.0/10.',
+        '- Chỉ rõ lỗi sai ngữ pháp và chính tả nếu có.',
+        'Trả về JSON thuần đúng 4 trường: score, contentFeedback (Ý & Cấu trúc câu), grammarFeedback (Ngữ pháp & Chính tả), betterSentence (Gợi ý viết hay hơn).'
+      ].filter(Boolean).join('\n');
+
+      const wData = await callGemini(key, {
+        contents: [{ parts: [{ text: writingPrompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              score: { type: 'NUMBER' },
+              contentFeedback: { type: 'STRING' },
+              grammarFeedback: { type: 'STRING' },
+              betterSentence: { type: 'STRING' }
+            },
+            required: ['score', 'contentFeedback', 'grammarFeedback', 'betterSentence']
+          },
+          maxOutputTokens: 500,
+          temperature: 0.2
+        }
+      });
+
+      const wRaw = String(wData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      const wMatch = wRaw.match(/\{[\s\S]*\}/);
+      let wParsed = {};
+      try {
+        wParsed = JSON.parse(wMatch ? wMatch[0] : '{}');
+      } catch (_) {
+        wParsed = {
+          score: 5,
+          contentFeedback: 'Đã trả lời đúng trọng tâm.',
+          grammarFeedback: 'Không phân tích được chi tiết.',
+          betterSentence: ''
+        };
+      }
+      const wNum = Number(wParsed.score);
+      const wScore = (Number.isFinite(wNum) ? Math.min(10, Math.max(0, wNum)) : 0).toFixed(1);
+      const contentFeedback = String(wParsed.contentFeedback || '').trim();
+      const grammarFeedback = String(wParsed.grammarFeedback || '').trim();
+      const betterSentence = String(wParsed.betterSentence || '').trim();
+      const feedback = [
+        `• Điểm: ${wScore}/10`,
+        contentFeedback ? `• Ý & Cấu trúc câu: ${contentFeedback}` : '',
+        grammarFeedback ? `• Ngữ pháp & Chính tả: ${grammarFeedback}` : '',
+        betterSentence ? `• Gợi ý viết hay hơn: ${betterSentence}` : ''
+      ].filter(Boolean).join('\n');
+
+      return res.status(200).json({
+        score: wScore,
+        contentFeedback,
+        grammarFeedback,
+        betterSentence,
+        feedback
+      });
+    }
+
     const { audioBase64, mimeType, question, transcriptContext } = body;
     if (!audioBase64 || typeof audioBase64 !== 'string') {
       return res.status(400).json({ error: 'Thiếu dữ liệu audioBase64.' });

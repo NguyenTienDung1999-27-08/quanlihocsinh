@@ -1403,6 +1403,8 @@ window.startExam = function (assignId) {
   window.state.stuPageMode = 'exam';
   window.state.examAnswers = {};
   window.state.examSubmitted = false;
+  window.state.examWritingAi = {};
+  window.state.examAiGrading = false;
   window.state.examFilter = 'all';
   window.state.examSeconds = 0;
   window.state.examSectionIdx = 0;
@@ -1422,8 +1424,11 @@ window.submitExam = async function () {
 
   clearInterval(window.state.examTimerRef);
   window.state.examSubmitted = true;
+  window.state.examWritingAi = {};
 
   const activeQs = window.getActiveExamQuestions();
+  const objQs = activeQs.filter(q => q.type !== 'writing');
+  const wrQs = activeQs.filter(q => q.type === 'writing');
   let rightCount = 0;
   let blankCount = 0;
   const compactAnswers = {};
@@ -1431,12 +1436,58 @@ window.submitExam = async function () {
     const raw = (window.state.examAnswers[q.id] || '').trim();
     compactAnswers[q.id] = raw;
     if (!raw) blankCount++;
-    if (q.ans && String(q.ans).trim() && raw.toLowerCase() === String(q.ans).trim().toLowerCase()) {
+    if (q.type !== 'writing' && q.ans && String(q.ans).trim() && raw.toLowerCase() === String(q.ans).trim().toLowerCase()) {
       rightCount++;
     }
   });
 
-  const scoreNum = Number(((rightCount / Math.max(1, activeQs.length)) * 10).toFixed(1));
+  if (wrQs.length > 0) {
+    window.state.examAiGrading = true;
+    window.renderStudent();
+    window.showToast(`Đang nhờ AI chấm ${wrQs.length} câu Tự luận...`);
+    await Promise.all(wrQs.map(async (q) => {
+      const rawAns = compactAnswers[q.id] || '';
+      try {
+        const resp = await fetch('/api/grade-speaking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'grade_writing',
+            question: q.prompt || '',
+            studentAnswer: rawAns,
+            passageContext: q.passage || ''
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data?.error || 'Lỗi chấm AI');
+        window.state.examWritingAi[q.id] = {
+          score: data.score || '0.0',
+          contentFeedback: data.contentFeedback || '',
+          grammarFeedback: data.grammarFeedback || '',
+          betterSentence: data.betterSentence || '',
+          feedback: data.feedback || ''
+        };
+      } catch (err) {
+        window.state.examWritingAi[q.id] = {
+          score: rawAns ? '5.0' : '0.0',
+          contentFeedback: rawAns ? 'Chưa kết nối được AI chấm chi tiết.' : 'Học viên bỏ trống câu trả lời.',
+          grammarFeedback: '',
+          betterSentence: '',
+          feedback: err?.message || 'Lỗi chấm AI'
+        };
+      }
+    }));
+    window.state.examAiGrading = false;
+  }
+
+  const objScore10 = objQs.length > 0 ? (rightCount / objQs.length) * 10 : 0;
+  const wrScore10 = wrQs.length > 0
+    ? (wrQs.reduce((sum, q) => sum + Number(window.state.examWritingAi[q.id]?.score || 0), 0) / wrQs.length)
+    : 0;
+  const rawScore10 = (objQs.length > 0 && wrQs.length > 0)
+    ? (0.6 * objScore10 + 0.4 * wrScore10)
+    : (wrQs.length > 0 ? wrScore10 : objScore10);
+  const scoreNum = Number(rawScore10.toFixed(1));
   const mins = String(Math.floor(window.state.examSeconds / 60)).padStart(2, '0');
   const secs = String(window.state.examSeconds % 60).padStart(2, '0');
 
@@ -1455,6 +1506,14 @@ window.submitExam = async function () {
         duration: `${mins}:${secs}`,
         flag: window.state.examSeconds < 20 ? `Nộp trong ${window.state.examSeconds} giây` : '',
         answers: compactAnswers,
+        writingAi: window.state.examWritingAi,
+        questionDetails: activeQs.map(q => ({
+          id: q.id,
+          qNum: q.qNum || '',
+          type: q.type || 'mc',
+          prompt: q.prompt || '',
+          ans: q.ans || ''
+        })),
         locked: true,
         attemptsCount: 1
       };
