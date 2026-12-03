@@ -10,6 +10,7 @@ import {
   getStudentByEmail,
   getPendingByEmail,
   subscribeToStudentDoc,
+  subscribeStudentPortalCollections,
   subscribeTeacherCollections,
   loadPublicBootstrap,
   loadClassesList,
@@ -54,6 +55,7 @@ const replaceArr = (arr, next) => {
 };
 
 let unsubscribeStudentDoc = null;
+let unsubscribeStudentPortal = null;
 let unsubscribeTeacherAll = null;
 let unsubscribeVocabLive = null;
 let unsubscribeVocabConfig = null;
@@ -64,12 +66,88 @@ window.SUBMISSIONS = window.SUBMISSIONS || [];
 window.APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
 window.VOCAB_GAMES = window.VOCAB_GAMES || [];
 window.VOCAB_LIVE_PEERS = window.VOCAB_LIVE_PEERS || {};
+window.TEACHER_NOTIFICATIONS = window.TEACHER_NOTIFICATIONS || [];
 
 function cleanupRealtimeListeners() {
   if (unsubscribeStudentDoc) { try { unsubscribeStudentDoc(); } catch (_) {} unsubscribeStudentDoc = null; }
+  if (unsubscribeStudentPortal) { try { unsubscribeStudentPortal(); } catch (_) {} unsubscribeStudentPortal = null; }
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
   if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
   if (unsubscribeVocabConfig) { try { unsubscribeVocabConfig(); } catch (_) {} unsubscribeVocabConfig = null; }
+}
+
+function renderTeacherBell() {
+  const badge = document.getElementById('teacherBellBadge');
+  const listEl = document.getElementById('teacherBellList');
+  const items = window.TEACHER_NOTIFICATIONS || [];
+  const unread = items.filter(x => !x.read).length;
+  if (badge) {
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+    badge.classList.toggle('hidden', unread === 0);
+  }
+  if (listEl) {
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="p-6 text-center text-xs text-[#86868B]">Chưa có thông báo mới.</div>';
+    } else {
+      listEl.innerHTML = items.map(n => `
+        <div class="px-4 py-3 text-xs ${n.read ? 'bg-white' : 'bg-[#0071E3]/[0.05]'}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-semibold text-[#1D1D1F]">${n.title}</div>
+            <span class="text-[10.5px] text-[#86868B] tabular-nums shrink-0">${n.time}</span>
+          </div>
+          <div class="text-[#6E6E73] mt-0.5">${n.body}${n.score ? ` · <strong class="text-[#0071E3]">${n.score}</strong>` : ''}</div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function pushTeacherNotification(title, body, score) {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  window.TEACHER_NOTIFICATIONS.unshift({
+    id: Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    title,
+    body,
+    score: score || '',
+    time,
+    read: false
+  });
+  if (window.TEACHER_NOTIFICATIONS.length > 50) window.TEACHER_NOTIFICATIONS.length = 50;
+  renderTeacherBell();
+  window.showToast(`🔔 ${title} ${body}${score ? ' (' + score + ')' : ''}`, 3500);
+}
+
+window.toggleTeacherBellDropdown = function (e) {
+  if (e) e.stopPropagation();
+  const dd = document.getElementById('teacherBellDropdown');
+  if (!dd) return;
+  const willOpen = dd.classList.contains('hidden');
+  dd.classList.toggle('hidden', !willOpen);
+  if (willOpen) renderTeacherBell();
+};
+
+window.markAllNotificationsRead = function () {
+  (window.TEACHER_NOTIFICATIONS || []).forEach(n => { n.read = true; });
+  renderTeacherBell();
+};
+
+window.clearTeacherNotifications = function () {
+  window.TEACHER_NOTIFICATIONS.length = 0;
+  renderTeacherBell();
+};
+
+if (!window._teacherBellBound) {
+  window._teacherBellBound = true;
+  document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('teacherBellWrap');
+    const dd = document.getElementById('teacherBellDropdown');
+    if (dd && wrap && !wrap.contains(e.target)) dd.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') document.getElementById('teacherBellDropdown')?.classList.add('hidden');
+  });
 }
 
 function stripLeadingTitleLines(lines) {
@@ -240,6 +318,7 @@ function showLoggedInShell(mode) {
   }
 
   const btnPrev = document.getElementById('btnPreviewStudent');
+  const bellWrap = document.getElementById('teacherBellWrap');
   const teacherEl = document.getElementById('teacherView');
   const studentEl = document.getElementById('studentView');
   const pendingEl = document.getElementById('pendingWaitView');
@@ -248,6 +327,7 @@ function showLoggedInShell(mode) {
 
   if (mode === 'pending') {
     btnPrev?.classList.add('hidden');
+    bellWrap?.classList.add('hidden');
     teacherEl?.classList.add('hidden');
     studentEl?.classList.add('hidden');
     mobileBar?.classList.add('hidden');
@@ -259,6 +339,7 @@ function showLoggedInShell(mode) {
   pendingEl?.classList.add('hidden');
   if (window.state.userRole === 'student') {
     btnPrev?.classList.add('hidden');
+    bellWrap?.classList.add('hidden');
     teacherEl?.classList.add('hidden');
     studentEl?.classList.remove('hidden');
     floatContact?.classList.remove('hidden');
@@ -267,6 +348,8 @@ function showLoggedInShell(mode) {
     studentEl?.classList.add('hidden');
     floatContact?.classList.add('hidden');
     btnPrev?.classList.remove('hidden');
+    bellWrap?.classList.remove('hidden');
+    renderTeacherBell();
     teacherEl?.classList.remove('hidden');
     window.renderTeacher();
   }
@@ -339,7 +422,7 @@ async function resolveUserSession(user) {
           if (_pendInit) {
             const added = (list || []).filter(p => !_seenPendingIds.has(String(p.id || p.email || '')));
             if (added.length > 0 && window.state.userRole !== 'student' && !window.state.previewStudent) {
-              window.showToast(`🔔 ${added[0].name || 'Học viên mới'} vừa đăng ký chờ duyệt vào lớp`);
+              added.forEach(p => pushTeacherNotification(p.name || 'Học viên mới', 'vừa đăng ký chờ duyệt vào lớp', ''));
             }
           }
           _pendInit = true;
@@ -352,7 +435,7 @@ async function resolveUserSession(user) {
           if (_subInit) {
             const added = (list || []).filter(s => !_seenSubIds.has(String(s.id)));
             if (added.length > 0 && window.state.userRole !== 'student' && !window.state.previewStudent) {
-              window.showToast(`🔔 ${added[0].studentName || 'Học viên'} vừa nộp bài ${added[0].title || ''}`);
+              added.forEach(s => pushTeacherNotification(s.studentName || 'Học viên', `vừa nộp bài ${s.title || ''}`, s.score || ''));
             }
           }
           _subInit = true;
@@ -391,6 +474,37 @@ async function resolveUserSession(user) {
 
       unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
         window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || '';
+      });
+
+      unsubscribeStudentPortal = subscribeStudentPortalCollections({
+        classId: stu.classId,
+        studentEmail: email,
+        onAssignments: (list) => {
+          replaceArr(window.ASSIGNMENTS, list);
+          recomputeDerivedStats();
+          if (window.state.stuPageMode === 'home') window.renderStudent();
+        },
+        onVocabGames: (list) => {
+          replaceArr(window.VOCAB_GAMES, list);
+          if (window.state.stuPageMode === 'home') window.renderStudent();
+        },
+        onSubmissions: (list) => {
+          replaceArr(window.SUBMISSIONS, list);
+          recomputeDerivedStats();
+          const curM = window.STUDENTS.find(x => String(x.id) === String(stu.id));
+          if (curM) window.state.currentStudent = curM;
+          if (window.state.stuPageMode === 'home') window.renderStudent();
+        },
+        onStudentDoc: (freshDoc) => {
+          if (!freshDoc) return;
+          const idx = window.STUDENTS.findIndex(x => String(x.id) === String(freshDoc.id));
+          if (idx >= 0) window.STUDENTS[idx] = { ...window.STUDENTS[idx], ...freshDoc };
+          else window.STUDENTS.push(freshDoc);
+          recomputeDerivedStats();
+          const curM = window.STUDENTS.find(x => String(x.id) === String(freshDoc.id));
+          if (curM) window.state.currentStudent = curM;
+          if (window.state.stuPageMode === 'home') window.renderStudent();
+        }
       });
 
       // Khôi phục trạng thái bài Speaking Q&A đã nộp từ Firestore

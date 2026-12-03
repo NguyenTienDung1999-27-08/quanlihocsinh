@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796284909" />
+  <link rel="manifest" href="./manifest.json?v=1796286131" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -168,6 +168,24 @@
           <div id="topBreadcrumb" class="flex items-center gap-2 text-[14px] font-medium text-[#86868B] min-w-0 truncate"></div>
         </div>
         <div class="flex items-center gap-2.5 shrink-0">
+          <div id="teacherBellWrap" class="hidden relative">
+            <button id="btnTeacherBell" type="button" onclick="if(typeof toggleTeacherBellDropdown==='function')toggleTeacherBellDropdown(event)" title="Thông báo" class="relative w-9 h-9 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] flex items-center justify-center text-sm transition">
+              <span>🔔</span>
+              <span id="teacherBellBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF3B30] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">0</span>
+            </button>
+            <div id="teacherBellDropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-black/[0.08] z-50 overflow-hidden">
+              <div class="px-4 py-2.5 bg-[#FBFBFD] border-b border-black/[0.06] flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-[#1D1D1F]">Lịch sử thông báo</span>
+                <div class="flex items-center gap-2.5 text-[11px] font-semibold">
+                  <button type="button" onclick="if(typeof markAllNotificationsRead==='function')markAllNotificationsRead()" class="text-[#0071E3] hover:underline">Đánh dấu đã đọc</button>
+                  <button type="button" onclick="if(typeof clearTeacherNotifications==='function')clearTeacherNotifications()" class="text-[#FF3B30] hover:underline">Xóa</button>
+                </div>
+              </div>
+              <div id="teacherBellList" class="max-h-80 overflow-y-auto divide-y divide-black/[0.05]">
+                <div class="p-6 text-center text-xs text-[#86868B]">Chưa có thông báo mới.</div>
+              </div>
+            </div>
+          </div>
           <button id="btnPreviewStudent" type="button" onclick="toggleStudentPreview()" class="hidden px-3.5 py-1.5 rounded-full bg-[#0071E3]/10 hover:bg-[#0071E3]/15 text-[13.5px] font-semibold text-[#0071E3] transition">Xem giao diện Học viên</button>
           <button id="headerUserBadge" type="button" onclick="openProfileModal()" title="Chỉnh sửa thông tin cá nhân" class="px-3.5 py-1.5 rounded-full hover:bg-black/[0.04] text-[13.5px] font-medium text-[#1D1D1F] transition"></button>
           <button type="button" onclick="logout()" class="hidden sm:inline-flex px-3.5 py-1.5 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[13.5px] font-medium text-[#424245] transition">Đăng xuất</button>
@@ -372,12 +390,12 @@ var state = {
   speechListening: false
 };
 
-function showToast(msg) {
+function showToast(msg, durationMs) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.remove('hidden');
   clearTimeout(window._toastT);
-  window._toastT = setTimeout(() => t.classList.add('hidden'), 2600);
+  window._toastT = setTimeout(() => t.classList.add('hidden'), durationMs || 2600);
 }
 
 function handleGoogleLogin() {
@@ -396,12 +414,14 @@ function toggleStudentPreview() {
   const sb = document.getElementById('appSidebar');
   if (state.previewStudent) {
     if (btn) btn.textContent = 'Quay lại Quản lý';
+    document.getElementById('teacherBellWrap')?.classList.add('hidden');
     document.getElementById('teacherView').classList.add('hidden');
     document.getElementById('studentView').classList.remove('hidden');
     state.stuPageMode = 'home'; state.stuTab = 'tasks';
     renderStudent();
   } else {
     if (btn) btn.textContent = 'Xem giao diện Học viên';
+    if (state.userRole !== 'student') document.getElementById('teacherBellWrap')?.classList.remove('hidden');
     if (sb) { sb.style.display = ''; sb.classList.add('hidden', 'md:flex'); }
     document.getElementById('studentView').classList.add('hidden');
     document.getElementById('teacherView').classList.remove('hidden');
@@ -5827,6 +5847,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796284909"></script>
+<script type="module" src="./app-backend.js?v=1796286131"></script>
 </body>
 </html>

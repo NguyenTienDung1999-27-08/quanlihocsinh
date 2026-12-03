@@ -146,6 +146,36 @@ export function subscribeToStudentDoc(email, callback) {
   );
 }
 
+export function subscribeStudentPortalCollections({ classId, studentEmail, onAssignments, onVocabGames, onSubmissions, onStudentDoc }) {
+  const unsubs = [];
+  const cleanEmail = (studentEmail || '').trim().toLowerCase();
+  if (classId && onAssignments) {
+    unsubs.push(onSnapshot(
+      query(collection(db, 'assignments'), where('classIds', 'array-contains', classId)),
+      (snap) => { onAssignments(snap.docs.map(d => ({ id: d.id, ...d.data() }))); },
+      (err) => { console.warn('student onAssignments:', err); }
+    ));
+  }
+  if (classId && onVocabGames) {
+    unsubs.push(onSnapshot(
+      query(collection(db, 'vocab_games'), where('classId', '==', classId)),
+      (snap) => { onVocabGames(snap.docs.map(d => ({ id: d.id, ...d.data() }))); },
+      (err) => { console.warn('student onVocabGames:', err); }
+    ));
+  }
+  if (cleanEmail && onSubmissions) {
+    unsubs.push(onSnapshot(
+      query(collection(db, 'submissions'), where('studentEmail', '==', cleanEmail)),
+      (snap) => { onSubmissions(snap.docs.map(d => ({ id: d.id, ...d.data() }))); },
+      (err) => { console.warn('student onSubmissions:', err); }
+    ));
+  }
+  if (cleanEmail && onStudentDoc) {
+    unsubs.push(subscribeToStudentDoc(cleanEmail, onStudentDoc));
+  }
+  return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
+}
+
 export function subscribeTeacherCollections({
   onStaff,
   onPending,
