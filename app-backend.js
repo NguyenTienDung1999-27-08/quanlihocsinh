@@ -159,19 +159,35 @@ function purgeDeletedAssignSubs(assignId, assignTitle) {
 
 function recomputeDerivedStats() {
   const subsByStu = {};
+  const subsByEmail = {};
   window.SUBMISSIONS.forEach(sub => {
     if (!isSubmissionForExistingItem(sub)) return;
     const sid = String(sub.studentId || '');
-    if (!subsByStu[sid]) subsByStu[sid] = [];
-    subsByStu[sid].push(sub);
+    const em = String(sub.studentEmail || '').trim().toLowerCase();
+    if (sid) {
+      if (!subsByStu[sid]) subsByStu[sid] = [];
+      subsByStu[sid].push(sub);
+    }
+    if (em) {
+      if (!subsByEmail[em]) subsByEmail[em] = [];
+      subsByEmail[em].push(sub);
+    }
   });
 
   window.STUDENTS.forEach(stu => {
     if (!stu || typeof stu !== 'object') return;
     const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
-    const mySubs = subsByStu[String(stu.id)] || [];
+    const sid = String(stu.id || '');
+    const em = String(stu.email || '').trim().toLowerCase();
+    const mergedMap = new Map();
+    [...(subsByStu[sid] || []), ...(subsByEmail[em] || []), ...(Array.isArray(stu.subs) ? stu.subs : [])].forEach(sb => {
+      if (!sb || !isSubmissionForExistingItem(sb)) return;
+      const key = String(sb.id || `${sid}_${sb.assignmentId || sb.title || ''}`);
+      if (!mergedMap.has(key)) mergedMap.set(key, sb);
+    });
+    const mySubs = Array.from(mergedMap.values());
     stu.subs = mySubs;
-    const doneCount = new Set(mySubs.map(x => String(x.assignmentId))).size;
+    const doneCount = new Set(mySubs.map(x => String(x.assignmentId || x.title || ''))).size;
     stu.done = `${doneCount}/${clsAssigns.length}`;
 
     const nums = mySubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
@@ -311,12 +327,40 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       showLoggedInShell('teacher');
 
+      let _seenSubIds = new Set(window.SUBMISSIONS.map(x => String(x.id)));
+      let _seenPendingIds = new Set(window.PENDING_STUDENTS.map(x => String(x.id || x.email || '')));
+      let _subInit = false;
+      let _pendInit = false;
+
       unsubscribeTeacherAll = subscribeTeacherCollections({
         onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onStudents: (list) => { replaceArr(window.STUDENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onPending: (list) => { replaceArr(window.PENDING_STUDENTS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onPending: (list) => {
+          if (_pendInit) {
+            const added = (list || []).filter(p => !_seenPendingIds.has(String(p.id || p.email || '')));
+            if (added.length > 0 && window.state.userRole !== 'student' && !window.state.previewStudent) {
+              window.showToast(`🔔 ${added[0].name || 'Học viên mới'} vừa đăng ký chờ duyệt vào lớp`);
+            }
+          }
+          _pendInit = true;
+          _seenPendingIds = new Set((list || []).map(x => String(x.id || x.email || '')));
+          replaceArr(window.PENDING_STUDENTS, list);
+          if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
+        },
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onSubmissions: (list) => {
+          if (_subInit) {
+            const added = (list || []).filter(s => !_seenSubIds.has(String(s.id)));
+            if (added.length > 0 && window.state.userRole !== 'student' && !window.state.previewStudent) {
+              window.showToast(`🔔 ${added[0].studentName || 'Học viên'} vừa nộp bài ${added[0].title || ''}`);
+            }
+          }
+          _subInit = true;
+          _seenSubIds = new Set((list || []).map(x => String(x.id)));
+          replaceArr(window.SUBMISSIONS, list);
+          recomputeDerivedStats();
+          if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
+        },
         onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; },
@@ -1457,6 +1501,42 @@ window.startExam = function (assignId) {
   window.renderStudent();
 };
 
+async function persistStudentSubmission(stu, rawSubDoc) {
+  if (!stu || !rawSubDoc) return;
+  const subDoc = {
+    ...rawSubDoc,
+    id: String(rawSubDoc.id),
+    studentId: String(stu.id),
+    studentEmail: (stu.email || '').trim().toLowerCase(),
+    studentName: stu.name || rawSubDoc.studentName || '',
+    classId: stu.classId || rawSubDoc.classId || '',
+    assignmentId: String(rawSubDoc.assignmentId || '')
+  };
+  const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subDoc.id);
+  if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
+  else window.SUBMISSIONS.unshift(subDoc);
+
+  const curSubs = Array.isArray(stu.subs) ? [...stu.subs] : [];
+  const sIdx = curSubs.findIndex(x => String(x.id) === subDoc.id || (subDoc.assignmentId && String(x.assignmentId) === subDoc.assignmentId));
+  if (sIdx >= 0) curSubs[sIdx] = subDoc;
+  else curSubs.unshift(subDoc);
+  stu.subs = curSubs;
+  const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
+  const doneCount = new Set(curSubs.map(x => String(x.assignmentId || x.title || ''))).size;
+  stu.done = `${doneCount}/${clsAssigns.length}`;
+  const nums = curSubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
+  stu.avg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : 0;
+  stu.tier = stu.avg >= 8.5 ? 'gioi' : (stu.avg >= 6.5 ? 'kha' : 'yeu');
+  recomputeDerivedStats();
+
+  await saveSubmission(subDoc);
+  try {
+    await addStudent({ ...stu, subs: stu.subs, avg: stu.avg, done: stu.done, tier: stu.tier });
+  } catch (stuErr) {
+    console.warn('persistStudentSubmission update student stats error:', stuErr);
+  }
+}
+
 window.submitExam = async function () {
   const assign = window.ASSIGNMENTS.find(a => String(a.id) === String(window.state.examAssignId || window.state.currentAssignId)) || window.ASSIGNMENTS[0];
   const stu = window.state.currentStudent;
@@ -1559,30 +1639,8 @@ window.submitExam = async function () {
       locked: true,
       attemptsCount: nextAttempts
     };
-    const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
-    if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
-    else window.SUBMISSIONS.unshift(subDoc);
-
-    const curSubs = Array.isArray(stu.subs) ? [...stu.subs] : [];
-    const sIdx = curSubs.findIndex(x => String(x.id) === subId || String(x.assignmentId) === String(assign.id));
-    if (sIdx >= 0) curSubs[sIdx] = subDoc;
-    else curSubs.unshift(subDoc);
-    stu.subs = curSubs;
-    const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
-    const doneCount = new Set(curSubs.map(x => String(x.assignmentId))).size;
-    stu.done = `${doneCount}/${clsAssigns.length}`;
-    const nums = curSubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
-    stu.avg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : scoreNum;
-    stu.tier = stu.avg >= 8.5 ? 'gioi' : (stu.avg >= 6.5 ? 'kha' : 'yeu');
-    recomputeDerivedStats();
-
     try {
-      await saveSubmission(subDoc);
-      try {
-        await addStudent({ ...stu, subs: stu.subs, avg: stu.avg, done: stu.done, tier: stu.tier });
-      } catch (stuErr) {
-        console.warn('submitExam update student stats error:', stuErr);
-      }
+      await persistStudentSubmission(stu, subDoc);
     } catch (err) {
       console.error('submitExam save error:', err);
       window.showToast('Đã chấm điểm nhưng lỗi lưu Firestore: ' + (err.message || err.code));
@@ -1762,11 +1820,7 @@ window.submitShadowingWork = async function () {
         lineDetails,
         locked: true
       };
-      await saveSubmission(subDoc);
-      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
-      else window.SUBMISSIONS.unshift(subDoc);
-      recomputeDerivedStats();
+      await persistStudentSubmission(stu, subDoc);
     } catch (err) {
       console.error('submitShadowingWork save error:', err);
     }
@@ -1844,24 +1898,27 @@ window.submitSpeakingQA = async function (assignId, qLen) {
     const stu = window.state.currentStudent;
     if (stu) {
       const subId = `${stu.id}_${assignId}`;
+      const qaResults = results.map(({ idx, grade }) => ({
+        question: spQs[idx] || ('Câu ' + (idx + 1)),
+        score: grade.score,
+        transcript: grade.transcript,
+        feedback: grade.feedback
+      }));
       const subDoc = {
         id: subId,
         studentId: stu.id,
         studentName: stu.name,
         classId: stu.classId,
-        assignmentId: assignId,
+        assignmentId: String(assignId),
         title: dqAssign.title || 'Nghe chép & Trả lời',
         type: 'speaking_qa',
         score: `${avgScore}/10`,
         dictationText: dictVal,
         grades: window.state.speakingGrades[assignId],
+        qaResults,
         locked: true
       };
-      await saveSubmission(subDoc);
-      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
-      else window.SUBMISSIONS.unshift(subDoc);
-      recomputeDerivedStats();
+      await persistStudentSubmission(stu, subDoc);
     }
 
     window.state.speakingGrading = '';
