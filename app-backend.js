@@ -128,9 +128,39 @@ function blobToBase64(blob) {
   });
 }
 
+function isSubmissionForExistingItem(sub) {
+  if (!sub) return false;
+  const aid = sub.assignmentId !== undefined && sub.assignmentId !== null ? String(sub.assignmentId) : '';
+  const ttl = String(sub.title || '').trim();
+  if (sub.type === 'anagram' || sub.type === 'vocab_race') {
+    return (window.VOCAB_GAMES || []).some(g => (aid && String(g.id) === aid) || (ttl && g.title === ttl));
+  }
+  return (window.ASSIGNMENTS || []).some(a => (aid && String(a.id) === aid) || (ttl && a.title === ttl));
+}
+
+function purgeDeletedAssignSubs(assignId, assignTitle) {
+  const aid = assignId !== undefined && assignId !== null ? String(assignId) : '';
+  const ttl = String(assignTitle || '').trim();
+  const matches = (sb) => {
+    if (!sb) return false;
+    if (aid && String(sb.assignmentId) === aid) return true;
+    if (ttl && String(sb.title || '').trim() === ttl) return true;
+    return false;
+  };
+  for (let i = window.SUBMISSIONS.length - 1; i >= 0; i--) {
+    if (matches(window.SUBMISSIONS[i])) window.SUBMISSIONS.splice(i, 1);
+  }
+  (window.STUDENTS || []).forEach(stu => {
+    if (Array.isArray(stu.subs)) {
+      stu.subs = stu.subs.filter(sb => !matches(sb));
+    }
+  });
+}
+
 function recomputeDerivedStats() {
   const subsByStu = {};
   window.SUBMISSIONS.forEach(sub => {
+    if (!isSubmissionForExistingItem(sub)) return;
     const sid = String(sub.studentId || '');
     if (!subsByStu[sid]) subsByStu[sid] = [];
     subsByStu[sid].push(sub);
@@ -1005,10 +1035,12 @@ window.deleteSingleLibraryRow = async function (rk, isNew, isVg) {
         const idx = window.VOCAB_GAMES.findIndex(g => String(g.id) === rawId);
         if (idx >= 0) window.VOCAB_GAMES.splice(idx, 1);
       } else {
+        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
+        const oldTitle = idx >= 0 ? window.ASSIGNMENTS[idx].title : '';
         await deleteAssignmentDoc(rawId);
         await deleteSubmissionsByAssignment(rawId);
-        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
         if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+        purgeDeletedAssignSubs(rawId, oldTitle);
       }
       if (window.state.libEdits) delete window.state.libEdits[rawId];
     }
@@ -1039,10 +1071,12 @@ window.deleteSelectedLibraryRows = async function () {
         if (window.state.libEdits) delete window.state.libEdits[rawId];
       } else if (rk.startsWith('as_')) {
         const rawId = rk.slice(3);
+        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
+        const oldTitle = idx >= 0 ? window.ASSIGNMENTS[idx].title : '';
         await deleteAssignmentDoc(rawId);
         await deleteSubmissionsByAssignment(rawId);
-        const idx = window.ASSIGNMENTS.findIndex(a => String(a.id) === rawId);
         if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+        purgeDeletedAssignSubs(rawId, oldTitle);
         if (window.state.libEdits) delete window.state.libEdits[rawId];
       }
       delete window.state.libSelectedIds[rk];
@@ -1198,10 +1232,12 @@ window.submitSmartPush = async function (ids) {
 window.deleteAssignment = async function (assignId) {
   if (!confirm('Xóa bài tập này khỏi hệ thống?')) return;
   try {
+    const idx = window.ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
+    const oldTitle = idx >= 0 ? window.ASSIGNMENTS[idx].title : '';
     await deleteAssignmentDoc(String(assignId));
     try { await deleteSubmissionsByAssignment(String(assignId)); } catch (_) {}
-    const idx = window.ASSIGNMENTS.findIndex(x => String(x.id) === String(assignId));
     if (idx >= 0) window.ASSIGNMENTS.splice(idx, 1);
+    purgeDeletedAssignSubs(String(assignId), oldTitle);
     window.state.page = 'class';
     window.state.assignEditMode = false;
     recomputeDerivedStats();

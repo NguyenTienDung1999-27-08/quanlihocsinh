@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796282265" />
+  <link rel="manifest" href="./manifest.json?v=1796283586" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -273,7 +273,7 @@ var PENDING_STUDENTS = [
   { id: 'p2', name: 'Đỗ Khánh Linh', email: 'khanhlinh@gmail.com', phone: '0977.445.566', targetClass: 'A2' }
 ];
 
-var WEEKS_LIST = ['Tuần 5 (Đang diễn ra)', 'Tuần 4 (Đã đóng)'];
+var WEEKS_LIST = [];
 
 var EXAM_QUESTIONS = [];
 
@@ -1351,7 +1351,7 @@ function renderTeacher() {
             <h2 class="text-[15px] font-semibold tracking-[-0.015em] text-[#1D1D1F]">Bài tập đã giao theo Tuần</h2>
             <button type="button" onclick="openCreateWeekModal()" class="px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F2F2F7] text-xs font-medium text-[#0071E3] shadow-sm border border-black/[0.05] transition">+ Tạo tuần mới</button>
           </div>
-          ${allWeeks.map(w => {
+          ${allWeeks.length === 0 ? '<div class="apple-card p-8 text-center text-xs text-[#86868B]">Chưa có bài tập nào được giao cho lớp này.</div>' : allWeeks.map(w => {
             const items = clsAssigns.filter(a => a.week === w);
             const open = !!state.expandedWeeks[w];
             const isDictQaT = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
@@ -1483,43 +1483,19 @@ function renderTeacher() {
         const isHighAbsent = absent >= 3 || (totalSessions > 0 && (absent / totalSessions) > 0.2);
         return { s, sid, present, late, absent, pct, isHighAbsent, today: curRecs[sid] || '' };
       });
-      const sortedAttStats = state.attSortAbsent
-        ? [...stuAttStats].sort((a, b) => (b.absent - a.absent) || (a.pct - b.pct))
-        : stuAttStats;
-      const avgAttPct = stuAttStats.length > 0 && totalSessions > 0
-        ? Math.round(stuAttStats.reduce((sum, x) => sum + x.pct, 0) / stuAttStats.length)
-        : (totalSessions === 0 ? 100 : 0);
-      const highAbsentCount = stuAttStats.filter(x => x.isHighAbsent).length;
+      const sortedAttStats = stuAttStats;
 
       rightPaneHtml = `
         <div class="panel-enter space-y-4">
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
-              <div class="text-[11px] font-semibold uppercase text-slate-500">Tổng buổi đã dạy</div>
-              <div class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">${totalSessions}</div>
-            </div>
-            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
-              <div class="text-[11px] font-semibold uppercase text-slate-500">Chuyên cần TB</div>
-              <div class="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">${avgAttPct}%</div>
-            </div>
-            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
-              <div class="text-[11px] font-semibold uppercase text-slate-500">Vắng nhiều</div>
-              <div class="text-xl font-bold ${highAbsentCount > 0 ? 'text-rose-600' : 'text-slate-900'} tabular-nums mt-0.5">${highAbsentCount}</div>
-            </div>
-            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-center">
-              <button type="button" onclick="exportClassAttendanceExcel('${cls.id}')" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Xuất Excel</button>
-            </div>
-          </div>
-
           <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
               <div class="flex flex-wrap items-center gap-2.5">
                 <span class="text-xs font-semibold text-slate-900">Điểm danh buổi học</span>
                 <input type="date" value="${state.attDate}" onchange="loadAttDateLog('${cls.id}', this.value)" class="px-2.5 py-1 rounded border border-slate-300 text-xs" />
+                <span class="text-xs text-slate-500 tabular-nums">Tổng buổi đã dạy: <strong class="text-slate-800">${totalSessions}</strong></span>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="markAllPresent('${cls.id}')" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium">Tất cả Có mặt</button>
-                <button type="button" onclick="state.attSortAbsent=!state.attSortAbsent;renderTeacher();" class="px-3 py-1.5 rounded text-xs font-medium ${state.attSortAbsent ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-800'}">Xếp vắng nhiều lên đầu</button>
+                <button type="button" onclick="exportClassAttendanceExcel('${cls.id}')" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium">Xuất Excel</button>
                 <button type="button" onclick="saveClassAttendance('${cls.id}')" class="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu điểm danh</button>
               </div>
             </div>
@@ -2348,7 +2324,7 @@ function approvePending(pid) {
 function openCreateWeekModal() {
   openModal(`
     <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-base text-slate-900">Tạo tuần học mới</h3><button type="button" onclick="closeModal()" class="text-slate-400">×</button></div>
-    <input id="newWeekName" type="text" value="Tuần 6 (Sắp tới)" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
+    <input id="newWeekName" type="text" value="Tuần 1" class="w-full px-3 py-2 rounded-md border border-slate-300 text-sm mb-4" />
     <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-md border border-slate-300 text-xs font-medium">Hủy</button><button type="button" onclick="const w=document.getElementById('newWeekName').value.trim();if(w){WEEKS_LIST.unshift(w);state.expandedWeeks[w]=true;closeModal();renderTeacher();showToast('Đã tạo tuần mới!');}" class="px-4 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium">Tạo tuần</button></div>
   `);
 }
@@ -3356,6 +3332,19 @@ function confirmDeleteLevel(lvId) {
 }
 
 // === THỐNG KÊ & SOI BÀI CHI TIẾT ===
+function getValidStuSubs(stu) {
+  const raw = Array.isArray(stu && stu.subs) ? stu.subs : [];
+  return raw.filter(sb => {
+    if (!sb) return false;
+    const aid = sb.assignmentId !== undefined && sb.assignmentId !== null ? String(sb.assignmentId) : '';
+    const ttl = String(sb.title || '').trim();
+    if (sb.type === 'anagram' || sb.type === 'vocab_race') {
+      return (window.VOCAB_GAMES || []).some(g => (aid && String(g.id) === aid) || (ttl && g.title === ttl));
+    }
+    return (window.ASSIGNMENTS || []).some(a => (aid && String(a.id) === aid) || (ttl && a.title === ttl));
+  });
+}
+
 function renderTeacherAnalyticsPane() {
   let rightPaneHtml = '';
       const tiers = [
@@ -3400,17 +3389,21 @@ function renderTeacherAnalyticsPane() {
             </div>
           ` : ''}
 
-          ${stu ? `
+          ${stu ? (() => {
+            const validSubs = getValidStuSubs(stu);
+            const nums = validSubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
+            const validAvg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : 0;
+            return `
             <div class="panel-enter flex-1 min-w-[260px] apple-card overflow-hidden">
               <div class="px-5 py-4 flex items-center justify-between border-b border-black/[0.05]">
                 <div>
                   <span class="font-semibold text-[15px] tracking-[-0.015em] text-[#1D1D1F]">${stu.name}</span>
                   <div class="text-xs text-[#86868B]">${stu.email}</div>
                 </div>
-                <span class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-xs font-semibold text-[#0071E3] tabular-nums">${stu.subs && stu.subs.length > 0 ? 'TB ' + stu.avg : 'Chưa có điểm'}</span>
+                <span class="px-3 py-1 rounded-full bg-[#0071E3]/10 text-xs font-semibold text-[#0071E3] tabular-nums">${validSubs.length > 0 ? 'TB ' + validAvg : 'Chưa có điểm'}</span>
               </div>
               <div class="divide-y divide-black/[0.05]">
-                ${stu.subs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Chưa nộp bài nào.</div>' : stu.subs.map(sb => `
+                ${validSubs.length === 0 ? '<div class="p-5 text-xs text-[#FF3B30]">Chưa nộp bài nào.</div>' : validSubs.map(sb => `
                   <button type="button" onclick="openFullSubmissionPage('${String(stu.id)}', '${String(sb.id)}')" class="hover-row w-full text-left px-5 py-3.5 hover:bg-[#F5F5F7]/70 text-[13px] transition flex items-center justify-between gap-3">
                     <div>
                       <div class="font-medium text-[#1D1D1F]">${sb.title}</div>
@@ -3425,7 +3418,7 @@ function renderTeacherAnalyticsPane() {
                 `).join('')}
               </div>
             </div>
-          ` : ''}
+          `; })() : ''}
         </div>
       `;
   return rightPaneHtml;
@@ -5744,6 +5737,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796282265"></script>
+<script type="module" src="./app-backend.js?v=1796283586"></script>
 </body>
 </html>
