@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796286131" />
+  <link rel="manifest" href="./manifest.json?v=1796286809" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3585,7 +3585,7 @@ function renderTeacherSubmissionPage(bc, root) {
           </div>
           <span class="text-lg font-bold text-[#0071E3] tabular-nums">${sub.score || '—'}</span>
         </div>
-        ${sub.audioUrl ? `<div class="mb-4"><div class="text-xs font-semibold text-[#6E6E73] mb-1">File ghi âm của học viên:</div><audio controls src="${sub.audioUrl}" class="h-9 w-full"></audio></div>` : ''}
+        ${(sub.audioUrl && !lineList.some(d => !!(d.audioUrl || d.recordingUrl))) ? `<div class="mb-4"><div class="text-xs font-semibold text-[#6E6E73] mb-1">File ghi âm của học viên:</div><audio controls src="${sub.audioUrl}" class="h-9 w-full"></audio></div>` : ''}
         ${bodyHtml}
       </div>
     `;
@@ -4528,7 +4528,10 @@ function renderStudent() {
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=activeLines[state.shadowIdx].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
             ${state.speechListening ? `
-              <button type="button" onclick="stopSpeechShadowing()" class="px-3.5 py-1.5 rounded-md border border-rose-500 bg-rose-50 text-rose-700 text-xs font-semibold">⏹ Dừng thu âm</button>
+              <button type="button" onclick="stopSpeechShadowing()" class="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white border border-rose-600 shadow-sm text-xs font-semibold inline-flex items-center gap-1.5">
+                <span class="animate-pulse">🔴</span>
+                <span>Đang ghi âm... <span id="shadowRecTimer" class="tabular-nums">${String(Math.floor((state.shadowRecSeconds||0)/60)).padStart(2,'0')}:${String((state.shadowRecSeconds||0)%60).padStart(2,'0')}</span> (Bấm để dừng)</span>
+              </button>
             ` : `
               <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium">${state.speechUploading === cur.id ? 'Đang xử lý...' : '🎙 Thu âm đọc theo'}</button>
             `}
@@ -5847,6 +5850,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796286131"></script>
+<script type="module" src="./app-backend.js?v=1796286809"></script>
 </body>
 </html>

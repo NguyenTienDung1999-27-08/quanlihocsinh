@@ -77,6 +77,10 @@ function cleanupRealtimeListeners() {
 }
 
 function renderTeacherBell() {
+  const wrap = document.getElementById('teacherBellWrap');
+  if (wrap && window.state.userRole && window.state.userRole !== 'student' && !window.state.previewStudent) {
+    wrap.classList.remove('hidden');
+  }
   const badge = document.getElementById('teacherBellBadge');
   const listEl = document.getElementById('teacherBellList');
   const items = window.TEACHER_NOTIFICATIONS || [];
@@ -84,6 +88,7 @@ function renderTeacherBell() {
   if (badge) {
     badge.textContent = unread > 99 ? '99+' : String(unread);
     badge.classList.toggle('hidden', unread === 0);
+    badge.style.display = unread > 0 ? 'flex' : 'none';
   }
   if (listEl) {
     if (items.length === 0) {
@@ -410,7 +415,8 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       showLoggedInShell('teacher');
 
-      let _seenSubIds = new Set(window.SUBMISSIONS.map(x => String(x.id)));
+      const subSig = (s) => `${s.id}::${s.attemptsCount || 1}::${s.score || ''}::${s.createdAt?.seconds || ''}`;
+      let _seenSubIds = new Set(window.SUBMISSIONS.map(subSig));
       let _seenPendingIds = new Set(window.PENDING_STUDENTS.map(x => String(x.id || x.email || '')));
       let _subInit = false;
       let _pendInit = false;
@@ -433,13 +439,13 @@ async function resolveUserSession(user) {
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onSubmissions: (list) => {
           if (_subInit) {
-            const added = (list || []).filter(s => !_seenSubIds.has(String(s.id)));
+            const added = (list || []).filter(s => !_seenSubIds.has(subSig(s)));
             if (added.length > 0 && window.state.userRole !== 'student' && !window.state.previewStudent) {
               added.forEach(s => pushTeacherNotification(s.studentName || 'Học viên', `vừa nộp bài ${s.title || ''}`, s.score || ''));
             }
           }
           _subInit = true;
-          _seenSubIds = new Set((list || []).map(x => String(x.id)));
+          _seenSubIds = new Set((list || []).map(subSig));
           replaceArr(window.SUBMISSIONS, list);
           recomputeDerivedStats();
           if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
@@ -1767,8 +1773,16 @@ window.submitExam = async function () {
 
 let _shadowMediaRec = null;
 let _shadowStopPromise = null;
+let _shadowRecTimer = null;
+
+function _fmtShadowSec(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
 
 window.stopSpeechShadowing = function () {
+  clearInterval(_shadowRecTimer);
+  _shadowRecTimer = null;
   if (_shadowMediaRec && _shadowMediaRec.state === 'recording') {
     try { _shadowMediaRec.stop(); } catch (_) {}
   }
@@ -1794,6 +1808,18 @@ window.startSpeechShadowing = async function (lineId, expectedText) {
     const mr = new MediaRecorder(stream);
     _shadowMediaRec = mr;
     window.state.speechListening = true;
+    window.state.shadowRecSeconds = 0;
+    clearInterval(_shadowRecTimer);
+    _shadowRecTimer = setInterval(() => {
+      if (!window.state.speechListening) {
+        clearInterval(_shadowRecTimer);
+        _shadowRecTimer = null;
+        return;
+      }
+      window.state.shadowRecSeconds = (window.state.shadowRecSeconds || 0) + 1;
+      const tEl = document.getElementById('shadowRecTimer');
+      if (tEl) tEl.textContent = _fmtShadowSec(window.state.shadowRecSeconds);
+    }, 1000);
     window.renderStudent();
 
     _shadowStopPromise = new Promise((resolve) => {
@@ -1801,6 +1827,9 @@ window.startSpeechShadowing = async function (lineId, expectedText) {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
       mr.onstop = async () => {
+        clearInterval(_shadowRecTimer);
+        _shadowRecTimer = null;
+        window.state.shadowRecSeconds = 0;
         try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
         window.state.speechListening = false;
         const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
