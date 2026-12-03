@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796272300" />
+  <link rel="manifest" href="./manifest.json?v=1796282265" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1268,13 +1268,13 @@ function renderTeacher() {
 
       <div class="flex flex-col lg:flex-row gap-7 items-start">
         <div class="w-full lg:w-80 shrink-0">
-          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách Level</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1 mb-2.5">Danh sách</div>
           <div class="apple-card p-1.5 space-y-1">
             ${pagedLevels.map(lv => {
               const cnt = vis.filter(c => c.levelId === lv.id).length;
               const active = selectedLv.id === lv.id;
               return `
-                <button type="button" onmouseenter="hoverLevel('${lv.id}')" onmouseleave="cancelHoverLevel()" onclick="state.selectedLevelId='${lv.id}';state.classGridPage=1;renderTeacher();" class="w-full text-left rounded-xl px-3.5 py-3 transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'text-[#1D1D1F] hover:bg-black/[0.035]'}">
+                <button type="button" onmouseenter="hoverLevel('${lv.id}')" onmouseleave="cancelHoverLevel()" oncontextmenu="openCtxMenu(event, 'level', '${lv.id}')" onclick="state.selectedLevelId='${lv.id}';state.classGridPage=1;renderTeacher();" class="w-full text-left rounded-xl px-3.5 py-3 transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'text-[#1D1D1F] hover:bg-black/[0.035]'}">
                   <div class="flex items-center justify-between">
                     <span class="font-semibold text-[13.5px] tracking-[-0.01em]">${lv.name}</span>
                     <span class="text-xs font-medium ${active ? 'text-[#0071E3]' : 'text-[#86868B]'} tabular-nums">${cnt} lớp</span>
@@ -1292,24 +1292,21 @@ function renderTeacher() {
 
         <div class="flex-1 min-w-0 w-full">
           <div class="flex items-center justify-between px-1 mb-2.5">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Các lớp trong ${selectedLv.id} (${lvClassesAll.length})</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Mã lớp (${lvClassesAll.length})</div>
           </div>
           <div class="grid grid-cols-1 ${pagedClasses.length <= 1 ? 'md:grid-cols-1 max-w-2xl' : 'md:grid-cols-2'} gap-4">
             ${pagedClasses.length === 0 ? '<div class="col-span-2 apple-card p-10 text-center text-xs text-[#86868B]">Chưa có lớp nào trong Level này.</div>' : pagedClasses.map(c => {
               const st = computeStatus(c);
               const pill = st === 'active' ? 'bg-emerald-500/10 text-emerald-700' : st === 'upcoming' ? 'bg-amber-500/10 text-amber-700' : 'bg-black/[0.05] text-[#86868B]';
               const label = st === 'active' ? 'Đang dạy' : st === 'upcoming' ? 'Sắp mở' : 'Đã đóng';
-              const aCnt = ASSIGNMENTS.filter(a => (a.classIds || []).includes(c.id)).length;
-              const vCnt = VOCAB_GAMES.filter(g => g.classId === c.id).length;
               return `
-                <div onclick="openClassPage('${c.id}')" class="cursor-pointer apple-card apple-card-hover p-6 flex items-center justify-between gap-4">
+                <div onclick="openClassPage('${c.id}')" oncontextmenu="openCtxMenu(event, 'class', '${c.id}')" class="cursor-pointer apple-card apple-card-hover p-6 flex items-center justify-between gap-4">
                   <div class="min-w-0 space-y-1.5">
                     <div class="flex items-center gap-2.5">
                       <span class="font-bold text-lg tracking-[-0.02em] text-[#1D1D1F]">${c.name}</span>
                       <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill}">${label}</span>
                     </div>
                     <div class="text-xs text-[#6E6E73] tabular-nums">${c.days.join(', ')} · ${c.time} · ${c.students} học viên</div>
-                    <div class="text-[11.5px] text-[#86868B] tabular-nums">${aCnt} bài tập · ${vCnt} phòng từ vựng</div>
                   </div>
                   <span class="px-4 py-2 rounded-full bg-[#F5F5F7] text-xs font-semibold text-[#0071E3] shrink-0">Mở lớp →</span>
                 </div>
@@ -1461,36 +1458,140 @@ function renderTeacher() {
         </div>
       `;
     } else if (state.classSection === 'attendance') {
+      const clsLogs = (window.ATTENDANCE_LOGS || [])
+        .filter(d => d && d.classId === cls.id)
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const totalSessions = clsLogs.length;
+      const draftKey = `${cls.id}_${state.attDate}`;
+      if (!state.attDraft) state.attDraft = {};
+      if (!state.attDraft[draftKey]) {
+        const savedLog = clsLogs.find(d => d.date === state.attDate);
+        state.attDraft[draftKey] = savedLog && savedLog.records ? { ...savedLog.records } : {};
+      }
+      const curRecs = state.attDraft[draftKey];
+      const clsStudentsRaw = STUDENTS.filter(s => s.classId === cls.id);
+      const stuAttStats = clsStudentsRaw.map(s => {
+        const sid = String(s.id);
+        let present = 0, late = 0, absent = 0;
+        clsLogs.forEach(log => {
+          const st = log.records ? log.records[sid] : '';
+          if (st === 'present') present++;
+          else if (st === 'late') late++;
+          else if (st === 'absent') absent++;
+        });
+        const pct = totalSessions > 0 ? Math.round((present / totalSessions) * 100) : 100;
+        const isHighAbsent = absent >= 3 || (totalSessions > 0 && (absent / totalSessions) > 0.2);
+        return { s, sid, present, late, absent, pct, isHighAbsent, today: curRecs[sid] || '' };
+      });
+      const sortedAttStats = state.attSortAbsent
+        ? [...stuAttStats].sort((a, b) => (b.absent - a.absent) || (a.pct - b.pct))
+        : stuAttStats;
+      const avgAttPct = stuAttStats.length > 0 && totalSessions > 0
+        ? Math.round(stuAttStats.reduce((sum, x) => sum + x.pct, 0) / stuAttStats.length)
+        : (totalSessions === 0 ? 100 : 0);
+      const highAbsentCount = stuAttStats.filter(x => x.isHighAbsent).length;
+
       rightPaneHtml = `
-        <div class="panel-enter bg-white rounded-lg border border-slate-200 overflow-hidden">
-          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <span class="text-xs font-semibold text-slate-900">Điểm danh buổi học</span>
-              <input type="date" value="${state.attDate}" onchange="state.attDate=this.value;renderTeacher();" class="px-2.5 py-1 rounded border border-slate-300 text-xs" />
+        <div class="panel-enter space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Tổng buổi đã dạy</div>
+              <div class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">${totalSessions}</div>
             </div>
-            <button type="button" onclick="showToast('Đã lưu điểm danh ngày ' + state.attDate)" class="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Lưu điểm danh</button>
+            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Chuyên cần TB</div>
+              <div class="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">${avgAttPct}%</div>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Vắng nhiều</div>
+              <div class="text-xl font-bold ${highAbsentCount > 0 ? 'text-rose-600' : 'text-slate-900'} tabular-nums mt-0.5">${highAbsentCount}</div>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 px-4 py-3 flex items-center justify-center">
+              <button type="button" onclick="exportClassAttendanceExcel('${cls.id}')" class="w-full py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Xuất Excel</button>
+            </div>
           </div>
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
-              <tr><th class="px-4 py-2.5">Học viên</th><th class="px-4 py-2.5">Chuyên cần tích lũy</th><th class="px-4 py-2.5 text-right">Trạng thái hôm nay</th></tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              ${STUDENTS.map(s => `
-                <tr class="hover:bg-slate-50">
-                  <td class="px-4 py-2.5 font-medium text-slate-900">${s.name}</td>
-                  <td class="px-4 py-2.5 tabular-nums">
-                    <span class="text-slate-700 font-medium">${s.present || 0}/${s.totalSessions || 15} buổi</span>
-                    ${(s.absent || 0) > 0 ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px]">Vắng ${s.absent || 0}</span>` : '<span class="ml-2 text-emerald-600 text-[11px]">Đầy đủ</span>'}
-                  </td>
-                  <td class="px-4 py-2.5 text-right space-x-1">
-                    <button type="button" onclick="setAtt('${String(s.id)}', 'present')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='present'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Có mặt</button>
-                    <button type="button" onclick="setAtt('${String(s.id)}', 'late')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='late'?'bg-amber-500 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Muộn</button>
-                    <button type="button" onclick="setAtt('${String(s.id)}', 'absent')" class="px-2.5 py-1 rounded text-[11px] font-medium ${s.todayAtt==='absent'?'bg-rose-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Vắng</button>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+
+          <div class="bg-white rounded-lg border border-slate-200 overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="text-xs font-semibold text-slate-900">Điểm danh buổi học</span>
+                <input type="date" value="${state.attDate}" onchange="loadAttDateLog('${cls.id}', this.value)" class="px-2.5 py-1 rounded border border-slate-300 text-xs" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="markAllPresent('${cls.id}')" class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium">Tất cả Có mặt</button>
+                <button type="button" onclick="state.attSortAbsent=!state.attSortAbsent;renderTeacher();" class="px-3 py-1.5 rounded text-xs font-medium ${state.attSortAbsent ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-800'}">Xếp vắng nhiều lên đầu</button>
+                <button type="button" onclick="saveClassAttendance('${cls.id}')" class="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Lưu điểm danh</button>
+              </div>
+            </div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                <tr><th class="px-4 py-2.5">Học viên</th><th class="px-4 py-2.5">Chuyên cần tích lũy</th><th class="px-4 py-2.5 text-right">Trạng thái hôm nay</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${sortedAttStats.length === 0 ? '<tr><td colspan="3" class="p-6 text-center text-xs text-slate-400">Chưa có học viên nào trong lớp này.</td></tr>' : sortedAttStats.map(item => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2.5 font-medium text-slate-900">${item.s.name}</td>
+                    <td class="px-4 py-2.5 tabular-nums text-slate-700">
+                      <span>Có mặt ${item.present}/${totalSessions} (${item.pct}%) · Muộn ${item.late} · Vắng ${item.absent}</span>
+                      ${item.isHighAbsent ? '<span class="ml-2 px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">Hay nghỉ</span>' : ''}
+                    </td>
+                    <td class="px-4 py-2.5 text-right space-x-1 whitespace-nowrap">
+                      <button type="button" onclick="setAtt('${item.sid}', 'present', '${cls.id}')" class="px-2.5 py-1 rounded text-[11px] font-medium ${item.today==='present'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Có mặt</button>
+                      <button type="button" onclick="setAtt('${item.sid}', 'late', '${cls.id}')" class="px-2.5 py-1 rounded text-[11px] font-medium ${item.today==='late'?'bg-amber-500 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Muộn</button>
+                      <button type="button" onclick="setAtt('${item.sid}', 'absent', '${cls.id}')" class="px-2.5 py-1 rounded text-[11px] font-medium ${item.today==='absent'?'bg-rose-600 text-white':'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Vắng</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-xs font-semibold text-slate-900">Biểu đồ tỷ lệ đi học (%)</div>
+                <div class="text-[11px] text-slate-500">${stuAttStats.length} học viên</div>
+              </div>
+              ${stuAttStats.length === 0 ? '<div class="py-8 text-center text-xs text-slate-400">Chưa có dữ liệu biểu đồ.</div>' : `
+                <div class="overflow-x-auto pb-1">
+                  <div class="flex items-end gap-2.5 min-w-max h-40 pt-5 px-1 border-b border-slate-200">
+                    ${stuAttStats.map(item => {
+                      const barCls = item.pct >= 80 ? 'bg-emerald-500' : (item.pct >= 60 ? 'bg-amber-400' : 'bg-rose-500');
+                      const shortName = String(item.s.name || '').trim().split(/\s+/).slice(-2).join(' ');
+                      return `
+                        <div class="flex flex-col items-center w-12 shrink-0" title="${item.s.name}: ${item.pct}% (${item.present}/${totalSessions} buổi)">
+                          <span class="text-[10px] font-semibold text-slate-700 tabular-nums mb-1">${item.pct}%</span>
+                          <div class="w-6 bg-slate-100 rounded-t h-24 flex items-end overflow-hidden">
+                            <div style="height:${Math.max(4, item.pct)}%" class="w-full ${barCls} rounded-t transition-all duration-300"></div>
+                          </div>
+                          <span class="text-[10px] text-slate-600 truncate w-full text-center mt-1.5">${shortName}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="lg:col-span-5 bg-white rounded-lg border border-slate-200 overflow-hidden">
+              <div class="px-4 py-3 border-b border-slate-200 text-xs font-semibold text-slate-900">Lịch sử các buổi đã điểm danh (${clsLogs.length})</div>
+              <div class="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                ${clsLogs.length === 0 ? '<div class="p-5 text-center text-xs text-slate-400">Chưa có buổi nào được lưu.</div>' : clsLogs.map(log => {
+                  const vals = Object.values(log.records || {});
+                  const pCnt = vals.filter(v => v === 'present').length;
+                  const lCnt = vals.filter(v => v === 'late').length;
+                  const aCnt = vals.filter(v => v === 'absent').length;
+                  const isActiveDate = log.date === state.attDate;
+                  return `
+                    <button type="button" onclick="loadAttDateLog('${cls.id}', '${log.date}')" class="w-full px-4 py-2.5 flex items-center justify-between text-left text-xs hover:bg-slate-50 transition ${isActiveDate ? 'bg-blue-50/70' : ''}">
+                      <span class="font-semibold text-slate-900 tabular-nums">${log.date}</span>
+                      <span class="text-slate-600 tabular-nums">Có mặt ${pCnt} · Muộn ${lCnt} · Vắng ${aCnt}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
         </div>
       `;
     } else if (state.classSection === 'vocab_race') {
@@ -1984,12 +2085,72 @@ function saveAssignmentEdits(assignId) {
   renderTeacher();
 }
 
-function setAtt(stuId, status) {
+function setAtt(stuId, status, clsId) {
+  const cid = clsId || state.selectedClassId;
+  const key = `${cid}_${state.attDate}`;
+  if (!state.attDraft) state.attDraft = {};
+  if (!state.attDraft[key]) state.attDraft[key] = {};
+  state.attDraft[key][String(stuId)] = status;
   const s = STUDENTS.find(x => String(x.id) === String(stuId));
-  if (s) {
-    s.todayAtt = status;
-    renderTeacher();
+  if (s) s.todayAtt = status;
+  renderTeacher();
+}
+
+function markAllPresent(clsId) {
+  const cid = clsId || state.selectedClassId;
+  const key = `${cid}_${state.attDate}`;
+  if (!state.attDraft) state.attDraft = {};
+  const map = state.attDraft[key] || {};
+  STUDENTS.filter(s => s.classId === cid).forEach(s => {
+    map[String(s.id)] = 'present';
+    s.todayAtt = 'present';
+  });
+  state.attDraft[key] = map;
+  renderTeacher();
+}
+
+function loadAttDateLog(clsId, dateStr) {
+  state.attDate = dateStr;
+  const key = `${clsId}_${dateStr}`;
+  if (!state.attDraft) state.attDraft = {};
+  const savedLog = (window.ATTENDANCE_LOGS || []).find(d => d.classId === clsId && d.date === dateStr);
+  state.attDraft[key] = savedLog && savedLog.records ? { ...savedLog.records } : {};
+  renderTeacher();
+}
+
+function exportClassAttendanceExcel(clsId) {
+  const cls = CLASSES.find(c => c.id === clsId) || { id: clsId, name: clsId };
+  const clsLogs = (window.ATTENDANCE_LOGS || []).filter(d => d.classId === clsId).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const totalSessions = clsLogs.length;
+  const rows = [['Họ tên', 'Tổng buổi', 'Có mặt', 'Muộn', 'Vắng', 'Tỷ lệ (%)', ...clsLogs.map(l => l.date)]];
+  STUDENTS.filter(s => s.classId === clsId).forEach(s => {
+    const sid = String(s.id);
+    let p = 0, l = 0, a = 0;
+    const perDay = clsLogs.map(log => {
+      const st = log.records ? log.records[sid] : '';
+      if (st === 'present') { p++; return 'Có mặt'; }
+      if (st === 'late') { l++; return 'Muộn'; }
+      if (st === 'absent') { a++; return 'Vắng'; }
+      return '';
+    });
+    const pct = totalSessions > 0 ? Math.round((p / totalSessions) * 100) : 100;
+    rows.push([s.name, totalSessions, p, l, a, pct + '%', ...perDay]);
+  });
+  if (typeof XLSX !== 'undefined') {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, 'Diem danh');
+    XLSX.writeFile(wb, `Diem-danh-${cls.name || clsId}.xlsx`);
+    showToast('Đã xuất file Excel điểm danh!');
+    return;
   }
+  const csv = '\uFEFF' + rows.map(r => r.map(x => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Diem-danh-${cls.name || clsId}.csv`;
+  a.click();
+  showToast('Đã xuất file CSV điểm danh!');
 }
 
 function rejectPending(pid) {
@@ -3106,6 +3267,93 @@ function submitJoinClassRequest() {
 
 function openModal(html) { document.getElementById('modalBox').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
 function closeModal() { document.getElementById('modalBackdrop').classList.add('hidden'); }
+
+function closeCtxMenu() {
+  const el = document.getElementById('appleCtxMenu');
+  if (el) el.remove();
+}
+
+function openCtxMenu(e, kind, id) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  closeCtxMenu();
+  const menu = document.createElement('div');
+  menu.id = 'appleCtxMenu';
+  menu.className = 'fixed z-[120] min-w-[148px] bg-white rounded-xl shadow-xl border border-black/[0.08] py-1.5 text-xs font-medium text-[#1D1D1F]';
+  const left = Math.min(window.innerWidth - 170, Math.max(8, (e && e.clientX) || 100));
+  const top = Math.min(window.innerHeight - 96, Math.max(8, (e && e.clientY) || 100));
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+  const safeId = String(id).replace(/'/g, "\\'");
+  if (kind === 'level') {
+    menu.innerHTML = `
+      <button type="button" onclick="closeCtxMenu();openRenameLevelModal('${safeId}')" class="w-full text-left px-3.5 py-2 hover:bg-[#F5F5F7] transition">Đổi tên</button>
+      <button type="button" onclick="closeCtxMenu();openDeleteLevelModal('${safeId}')" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 text-[#FF3B30] transition">Xóa</button>
+    `;
+  } else {
+    menu.innerHTML = `
+      <button type="button" onclick="closeCtxMenu();openEditClassModal('${safeId}')" class="w-full text-left px-3.5 py-2 hover:bg-[#F5F5F7] transition">Đổi tên</button>
+      <button type="button" onclick="closeCtxMenu();openDeleteClassModal('${safeId}')" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 text-[#FF3B30] transition">Xóa</button>
+    `;
+  }
+  document.body.appendChild(menu);
+}
+
+if (!window._ctxMenuBound) {
+  window._ctxMenuBound = true;
+  document.addEventListener('click', () => closeCtxMenu());
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtxMenu(); });
+}
+
+function openRenameLevelModal(lvId) {
+  const lv = LEVELS.find(l => l.id === lvId);
+  if (!lv) return;
+  openModal(`
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="font-bold text-base text-[#1D1D1F]">Đổi tên Level</h3>
+      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] text-[#86868B] flex items-center justify-center text-sm">×</button>
+    </div>
+    <input id="renameLvInput" type="text" value="${escapeHtml(lv.name)}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-sm font-medium text-[#1D1D1F] mb-4 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20" />
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
+      <button type="button" onclick="saveRenameLevel('${lvId}')" class="px-5 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu</button>
+    </div>
+  `);
+}
+
+function saveRenameLevel(lvId) {
+  const lv = LEVELS.find(l => l.id === lvId);
+  const newName = (document.getElementById('renameLvInput')?.value || '').trim();
+  if (!lv || !newName) { showToast('Vui lòng nhập tên Level!'); return; }
+  lv.name = newName;
+  if (typeof window.updateLevelDoc === 'function') window.updateLevelDoc(lv);
+  closeModal();
+  renderTeacher();
+  showToast('Đã đổi tên Level!');
+}
+
+function openDeleteLevelModal(lvId) {
+  const lv = LEVELS.find(l => l.id === lvId);
+  if (!lv) return;
+  const clsCnt = CLASSES.filter(c => c.levelId === lvId).length;
+  openModal(`
+    <h3 class="font-semibold text-base text-rose-600 mb-2">Xác nhận xóa Level</h3>
+    <p class="text-xs text-slate-600 mb-4">Bạn muốn xóa <strong>${escapeHtml(lv.name)}</strong>${clsCnt > 0 ? ` (hiện có ${clsCnt} lớp thuộc Level này)` : ''}?</p>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-1.5 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
+      <button type="button" onclick="confirmDeleteLevel('${lvId}')" class="px-4 py-1.5 rounded-full bg-rose-600 text-white text-xs font-semibold">Xác nhận xóa</button>
+    </div>
+  `);
+}
+
+function confirmDeleteLevel(lvId) {
+  const idx = LEVELS.findIndex(l => l.id === lvId);
+  if (idx >= 0) LEVELS.splice(idx, 1);
+  if (state.selectedLevelId === lvId) state.selectedLevelId = LEVELS[0]?.id || '';
+  if (typeof window.deleteLevelDoc === 'function') window.deleteLevelDoc(lvId);
+  closeModal();
+  renderTeacher();
+  showToast('Đã xóa Level!');
+}
 
 // === THỐNG KÊ & SOI BÀI CHI TIẾT ===
 function renderTeacherAnalyticsPane() {
@@ -5496,6 +5744,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796272300"></script>
+<script type="module" src="./app-backend.js?v=1796282265"></script>
 </body>
 </html>

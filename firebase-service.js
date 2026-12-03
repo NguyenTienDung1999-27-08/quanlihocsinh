@@ -155,7 +155,8 @@ export function subscribeTeacherCollections({
   onSubmissions,
   onLibrary,
   onVocabGames,
-  onVocabConfig
+  onVocabConfig,
+  onAttendance
 }) {
   const unsubs = [];
   if (onStaff) {
@@ -202,6 +203,11 @@ export function subscribeTeacherCollections({
     unsubs.push(onSnapshot(doc(db, 'settings', 'vocab_config'), (snap) => {
       onVocabConfig(snap.exists() ? snap.data() : {});
     }, (err) => { console.warn('onVocabConfig:', err); onVocabConfig({}); }));
+  }
+  if (onAttendance) {
+    unsubs.push(onSnapshot(collection(db, 'attendance'), (snap) => {
+      onAttendance(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    }, (err) => { console.warn('onAttendance:', err); onAttendance([]); }));
   }
   return () => unsubs.forEach(u => { try { u(); } catch (_) {} });
 }
@@ -387,7 +393,11 @@ export async function deleteStaffPermission(email) {
 }
 
 export async function createLevel(level) {
-  await setDoc(doc(db, 'levels', level.id), level);
+  await setDoc(doc(db, 'levels', level.id), level, { merge: true });
+}
+
+export async function deleteLevel(levelId) {
+  await deleteDoc(doc(db, 'levels', String(levelId)));
 }
 
 export async function createClass(cls) {

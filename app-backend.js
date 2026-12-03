@@ -21,6 +21,7 @@ import {
   upsertStaffPermission,
   deleteStaffPermission,
   createLevel,
+  deleteLevel,
   createClass,
   deleteClass,
   addStudent,
@@ -58,6 +59,7 @@ let unsubscribeVocabLive = null;
 let unsubscribeVocabConfig = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
+window.ATTENDANCE_LOGS = window.ATTENDANCE_LOGS || [];
 window.SUBMISSIONS = window.SUBMISSIONS || [];
 window.APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '' };
 window.VOCAB_GAMES = window.VOCAB_GAMES || [];
@@ -272,6 +274,7 @@ async function resolveUserSession(user) {
         window.APP_SETTINGS.vocabMusicUrl = data.vocabConfig.vocabMusicUrl || '';
       }
       ATTENDANCE_DOCS = data.attendance || [];
+      replaceArr(window.ATTENDANCE_LOGS, data.attendance || []);
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
         window.state.selectedLevelId = window.LEVELS[0].id;
       }
@@ -286,7 +289,8 @@ async function resolveUserSession(user) {
         onSubmissions: (list) => { replaceArr(window.SUBMISSIONS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; }
+        onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; },
+        onAttendance: (list) => { ATTENDANCE_DOCS = list || []; replaceArr(window.ATTENDANCE_LOGS, list || []); if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.classSection === 'attendance') window.renderTeacher(); }
       });
       return;
     }
@@ -1987,3 +1991,47 @@ if (typeof _origPickVocabOption === 'function') {
     }
   };
 }
+
+window.updateLevelDoc = async function (lv) {
+  if (!lv || !lv.id) return;
+  try {
+    await createLevel({ id: lv.id, name: lv.name });
+  } catch (err) {
+    window.showToast('Lỗi lưu Level lên Firestore: ' + (err.message || err.code || err));
+  }
+};
+
+window.deleteLevelDoc = async function (lvId) {
+  if (!lvId) return;
+  try {
+    await deleteLevel(lvId);
+  } catch (err) {
+    window.showToast('Lỗi xóa Level trên Firestore: ' + (err.message || err.code || err));
+  }
+};
+
+window.saveClassAttendance = async function (clsId) {
+  const cid = clsId || window.state.selectedClassId;
+  const dateStr = window.state.attDate;
+  if (!cid || !dateStr) { window.showToast('Thiếu lớp hoặc ngày điểm danh!'); return; }
+  const key = `${cid}_${dateStr}`;
+  const draft = (window.state.attDraft && window.state.attDraft[key]) ? window.state.attDraft[key] : {};
+  const records = {};
+  (window.STUDENTS || []).filter(s => s.classId === cid).forEach(s => {
+    const sid = String(s.id);
+    const val = draft[sid] || s.todayAtt || '';
+    if (val) records[sid] = val;
+  });
+  try {
+    await saveAttendance(cid, dateStr, records);
+    const docId = `${cid}_${dateStr}`;
+    const entry = { id: docId, classId: cid, date: dateStr, records };
+    const exIdx = (window.ATTENDANCE_LOGS || []).findIndex(d => d.id === docId || (d.classId === cid && d.date === dateStr));
+    if (exIdx >= 0) window.ATTENDANCE_LOGS[exIdx] = entry;
+    else window.ATTENDANCE_LOGS.unshift(entry);
+    window.renderTeacher();
+    window.showToast('Đã lưu điểm danh ngày ' + dateStr);
+  } catch (err) {
+    window.showToast('Lỗi lưu điểm danh: ' + (err.message || err.code || err));
+  }
+};
