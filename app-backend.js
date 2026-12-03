@@ -44,15 +44,92 @@ import {
   upsertVocabLivePlayer
 } from './firebase-service.js';
 
-// Giữ đăng nhập khi F5: tạm hiện #authBootOverlay và ẩn #loginView cho tới khi onAuthStateChanged trả kết quả
-document.getElementById('authBootOverlay')?.classList.remove('hidden');
-document.getElementById('loginView')?.classList.add('hidden');
+const AGY_SESSION_CACHE_KEY = 'tacv_session_cache_v1';
 
 const replaceArr = (arr, next) => {
   if (!Array.isArray(arr)) return;
   arr.length = 0;
   if (Array.isArray(next)) arr.push(...next);
 };
+
+function clearSessionCache() {
+  try { localStorage.removeItem(AGY_SESSION_CACHE_KEY); } catch (_) {}
+}
+
+function saveSessionCache() {
+  try {
+    if (!window.state?.userRole || !window.state?.userEmail) return;
+    const payload = {
+      ts: Date.now(),
+      user: {
+        role: window.state.userRole,
+        userName: window.state.userName || '',
+        userEmail: window.state.userEmail || '',
+        userPhone: window.state.userPhone || '',
+        stuClassId: window.state.stuClassId || '',
+        currentStudent: window.state.currentStudent || null
+      },
+      data: {
+        LEVELS: window.LEVELS || [],
+        CLASSES: window.CLASSES || [],
+        ASSIGNMENTS: window.ASSIGNMENTS || [],
+        VOCAB_GAMES: window.VOCAB_GAMES || [],
+        STUDENTS: window.STUDENTS || [],
+        SUBMISSIONS: window.SUBMISSIONS || [],
+        ATTENDANCE_LOGS: window.ATTENDANCE_LOGS || [],
+        vocabMusicUrl: window.APP_SETTINGS?.vocabMusicUrl || ''
+      }
+    };
+    localStorage.setItem(AGY_SESSION_CACHE_KEY, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function restoreSessionFromCache() {
+  try {
+    const raw = localStorage.getItem(AGY_SESSION_CACHE_KEY);
+    if (!raw) return false;
+    const cached = JSON.parse(raw);
+    const u = cached?.user;
+    const d = cached?.data;
+    if (!u || !u.role || !u.userEmail || !d) return false;
+
+    if (Array.isArray(d.LEVELS)) replaceArr(window.LEVELS, d.LEVELS);
+    if (Array.isArray(d.CLASSES)) replaceArr(window.CLASSES, d.CLASSES);
+    if (Array.isArray(d.ASSIGNMENTS)) replaceArr(window.ASSIGNMENTS, d.ASSIGNMENTS);
+    if (Array.isArray(d.VOCAB_GAMES)) replaceArr(window.VOCAB_GAMES, d.VOCAB_GAMES);
+    if (Array.isArray(d.STUDENTS)) replaceArr(window.STUDENTS, d.STUDENTS);
+    if (Array.isArray(d.SUBMISSIONS)) replaceArr(window.SUBMISSIONS, d.SUBMISSIONS);
+    if (Array.isArray(d.ATTENDANCE_LOGS)) {
+      ATTENDANCE_DOCS = d.ATTENDANCE_LOGS;
+      replaceArr(window.ATTENDANCE_LOGS, d.ATTENDANCE_LOGS);
+    }
+    if (d.vocabMusicUrl !== undefined) window.APP_SETTINGS.vocabMusicUrl = d.vocabMusicUrl || '';
+
+    window.state.userRole = u.role;
+    window.state.userName = u.userName || u.userEmail;
+    window.state.userEmail = u.userEmail;
+    window.state.userPhone = u.userPhone || '';
+    window.state.stuClassId = u.stuClassId || '';
+    window.state.currentStudent = u.currentStudent || null;
+    if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
+      window.state.selectedLevelId = window.LEVELS[0].id;
+    }
+
+    recomputeDerivedStats();
+    if (u.role === 'student' && u.currentStudent) {
+      const me = window.STUDENTS.find(x => String(x.id) === String(u.currentStudent.id));
+      if (me) window.state.currentStudent = me;
+    }
+
+    document.getElementById('authBootOverlay')?.classList.add('hidden');
+    document.getElementById('authSplash')?.classList.add('hidden');
+    document.getElementById('loginView')?.classList.add('hidden');
+    showLoggedInShell(u.role === 'student' ? 'student' : 'teacher');
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 let unsubscribeStudentDoc = null;
 let unsubscribeStudentPortal = null;
@@ -364,6 +441,7 @@ async function resolveUserSession(user) {
   cleanupRealtimeListeners();
   currentAuthUser = user || null;
   if (!user) {
+    clearSessionCache();
     window.state.userRole = null;
     window.state.stuClassId = '';
     window.state.currentStudent = null;
@@ -413,6 +491,7 @@ async function resolveUserSession(user) {
         window.state.selectedLevelId = window.LEVELS[0].id;
       }
       recomputeDerivedStats();
+      saveSessionCache();
       showLoggedInShell('teacher');
 
       const subSig = (s) => `${s.id}::${s.attemptsCount || 1}::${s.score || ''}::${s.createdAt?.seconds || ''}`;
@@ -422,8 +501,8 @@ async function resolveUserSession(user) {
       let _pendInit = false;
 
       unsubscribeTeacherAll = subscribeTeacherCollections({
-        onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onStudents: (list) => { replaceArr(window.STUDENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onClasses: (list) => { replaceArr(window.CLASSES, list); recomputeDerivedStats(); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onStudents: (list) => { replaceArr(window.STUDENTS, list); recomputeDerivedStats(); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onPending: (list) => {
           if (_pendInit) {
             const added = (list || []).filter(p => !_seenPendingIds.has(String(p.id || p.email || '')));
@@ -436,7 +515,7 @@ async function resolveUserSession(user) {
           replaceArr(window.PENDING_STUDENTS, list);
           if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
         },
-        onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
         onSubmissions: (list) => {
           if (_subInit) {
             const added = (list || []).filter(s => !_seenSubIds.has(subSig(s)));
@@ -448,12 +527,13 @@ async function resolveUserSession(user) {
           _seenSubIds = new Set((list || []).map(subSig));
           replaceArr(window.SUBMISSIONS, list);
           recomputeDerivedStats();
+          saveSessionCache();
           if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
         },
         onStaff: (list) => { replaceArr(window.STAFF_PERMISSIONS, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
-        onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; },
-        onAttendance: (list) => { ATTENDANCE_DOCS = list || []; replaceArr(window.ATTENDANCE_LOGS, list || []); if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.classSection === 'attendance') window.renderTeacher(); }
+        onVocabGames: (list) => { replaceArr(window.VOCAB_GAMES, list); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
+        onVocabConfig: (cfg) => { window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || ''; saveSessionCache(); },
+        onAttendance: (list) => { ATTENDANCE_DOCS = list || []; replaceArr(window.ATTENDANCE_LOGS, list || []); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.classSection === 'attendance') window.renderTeacher(); }
       });
       return;
     }
@@ -477,6 +557,7 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
+      saveSessionCache();
 
       unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
         window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || '';
@@ -488,10 +569,12 @@ async function resolveUserSession(user) {
         onAssignments: (list) => {
           replaceArr(window.ASSIGNMENTS, list);
           recomputeDerivedStats();
+          saveSessionCache();
           if (window.state.stuPageMode === 'home') window.renderStudent();
         },
         onVocabGames: (list) => {
           replaceArr(window.VOCAB_GAMES, list);
+          saveSessionCache();
           if (window.state.stuPageMode === 'home') window.renderStudent();
         },
         onSubmissions: (list) => {
@@ -499,6 +582,7 @@ async function resolveUserSession(user) {
           recomputeDerivedStats();
           const curM = window.STUDENTS.find(x => String(x.id) === String(stu.id));
           if (curM) window.state.currentStudent = curM;
+          saveSessionCache();
           if (window.state.stuPageMode === 'home') window.renderStudent();
         },
         onStudentDoc: (freshDoc) => {
@@ -509,6 +593,7 @@ async function resolveUserSession(user) {
           recomputeDerivedStats();
           const curM = window.STUDENTS.find(x => String(x.id) === String(freshDoc.id));
           if (curM) window.state.currentStudent = curM;
+          saveSessionCache();
           if (window.state.stuPageMode === 'home') window.renderStudent();
         }
       });
@@ -600,6 +685,11 @@ checkRedirectResult().catch((err) => {
     errEl.classList.remove('hidden');
   }
 });
+
+if (!restoreSessionFromCache()) {
+  document.getElementById('authBootOverlay')?.classList.remove('hidden');
+  document.getElementById('loginView')?.classList.add('hidden');
+}
 
 onAuthChange(resolveUserSession);
 
@@ -732,6 +822,7 @@ window.submitJoinClassRequest = async function () {
 };
 
 window.logout = async function () {
+  clearSessionCache();
   cleanupRealtimeListeners();
   try { await logoutUser(); } catch (_) {}
 };

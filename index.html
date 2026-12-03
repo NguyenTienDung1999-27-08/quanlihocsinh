@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796287973" />
+  <link rel="manifest" href="./manifest.json?v=1796289174" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -140,6 +140,14 @@
 
     </div>
   </div>
+  <script>
+    try {
+      if (localStorage.getItem('tacv_session_cache_v1')) {
+        document.getElementById('loginView')?.classList.add('hidden');
+        document.getElementById('authBootOverlay')?.classList.add('hidden');
+      }
+    } catch (_) {}
+  </script>
 
   <div id="appShell" class="hidden min-h-screen flex w-full bg-[#F5F5F7]">
     <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-all duration-200 select-none">
@@ -472,6 +480,7 @@ function handleLogin() {
 
 function logout() {
   clearInterval(state.examTimerRef);
+  try { localStorage.removeItem('tacv_session_cache_v1'); } catch (_) {}
   document.getElementById('appShell').classList.add('hidden');
   document.getElementById('floatingContact').classList.add('hidden');
   document.getElementById('loginView').classList.remove('hidden');
@@ -5867,6 +5876,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796287973"></script>
+<script type="module" src="./app-backend.js?v=1796289174"></script>
 </body>
 </html>
