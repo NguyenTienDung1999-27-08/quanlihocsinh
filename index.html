@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796267123" />
+  <link rel="manifest" href="./manifest.json?v=1796267832" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -956,6 +956,11 @@ function renderTeacher() {
                           </label>
                         </td>
                         <td class="border border-slate-200 px-2 py-1.5 w-24 space-y-0.5">
+                          <select onchange="${updFn}, 'gameType', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] font-semibold focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
+                            <option value="both" ${(r.gameType||'both')==='both'?'selected':''}>Cả 2 (Tự chọn)</option>
+                            <option value="quizlet" ${r.gameType==='quizlet'?'selected':''}>🏁 Quizlet Live</option>
+                            <option value="anagram" ${r.gameType==='anagram'?'selected':''}>🧩 Ghép chữ</option>
+                          </select>
                           <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                             <option value="en_vi" ${(r.direction||r.vgDir)==='en_vi'?'selected':''}>Anh → Việt</option>
                             <option value="vi_en" ${(r.direction||r.vgDir)==='vi_en'?'selected':''}>Việt → Anh</option>
@@ -1390,13 +1395,14 @@ function renderTeacher() {
       } else {
       const cfg = getVgConfig(cls.id);
       const batchRows = state.vgBatchPreview || [];
+      const gtLbl = (cfg.gameType||'both') === 'quizlet' ? '🏁 Quizlet Live' : ((cfg.gameType||'both') === 'anagram' ? '🧩 Ghép chữ' : '2 chế độ');
       const dirLbl = cfg.direction === 'en_vi' ? 'Anh → Việt' : (cfg.direction === 'vi_en' ? 'Việt → Anh' : '2 chiều');
       const modeLbl = cfg.mode === 'live' ? 'Live cả lớp' : 'Mở cả tuần';
       const rwLbl = cfg.resetWrong > 0 ? ('Sai ' + cfg.resetWrong + ' câu về 0') : 'Không tụt về 0';
       const tmLbl = cfg.timeLimitType === 'per_q' ? (cfg.timeLimitVal + 's/câu') : (cfg.timeLimitType === 'total' ? (cfg.timeLimitVal + ' phút/trận') : 'Không giới hạn giờ');
       rightPaneHtml = `
-        <div class="panel-enter space-y-5">
-          <div class="apple-card p-5 space-y-4">
+        <div class="panel-enter space-y-4">
+          <div class="apple-card p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="text-sm font-semibold text-[#1D1D1F]">Tạo phòng Đấu trường Từ vựng</div>
               <div class="flex flex-wrap items-center gap-2">
@@ -1410,7 +1416,7 @@ function renderTeacher() {
             </div>
 
             <button type="button" onclick="openVocabSettingsModal('${cls.id}')" class="w-full text-left px-3.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-[#EFEFF4] text-xs text-[#6E6E73] flex flex-wrap items-center justify-between gap-2 transition">
-              <span>${dirLbl} · ${modeLbl} · ${rwLbl} · ${tmLbl} · ${cfg.targetClassIds.length} lớp</span>
+              <span>${gtLbl} · ${dirLbl} · ${modeLbl} · ${rwLbl} · ${tmLbl} · ${cfg.targetClassIds.length} lớp</span>
               <span class="text-[#0071E3] font-semibold">Chỉnh sửa →</span>
             </button>
 
@@ -1435,20 +1441,26 @@ function renderTeacher() {
               <div class="flex justify-end">
                 <button type="button" onclick="saveBatchVocabGames('${cls.id}')" class="px-5 py-2.5 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">+ Tạo &amp; Lên lịch hàng loạt</button>
               </div>
-            ` : `
-              <div class="py-4 text-center text-xs text-[#86868B]">Bấm <strong class="text-[#1D1D1F]">📊 Import Excel</strong> (nhiều Sheet theo ngày) hoặc mở <strong class="text-[#0071E3]">+ Giao bài</strong> để tạo hàng loạt theo bảng Excel.</div>
-            `}
+            ` : ''}
           </div>
 
           <div class="apple-card overflow-hidden">
             <div class="px-5 py-3.5 border-b border-black/[0.05] text-sm font-semibold text-[#1D1D1F]">Phòng thi từ vựng của lớp (${clsGames.length})</div>
             <div class="divide-y divide-black/[0.05]">
-              ${clsGames.length === 0 ? '<div class="p-6 text-center text-xs text-[#86868B]">Chưa có phòng thi từ vựng nào.</div>' : clsGames.map(vg => `
+              ${clsGames.length === 0 ? '<div class="p-6 text-center text-xs text-[#86868B]">Chưa có phòng thi từ vựng nào.</div>' : clsGames.map(vg => {
+                const vgGt = vg.gameType || 'both';
+                const vgGtBadge = vgGt === 'anagram'
+                  ? '<span class="px-2 py-0.5 rounded-full bg-sky-500/10 text-[#0EA5E9] text-[11px] font-semibold">🧩 Ghép chữ</span>'
+                  : (vgGt === 'quizlet'
+                    ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500/10 text-[#4255FF] text-[11px] font-semibold">🏁 Quizlet Live</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-700 text-[11px] font-semibold">2 chế độ</span>');
+                return `
                 <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F5F5F7]/60">
                   <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <span class="font-semibold text-sm text-[#1D1D1F]">${vg.title}</span>
                       <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${vg.status==='open'?'bg-emerald-500/10 text-emerald-700':'bg-black/[0.05] text-[#86868B]'}">${vg.status==='open'?'Đang mở':'Đã đóng'}</span>
+                      ${vgGtBadge}
                       <span class="px-2 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-[11px] font-semibold">${vg.mode==='live'?'Live cả lớp':'Mở cả tuần'}</span>
                     </div>
                     <div class="text-xs text-[#86868B] mt-0.5 tabular-nums flex flex-wrap items-center gap-1.5">
@@ -1465,7 +1477,7 @@ function renderTeacher() {
                     <button type="button" onclick="deleteVocabGame('${vg.id}')" class="px-3 py-1.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-xs font-semibold">Xóa</button>
                   </div>
                 </div>
-              `).join('')}
+              `; }).join('')}
             </div>
           </div>
         </div>
@@ -3259,18 +3271,52 @@ function renderStudent() {
           if (openGames.length === 0) return '';
           return `
             <div class="mb-5 space-y-2.5">
-              ${openGames.map(vg => `
-                <button type="button" onclick="startVocabRace('${vg.id}')" class="w-full text-left apple-card p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-[#4255FF]/[0.06] to-teal-500/[0.06] border border-[#4255FF]/20 hover:border-[#4255FF]/40 transition">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <span class="w-10 h-10 rounded-2xl bg-[#4255FF] text-white flex items-center justify-center text-lg shrink-0">🏁</span>
-                    <div class="min-w-0">
-                      <div class="font-bold text-sm text-[#1D1D1F] truncate">${vg.title}</div>
-                      <div class="text-xs text-[#4255FF] font-semibold">${vg.mode==='live'?'Đang thi Live cả lớp':'Đấu trường Từ vựng tuần'} · ${(vg.words||[]).length} từ</div>
+              ${openGames.map(vg => {
+                const gt = vg.gameType || 'both';
+                if (gt === 'anagram') {
+                  return `
+                    <button type="button" onclick="startVocabAnagram('${vg.id}')" class="w-full text-left apple-card p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-[#0EA5E9]/[0.07] to-cyan-500/[0.06] border border-[#0EA5E9]/25 hover:border-[#0EA5E9]/45 transition">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-2xl bg-[#0EA5E9] text-white flex items-center justify-center text-lg shrink-0">🧩</span>
+                        <div class="min-w-0">
+                          <div class="font-bold text-sm text-[#1D1D1F] truncate">${vg.title}</div>
+                          <div class="text-xs text-[#0EA5E9] font-semibold">Ghép chữ (Anagram) · ${(vg.words||[]).length} từ</div>
+                        </div>
+                      </div>
+                      <span class="px-4 py-2 rounded-full bg-[#0EA5E9] text-white text-xs font-bold shrink-0">🧩 Ghép chữ →</span>
+                    </button>
+                  `;
+                }
+                if (gt === 'quizlet') {
+                  return `
+                    <button type="button" onclick="startVocabRace('${vg.id}')" class="w-full text-left apple-card p-4 flex items-center justify-between gap-3 bg-gradient-to-r from-[#4255FF]/[0.06] to-teal-500/[0.06] border border-[#4255FF]/20 hover:border-[#4255FF]/40 transition">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-2xl bg-[#4255FF] text-white flex items-center justify-center text-lg shrink-0">🏁</span>
+                        <div class="min-w-0">
+                          <div class="font-bold text-sm text-[#1D1D1F] truncate">${vg.title}</div>
+                          <div class="text-xs text-[#4255FF] font-semibold">${vg.mode==='live'?'Đang thi Live cả lớp':'Đấu trường Từ vựng tuần'} · ${(vg.words||[]).length} từ</div>
+                        </div>
+                      </div>
+                      <span class="px-4 py-2 rounded-full bg-[#4255FF] text-white text-xs font-bold shrink-0">Vào thi →</span>
+                    </button>
+                  `;
+                }
+                return `
+                  <div class="apple-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-[#4255FF]/[0.05] via-sky-500/[0.04] to-teal-500/[0.05] border border-[#4255FF]/20">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-10 h-10 rounded-2xl bg-[#4255FF] text-white flex items-center justify-center text-lg shrink-0">🏁</span>
+                      <div class="min-w-0">
+                        <div class="font-bold text-sm text-[#1D1D1F] truncate">${vg.title}</div>
+                        <div class="text-xs text-[#4255FF] font-semibold">${vg.mode==='live'?'Đang thi Live cả lớp':'Đấu trường Từ vựng tuần'} · ${(vg.words||[]).length} từ</div>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                      <button type="button" onclick="startVocabRace('${vg.id}')" class="px-3.5 py-2 rounded-full bg-[#4255FF] hover:bg-[#3546DB] text-white text-xs font-bold transition">🏁 Đua Quizlet Live</button>
+                      <button type="button" onclick="startVocabAnagram('${vg.id}')" class="px-3.5 py-2 rounded-full bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-xs font-bold transition">🧩 Ghép chữ (Anagram)</button>
                     </div>
                   </div>
-                  <span class="px-4 py-2 rounded-full bg-[#4255FF] text-white text-xs font-bold shrink-0">Vào thi →</span>
-                </button>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           `;
         })()}
@@ -4327,8 +4373,9 @@ function parseVocabPasteRows() {
 }
 function getVgConfig(clsId) {
   if (!state.vgConfig) {
-    state.vgConfig = { direction: 'en_vi', mode: 'live', resetWrong: 1, timeLimitType: 'none', timeLimitVal: 10, targetClassIds: clsId ? [clsId] : [] };
+    state.vgConfig = { direction: 'en_vi', gameType: 'both', mode: 'live', resetWrong: 1, timeLimitType: 'none', timeLimitVal: 10, targetClassIds: clsId ? [clsId] : [] };
   }
+  if (!state.vgConfig.gameType) state.vgConfig.gameType = 'both';
   if (clsId && (!state.vgConfig.targetClassIds || state.vgConfig.targetClassIds.length === 0)) {
     state.vgConfig.targetClassIds = [clsId];
   }
@@ -4344,7 +4391,15 @@ function openVocabSettingsModal(clsId) {
       <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] text-[#86868B] flex items-center justify-center text-sm">×</button>
     </div>
     <div class="space-y-4 mb-5">
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Kiểu game</label>
+          <select id="cfgVgGameType" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="both" ${(cfg.gameType||'both')==='both'?'selected':''}>Cả 2 (Học sinh tự chọn)</option>
+            <option value="quizlet" ${cfg.gameType==='quizlet'?'selected':''}>🏁 Quizlet Live</option>
+            <option value="anagram" ${cfg.gameType==='anagram'?'selected':''}>🧩 Ghép chữ (Anagram)</option>
+          </select>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Chiều hỏi</label>
           <select id="cfgVgDir" class="w-full px-3 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
@@ -4406,6 +4461,7 @@ function openVocabSettingsModal(clsId) {
 function saveVocabSettingsModal(clsId) {
   const cbs = Array.from(document.querySelectorAll('.cfg-vg-cls:checked')).map(x => x.value);
   state.vgConfig = {
+    gameType: document.getElementById('cfgVgGameType')?.value || 'both',
     direction: document.getElementById('cfgVgDir')?.value || 'en_vi',
     mode: document.getElementById('cfgVgMode')?.value || 'live',
     resetWrong: Math.max(0, Number(document.getElementById('cfgVgReset')?.value || 0)),
@@ -4438,6 +4494,7 @@ function saveBatchVocabGames(clsId) {
         id: 'vg_' + Date.now() + '_' + bIdx + '_' + cIdx,
         classId: cid,
         title: b.title || 'Bộ từ mới',
+        gameType: cfg.gameType || 'both',
         direction: cfg.direction,
         mode: cfg.mode,
         resetWrong: cfg.resetWrong,
@@ -4649,6 +4706,9 @@ function playAnagramWinSfx() {
 }
 
 function renderVocabModeSwitcher(gameId, activeMode) {
+  const vg = VOCAB_GAMES.find(x => x.id === gameId);
+  const gt = (vg && vg.gameType) ? vg.gameType : 'both';
+  if (gt !== 'both') return '';
   const safeId = escapeVrHtml(gameId);
   return `
     <div class="inline-flex items-center bg-slate-100 p-0.5 rounded-full text-[11px] font-semibold shrink-0">
@@ -5116,6 +5176,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796267123"></script>
+<script type="module" src="./app-backend.js?v=1796267832"></script>
 </body>
 </html>

@@ -818,6 +818,7 @@ window.saveLibraryTable = async function (actionMode) {
             id: `vg_${baseTs}_${i}_${cIdx}`,
             classId: ids[cIdx],
             title: r.title || 'Bộ từ mới',
+            gameType: r.gameType || 'both',
             direction: r.direction || r.vgDir || 'en_vi',
             mode: r.mode || r.vgMode || 'live',
             resetWrong: Number(r.resetWrong ?? r.vgReset ?? 1),
@@ -909,6 +910,7 @@ window.saveLibraryTable = async function (actionMode) {
         if (!g) continue;
         const patch = {
           title: ed.title !== undefined ? ed.title : g.title,
+          gameType: ed.gameType || g.gameType || 'both',
           direction: ed.direction || ed.vgDir || g.direction,
           mode: ed.mode || ed.vgMode || g.mode,
           resetWrong: ed.resetWrong !== undefined ? Number(ed.resetWrong) : g.resetWrong,
@@ -1813,6 +1815,7 @@ window.saveBatchVocabGames = async function (clsId) {
           id: `vg_${baseTs}_${bIdx}_${cIdx}`,
           classId: cid,
           title: b.title || 'Bộ từ mới',
+          gameType: cfg.gameType || 'both',
           direction: cfg.direction,
           mode: cfg.mode,
           resetWrong: cfg.resetWrong,
