@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796267832" />
+  <link rel="manifest" href="./manifest.json?v=1796269818" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -835,7 +835,7 @@ function renderTeacher() {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
             ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
-              <button type="button" onclick="state.libTab='${tp}';renderTeacher();" class="apple-seg-btn px-3.5 py-2 text-xs whitespace-nowrap ${libTab===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? '🏁 Đấu trường Từ vựng' : tp}</button>
+              <button type="button" onclick="state.libTab='${tp}';renderTeacher();" class="apple-seg-btn px-3.5 py-2 text-xs whitespace-nowrap ${libTab===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? 'Trò chơi' : tp}</button>
             `).join('')}
           </div>
 
@@ -873,7 +873,7 @@ function renderTeacher() {
                   ${isQ ? '<th class="border border-slate-200 px-2 py-2 w-28">File (.docx)</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Lượt</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Phút</th>' : ''}
                   ${isSh ? '<th class="border border-slate-200 px-2 py-2 w-28">Audio (.mp3)</th><th class="border border-slate-200 px-2 py-2 w-28">Transcript</th><th class="border border-slate-200 px-2 py-2 w-14 text-center">Lượt</th>' : ''}
                   ${isDq ? '<th class="border border-slate-200 px-2 py-2 w-28">Audio (.mp3)</th><th class="border border-slate-200 px-2 py-2 w-28">File (.docx)</th>' : ''}
-                  ${isVg ? '<th class="border border-slate-200 px-2 py-2 w-28">Excel (.xlsx)</th><th class="border border-slate-200 px-2 py-2 w-24">Chế độ</th><th class="border border-slate-200 px-2 py-2 w-20">Sai0/Giờ</th>' : ''}
+                  ${isVg ? '<th class="border border-slate-200 px-2 py-2 w-28">File Excel</th><th class="border border-slate-200 px-2 py-2 w-32">Kiểu chơi</th><th class="border border-slate-200 px-2 py-2 w-24">Chiều hỏi</th><th class="border border-slate-200 px-2 py-2 w-24">Chế độ</th><th class="border border-slate-200 px-2 py-2 w-28 text-center">Cài đặt</th>' : ''}
                   <th class="border border-slate-200 px-2 py-2 w-16">Level</th>
                   <th class="border border-slate-200 px-2 py-2 w-28">Lớp</th>
                   <th class="border border-slate-200 px-2 py-2 w-24">Trạng thái</th>
@@ -955,29 +955,28 @@ function renderTeacher() {
                             <span class="block truncate">${escapeHtml(r.excelFileName || ((r.words || r.vgWords || []).length ? `${(r.words || r.vgWords).length} từ` : '+ Excel'))}</span>
                           </label>
                         </td>
-                        <td class="border border-slate-200 px-2 py-1.5 w-24 space-y-0.5">
-                          <select onchange="${updFn}, 'gameType', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] font-semibold focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
-                            <option value="both" ${(r.gameType||'both')==='both'?'selected':''}>Cả 2 (Tự chọn)</option>
-                            <option value="quizlet" ${r.gameType==='quizlet'?'selected':''}>🏁 Quizlet Live</option>
-                            <option value="anagram" ${r.gameType==='anagram'?'selected':''}>🧩 Ghép chữ</option>
+                        <td class="border border-slate-200 px-2 py-1.5 w-32">
+                          <select onchange="${updFn}, 'gameType', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[11px] font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
+                            <option value="quizlet" ${r.gameType==='quizlet'?'selected':''}>Đấu trường Từ vựng</option>
+                            <option value="anagram" ${r.gameType==='anagram'?'selected':''}>Ghép chữ</option>
+                            <option value="both" ${(r.gameType||'both')==='both'?'selected':''}>Cả 2</option>
                           </select>
-                          <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
+                        </td>
+                        <td class="border border-slate-200 px-2 py-1.5 w-24">
+                          <select onchange="${updFn}, 'direction', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
                             <option value="en_vi" ${(r.direction||r.vgDir)==='en_vi'?'selected':''}>Anh → Việt</option>
                             <option value="vi_en" ${(r.direction||r.vgDir)==='vi_en'?'selected':''}>Việt → Anh</option>
                             <option value="mix" ${(r.direction||r.vgDir)==='mix'?'selected':''}>2 chiều</option>
                           </select>
-                          <select onchange="${updFn}, 'mode', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
-                            <option value="live" ${(r.mode||r.vgMode)==='live'?'selected':''}>Live</option>
-                            <option value="open" ${(r.mode||r.vgMode)==='open'?'selected':''}>Tự do</option>
+                        </td>
+                        <td class="border border-slate-200 px-2 py-1.5 w-24">
+                          <select onchange="${updFn}, 'mode', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
+                            <option value="live" ${(r.mode||r.vgMode)==='live'?'selected':''}>Thi Live</option>
+                            <option value="open" ${(r.mode||r.vgMode)==='open'?'selected':''}>Tự luyện</option>
                           </select>
                         </td>
-                        <td class="border border-slate-200 px-2 py-1.5 w-20 space-y-0.5">
-                          <input type="number" min="0" value="${r.resetWrong ?? r.vgReset ?? 1}" oninput="${updFn}, 'resetWrong', Number(this.value)||0)" title="Sai về 0" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[11px] text-center font-semibold focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
-                          <select onchange="${updFn}, 'timeLimitType', this.value)" class="w-full px-1 py-0.5 bg-transparent focus:bg-white text-[10.5px] focus:outline-none focus:ring-1 focus:ring-[#0071E3]">
-                            <option value="none" ${(r.timeLimitType||r.vgTimeType)==='none'?'selected':''}>Tự do</option>
-                            <option value="per_q" ${(r.timeLimitType||r.vgTimeType)==='per_q'?'selected':''}>Giây/câu</option>
-                            <option value="total" ${(r.timeLimitType||r.vgTimeType)==='total'?'selected':''}>Phút/trận</option>
-                          </select>
+                        <td class="border border-slate-200 px-2 py-1.5 w-28 text-center">
+                          <button type="button" onclick="openLibVocabRulesModal('${rk}', ${r._isNew}, ${!!r._isVg})" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 whitespace-nowrap">⚙ Luật &amp; Giờ</button>
                         </td>
                       ` : ''}
                       <td class="border border-slate-200 px-2 py-1.5 w-16">
@@ -1506,7 +1505,7 @@ function renderTeacher() {
           ${[
             { id: 'assignments', label: 'Bài tập đã giao' },
             { id: 'attendance', label: 'Điểm danh' },
-            { id: 'vocab_race', label: 'Đấu trường Từ vựng' },
+            { id: 'vocab_race', label: 'Trò chơi' },
             { id: 'analytics', label: 'Thống kê & Soi bài' }
           ].map(m => {
             const active = state.classSection === m.id;
@@ -2614,6 +2613,58 @@ function updateLibRowField(rk, isNew, isVg, field, val) {
   if (isVg && field === 'mode') t.vgMode = val;
   if (isVg && field === 'resetWrong') t.vgReset = val;
   if (isVg && field === 'timeLimitType') t.vgTimeType = val;
+  if (isVg && field === 'timeLimitVal') t.vgTimeVal = val;
+}
+
+function openLibVocabRulesModal(rk, isNew, isVg) {
+  const ed = _getLibEditTarget(rk, isNew, isVg) || {};
+  const rawId = rk.replace(/^(vg_|as_)/, '');
+  const orig = !isNew ? (VOCAB_GAMES.find(g => String(g.id) === rawId) || {}) : {};
+  const merged = { ...orig, ...ed };
+  const curReset = Number(merged.resetWrong ?? merged.vgReset ?? 1);
+  const curTimeType = merged.timeLimitType || merged.vgTimeType || 'none';
+  const curTimeVal = Number(merged.timeLimitVal ?? merged.vgTimeVal ?? 10) || 10;
+  openModal(`
+    <div class="flex justify-between items-center mb-4">
+      <h3 class="font-bold text-base tracking-[-0.02em] text-[#1D1D1F]">⚙ Luật &amp; Giờ chơi</h3>
+      <button type="button" onclick="closeModal()" class="w-7 h-7 rounded-full bg-[#F2F2F7] text-[#86868B] flex items-center justify-center text-sm">×</button>
+    </div>
+    <div class="space-y-3.5 mb-5">
+      <div>
+        <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Sai mấy câu tụt về 0 (0 = không tụt)</label>
+        <input id="libRuleResetWrong" type="number" min="0" max="50" value="${curReset}" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Giới hạn thời gian</label>
+          <select id="libRuleTimeType" onchange="document.getElementById('libRuleTimeValWrap').classList.toggle('hidden', this.value==='none')" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F]">
+            <option value="none" ${curTimeType==='none'?'selected':''}>Không giới hạn</option>
+            <option value="per_q" ${curTimeType==='per_q'?'selected':''}>Giây / câu</option>
+            <option value="total" ${curTimeType==='total'?'selected':''}>Phút / trận</option>
+          </select>
+        </div>
+        <div id="libRuleTimeValWrap" class="${curTimeType==='none'?'hidden':''}">
+          <label class="block text-xs font-semibold text-[#6E6E73] mb-1">Số giây / phút</label>
+          <input id="libRuleTimeVal" type="number" min="1" max="120" value="${curTimeVal}" class="w-full px-3 py-2 rounded-xl bg-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]" />
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-full bg-[#F2F2F7] text-xs font-medium text-[#1D1D1F]">Hủy</button>
+      <button type="button" onclick="saveLibVocabRulesModal('${rk}', ${isNew}, ${!!isVg})" class="px-5 py-2 rounded-full bg-[#0071E3] text-white text-xs font-semibold">Lưu cài đặt</button>
+    </div>
+  `);
+}
+
+function saveLibVocabRulesModal(rk, isNew, isVg) {
+  const resetWrong = Math.max(0, Number(document.getElementById('libRuleResetWrong')?.value || 0));
+  const timeLimitType = document.getElementById('libRuleTimeType')?.value || 'none';
+  const timeLimitVal = Math.max(1, Number(document.getElementById('libRuleTimeVal')?.value || 10));
+  updateLibRowField(rk, isNew, isVg, 'resetWrong', resetWrong);
+  updateLibRowField(rk, isNew, isVg, 'timeLimitType', timeLimitType);
+  updateLibRowField(rk, isNew, isVg, 'timeLimitVal', timeLimitVal);
+  closeModal();
+  renderTeacher();
 }
 
 function changeLibRowLevel(rk, isNew, isVg, lvId) {
@@ -4295,7 +4346,7 @@ function parseVocabTableRows(rows) {
     const c3 = String(r[3] || '').trim();
     if (!c0) return;
     if (/^(tiếng anh|english|word|từ)$/i.test(c0)) return;
-    const img = /^https?:\/\/\S+/i.test(c3) ? c3 : '';
+    const img = /^https?:\/\//i.test(c3) ? c3 : '';
     if (c2) {
       const w = { en: c0, ipa: c1, vi: c2 };
       if (img) w.img = img;
@@ -5072,39 +5123,41 @@ function renderVocabAnagramView() {
       </div>
 
       <div class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-8 items-center max-w-4xl w-full">
-          <div class="md:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 flex flex-col items-center justify-center text-center gap-3 min-h-[200px]">
-            ${cur.img ? `<img src="${escapeVrHtml(cur.img)}" alt="" class="w-36 h-36 sm:w-44 sm:h-44 rounded-xl object-cover border border-slate-200 bg-slate-50" onerror="this.style.display='none'" />` : '<div class="w-12 h-12 rounded-2xl bg-sky-50 text-[#0EA5E9] flex items-center justify-center text-2xl">🧩</div>'}
-            <div class="space-y-1">
-              <div class="text-xl sm:text-2xl font-bold text-[#1D1D1F] leading-snug">
-                ${escapeVrHtml(cur.vi)}
-                ${cur.posHint ? `<span class="inline-block ml-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold align-middle">${escapeVrHtml(cur.posHint)}</span>` : ''}
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center max-w-6xl w-full">
+          <div class="md:col-span-5 flex justify-center w-full">
+            <div class="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 flex flex-col items-center justify-center text-center gap-4 min-h-[220px] md:min-h-[280px]">
+              ${cur.img ? `<img src="${escapeVrHtml(cur.img)}" alt="" class="w-full max-h-60 rounded-xl object-contain border border-slate-200 bg-slate-50" onerror="this.style.display='none'" />` : '<div class="w-14 h-14 rounded-2xl bg-sky-50 text-[#0EA5E9] flex items-center justify-center text-3xl">🧩</div>'}
+              <div class="space-y-1.5">
+                <div class="text-xl sm:text-2xl md:text-3xl font-bold text-[#1D1D1F] leading-snug">
+                  ${escapeVrHtml(cur.vi)}
+                  ${cur.posHint ? `<span class="inline-block ml-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs md:text-sm font-semibold align-middle">${escapeVrHtml(cur.posHint)}</span>` : ''}
+                </div>
+                ${cur.ipa ? `<div class="text-sm sm:text-base md:text-lg font-medium text-[#6E6E73]">${escapeVrHtml(cur.ipa)}</div>` : ''}
               </div>
-              ${cur.ipa ? `<div class="text-sm sm:text-base font-medium text-[#6E6E73]">${escapeVrHtml(cur.ipa)}</div>` : ''}
             </div>
           </div>
 
-          <div class="md:col-span-7 flex flex-col items-center gap-5 w-full">
+          <div class="md:col-span-7 flex flex-col items-center gap-5 md:gap-6 w-full">
             <div class="flex items-center gap-3">
-              <button type="button" onclick="speakVrWord('${cur.cleanEn.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white shadow-sm border border-slate-200 hover:border-[#0EA5E9] text-sm font-semibold text-[#1D1D1F] transition active:scale-95">
-                <span class="text-lg">🔊</span>
+              <button type="button" onclick="speakVrWord('${cur.cleanEn.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-2 px-4 py-2 md:px-6 md:py-3 rounded-full bg-white shadow-sm border border-slate-200 hover:border-[#0EA5E9] text-sm md:text-base font-semibold text-[#1D1D1F] transition active:scale-95">
+                <span class="text-lg md:text-xl">🔊</span>
                 <span>Nghe phát âm</span>
               </button>
-              ${cur.solved ? `<span class="px-3 py-1.5 rounded-full bg-[#0EA5E9] text-white text-xs font-extrabold shadow-sm animate-bounce">+${cur.earned} điểm</span>` : ''}
+              ${cur.solved ? `<span class="px-3.5 py-1.5 rounded-full bg-[#0EA5E9] text-white text-xs md:text-sm font-extrabold shadow-sm animate-bounce">+${cur.earned} điểm</span>` : ''}
             </div>
 
-            <div class="flex flex-wrap items-center justify-center gap-2 min-h-[48px]">
+            <div class="flex flex-wrap items-center justify-center gap-2 md:gap-2.5 min-h-[48px] md:min-h-[56px]">
               ${cur.tiles.map(t => `
-                <button type="button" ${t.used || cur.solved ? 'disabled' : ''} onclick="pickAnagramTile(${t.id})" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-bold text-base sm:text-lg flex items-center justify-center transition ${t.used ? 'bg-slate-200 text-transparent border border-slate-200 shadow-none cursor-default' : 'bg-slate-700 hover:bg-slate-800 text-white shadow-sm active:scale-95 cursor-pointer'}">${escapeVrHtml(t.char)}</button>
+                <button type="button" ${t.used || cur.solved ? 'disabled' : ''} onclick="pickAnagramTile(${t.id})" class="w-10 h-11 sm:w-11 sm:h-12 md:w-14 md:h-14 rounded-xl font-bold text-base sm:text-lg md:text-2xl flex items-center justify-center transition ${t.used ? 'bg-slate-200 text-transparent border border-slate-200 shadow-none cursor-default' : 'bg-slate-700 hover:bg-slate-800 text-white shadow-sm active:scale-95 cursor-pointer'}">${escapeVrHtml(t.char)}</button>
               `).join('')}
             </div>
 
-            <div class="w-full bg-white/80 rounded-2xl border border-slate-200/90 p-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 min-h-[76px]">
+            <div class="w-full bg-white/80 rounded-2xl border border-slate-200/90 p-4 md:p-5 flex flex-wrap items-center justify-center gap-x-4 md:gap-x-6 gap-y-2.5 min-h-[76px] md:min-h-[92px]">
               ${wordGroups.map(grp => `
-                <div class="inline-flex flex-wrap items-center justify-center gap-1.5">
+                <div class="inline-flex flex-wrap items-center justify-center gap-1.5 md:gap-2">
                   ${grp.map(item => {
                     if (item.type === 'fixed') {
-                      return `<span class="px-1 font-bold text-xl text-slate-500 select-none">${escapeVrHtml(item.char)}</span>`;
+                      return `<span class="px-1 font-bold text-xl md:text-2xl text-slate-500 select-none">${escapeVrHtml(item.char)}</span>`;
                     }
                     const tile = item.filledTileId !== null ? cur.tiles.find(t => t.id === item.filledTileId) : null;
                     let cls = 'bg-slate-50 border-2 border-dashed border-slate-300 text-transparent';
@@ -5115,7 +5168,7 @@ function renderVocabAnagramView() {
                         ? 'bg-rose-50 border-2 border-rose-400 text-rose-700 cursor-pointer'
                         : 'bg-white border-2 border-slate-700 text-slate-800 shadow-sm hover:border-rose-400 cursor-pointer';
                     }
-                    return `<button type="button" ${!tile || cur.solved ? 'disabled' : ''} onclick="returnAnagramSlot(${item.idx})" class="w-10 h-11 sm:w-11 sm:h-12 rounded-xl font-bold text-base sm:text-lg flex items-center justify-center transition-all ${cls}">${tile ? escapeVrHtml(tile.char) : '_'}</button>`;
+                    return `<button type="button" ${!tile || cur.solved ? 'disabled' : ''} onclick="returnAnagramSlot(${item.idx})" class="w-10 h-11 sm:w-11 sm:h-12 md:w-14 md:h-14 rounded-xl font-bold text-base sm:text-lg md:text-2xl flex items-center justify-center transition-all ${cls}">${tile ? escapeVrHtml(tile.char) : '_'}</button>`;
                   }).join('')}
                 </div>
               `).join('')}
@@ -5176,6 +5229,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796267832"></script>
+<script type="module" src="./app-backend.js?v=1796269818"></script>
 </body>
 </html>

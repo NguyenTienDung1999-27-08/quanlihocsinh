@@ -915,6 +915,7 @@ window.saveLibraryTable = async function (actionMode) {
           mode: ed.mode || ed.vgMode || g.mode,
           resetWrong: ed.resetWrong !== undefined ? Number(ed.resetWrong) : g.resetWrong,
           timeLimitType: ed.timeLimitType || ed.vgTimeType || g.timeLimitType,
+          timeLimitVal: ed.timeLimitVal !== undefined ? Number(ed.timeLimitVal) : (ed.vgTimeVal !== undefined ? Number(ed.vgTimeVal) : (g.timeLimitVal ?? 10)),
           openAt: normOpenAt !== undefined ? normOpenAt : (g.openAt || ''),
           closeAt: normCloseAt !== undefined ? normCloseAt : (g.closeAt || ''),
           words: ed.words || ed.vgWords || g.words || [],
