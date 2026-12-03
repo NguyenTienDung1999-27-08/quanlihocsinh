@@ -178,8 +178,8 @@ function recomputeDerivedStats() {
     stu.avg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : 0;
 
     if (mySubs.length === 0) stu.tier = 'chualam';
-    else if (stu.avg >= 8.0) stu.tier = 'gioi';
-    else if (stu.avg >= 5.0) stu.tier = 'kha';
+    else if (stu.avg >= 8.5) stu.tier = 'gioi';
+    else if (stu.avg >= 6.5) stu.tier = 'kha';
     else stu.tier = 'yeu';
 
     const hasFlag = mySubs.some(x => x.flag && x.flag.trim());
@@ -1532,36 +1532,57 @@ window.submitExam = async function () {
   const secs = String(window.state.examSeconds % 60).padStart(2, '0');
 
   if (stu && assign) {
+    const subId = `${stu.id}_${assign.id}`;
+    const existingSub = window.SUBMISSIONS.find(x => String(x.id) === subId)
+      || (Array.isArray(stu.subs) ? stu.subs.find(x => String(x.assignmentId) === String(assign.id) || (assign.title && x.title === assign.title)) : null);
+    const nextAttempts = (existingSub ? Math.max(1, Number(existingSub.attemptsCount || 1)) : 0) + 1;
+    const subDoc = {
+      id: subId,
+      studentId: String(stu.id),
+      studentName: stu.name,
+      classId: stu.classId,
+      assignmentId: String(assign.id),
+      title: assign.title,
+      type: 'exam',
+      score: `${scoreNum}/10`,
+      duration: `${mins}:${secs}`,
+      flag: window.state.examSeconds < 20 ? `Nộp trong ${window.state.examSeconds} giây` : '',
+      answers: compactAnswers,
+      writingAi: window.state.examWritingAi,
+      questionDetails: activeQs.map(q => ({
+        id: q.id,
+        qNum: q.qNum || '',
+        type: q.type || 'mc',
+        prompt: q.prompt || '',
+        ans: q.ans || ''
+      })),
+      locked: true,
+      attemptsCount: nextAttempts
+    };
+    const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
+    if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
+    else window.SUBMISSIONS.unshift(subDoc);
+
+    const curSubs = Array.isArray(stu.subs) ? [...stu.subs] : [];
+    const sIdx = curSubs.findIndex(x => String(x.id) === subId || String(x.assignmentId) === String(assign.id));
+    if (sIdx >= 0) curSubs[sIdx] = subDoc;
+    else curSubs.unshift(subDoc);
+    stu.subs = curSubs;
+    const clsAssigns = window.ASSIGNMENTS.filter(a => Array.isArray(a.classIds) && a.classIds.includes(stu.classId));
+    const doneCount = new Set(curSubs.map(x => String(x.assignmentId))).size;
+    stu.done = `${doneCount}/${clsAssigns.length}`;
+    const nums = curSubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
+    stu.avg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : scoreNum;
+    stu.tier = stu.avg >= 8.5 ? 'gioi' : (stu.avg >= 6.5 ? 'kha' : 'yeu');
+    recomputeDerivedStats();
+
     try {
-      const subId = `${stu.id}_${assign.id}`;
-      const subDoc = {
-        id: subId,
-        studentId: stu.id,
-        studentName: stu.name,
-        classId: stu.classId,
-        assignmentId: assign.id,
-        title: assign.title,
-        type: 'exam',
-        score: `${scoreNum}/10`,
-        duration: `${mins}:${secs}`,
-        flag: window.state.examSeconds < 20 ? `Nộp trong ${window.state.examSeconds} giây` : '',
-        answers: compactAnswers,
-        writingAi: window.state.examWritingAi,
-        questionDetails: activeQs.map(q => ({
-          id: q.id,
-          qNum: q.qNum || '',
-          type: q.type || 'mc',
-          prompt: q.prompt || '',
-          ans: q.ans || ''
-        })),
-        locked: true,
-        attemptsCount: 1
-      };
       await saveSubmission(subDoc);
-      const exIdx = window.SUBMISSIONS.findIndex(x => String(x.id) === subId);
-      if (exIdx >= 0) window.SUBMISSIONS[exIdx] = subDoc;
-      else window.SUBMISSIONS.unshift(subDoc);
-      recomputeDerivedStats();
+      try {
+        await addStudent({ ...stu, subs: stu.subs, avg: stu.avg, done: stu.done, tier: stu.tier });
+      } catch (stuErr) {
+        console.warn('submitExam update student stats error:', stuErr);
+      }
     } catch (err) {
       console.error('submitExam save error:', err);
       window.showToast('Đã chấm điểm nhưng lỗi lưu Firestore: ' + (err.message || err.code));

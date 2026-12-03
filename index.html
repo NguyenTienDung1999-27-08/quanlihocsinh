@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796283586" />
+  <link rel="manifest" href="./manifest.json?v=1796284443" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3345,16 +3345,26 @@ function getValidStuSubs(stu) {
   });
 }
 
+function getStuEffectiveAnalytics(s) {
+  const validSubs = getValidStuSubs(s);
+  if (validSubs.length === 0) return { validSubs: [], avg: 0, tier: 'chualam' };
+  const nums = validSubs.map(x => parseFloat(String(x.score || '').split('/')[0])).filter(n => !Number.isNaN(n));
+  const avg = nums.length ? Number((nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1)) : 0;
+  const tier = avg >= 8.5 ? 'gioi' : (avg >= 6.5 ? 'kha' : 'yeu');
+  return { validSubs, avg, tier };
+}
+
 function renderTeacherAnalyticsPane() {
   let rightPaneHtml = '';
+      const enriched = STUDENTS.map(s => ({ ...s, _eff: getStuEffectiveAnalytics(s) }));
       const tiers = [
-        { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: STUDENTS.filter(s => s.tier === 'gioi').length, dot: 'bg-blue-600' },
-        { id: 'kha', label: 'Khá (6.5–8.4đ)', count: STUDENTS.filter(s => s.tier === 'kha').length, dot: 'bg-emerald-500' },
-        { id: 'yeu', label: 'Cần hỗ trợ / Làm bừa', count: STUDENTS.filter(s => s.tier === 'yeu').length, dot: 'bg-amber-500' },
-        { id: 'chualam', label: 'Chưa làm bài', count: STUDENTS.filter(s => s.tier === 'chualam').length, dot: 'bg-rose-500' }
+        { id: 'gioi', label: 'Giỏi (8.5–10đ)', count: enriched.filter(s => s._eff.tier === 'gioi').length, dot: 'bg-blue-600' },
+        { id: 'kha', label: 'Khá (6.5–8.4đ)', count: enriched.filter(s => s._eff.tier === 'kha').length, dot: 'bg-emerald-500' },
+        { id: 'yeu', label: 'Cần hỗ trợ / Làm bừa', count: enriched.filter(s => s._eff.tier === 'yeu').length, dot: 'bg-amber-500' },
+        { id: 'chualam', label: 'Chưa làm bài', count: enriched.filter(s => s._eff.tier === 'chualam').length, dot: 'bg-rose-500' }
       ];
-      const filteredStu = state.tierFilter ? STUDENTS.filter(s => s.tier === state.tierFilter) : [];
-      const stu = state.selectedStudentId ? STUDENTS.find(s => String(s.id) === String(state.selectedStudentId)) : null;
+      const filteredStu = state.tierFilter ? enriched.filter(s => s._eff.tier === state.tierFilter) : [];
+      const stu = state.selectedStudentId ? enriched.find(s => String(s.id) === String(state.selectedStudentId)) : null;
 
       rightPaneHtml = `
         <div class="panel-enter flex flex-wrap xl:flex-nowrap gap-5 items-start">
@@ -3380,7 +3390,7 @@ function renderTeacherAnalyticsPane() {
                   <button type="button" onclick="state.selectedStudentId=${active ? 'null' : `'${String(s.id)}'`};renderTeacher();" class="w-full px-3 py-2.5 rounded-xl text-left transition ${active ? 'bg-[#0071E3]/[0.09] text-[#0071E3]' : 'hover:bg-black/[0.035] text-[#1D1D1F]'}">
                     <div class="flex items-center justify-between gap-2 text-[13px]">
                       <span class="font-medium truncate min-w-0">${s.name}</span>
-                      <span class="font-semibold tabular-nums shrink-0 ${s.subs && s.subs.length > 0 ? '' : 'text-[#FF3B30]'}">${s.subs && s.subs.length > 0 ? s.avg + 'đ' : 'Chưa nộp'}</span>
+                      <span class="font-semibold tabular-nums shrink-0 ${s._eff.validSubs.length > 0 ? '' : 'text-[#FF3B30]'}">${s._eff.validSubs.length > 0 ? s._eff.avg + 'đ' : 'Chưa nộp'}</span>
                     </div>
                     ${s.flagNote ? `<div class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#FF3B30]/10 text-[#FF3B30] text-[10px] font-semibold">${s.flagNote}</div>` : ''}
                   </button>
@@ -3760,15 +3770,55 @@ function renderStudent() {
       const isDictQaFn = a => a.type === 'Nghe chép & Trả lời' || a.type === 'dictation_qa';
       const isShadowFn = a => isDictQaFn(a) || a.type === 'Nghe & Shadowing' || a.type === 'shadowing' || !!(a.audioUrl || a.audioFile);
       const stuFilter = state.stuAssignFilter;
+      const getStuSubsList = () => {
+        if (state.currentStudent && Array.isArray(state.currentStudent.subs) && state.currentStudent.subs.length > 0) {
+          return state.currentStudent.subs;
+        }
+        if (Array.isArray(SUBMISSIONS)) {
+          return state.currentStudent
+            ? SUBMISSIONS.filter(sb => String(sb.studentId) === String(state.currentStudent.id))
+            : SUBMISSIONS;
+        }
+        return [];
+      };
+      const getAttInfo = (a) => {
+        const subsList = getStuSubsList();
+        const matching = subsList.filter(sb =>
+          sb && (String(sb.assignmentId) === String(a.id) || (a.title && String(sb.title || '').trim() === String(a.title).trim()))
+        );
+        const usedAttempts = matching.reduce((sum, sb) => sum + Math.max(1, Number(sb.attemptsCount || 1)), 0);
+        const maxAttempts = (a.attempts !== undefined && a.attempts !== null)
+          ? Number(a.attempts)
+          : ((a.maxAttempts !== undefined && a.maxAttempts !== null) ? Number(a.maxAttempts) : 3);
+        const exhausted = maxAttempts > 0 && usedAttempts >= maxAttempts;
+        return { usedAttempts, maxAttempts, exhausted, latestSub: matching[0] || null };
+      };
       const renderStuItem = (a, idx) => {
         const dqa = isDictQaFn(a);
         const sh = isShadowFn(a);
         const expired = isItemClosed(a);
-        const onGo = expired ? `showToast('Bài tập này đã quá hạn đóng!')` : (dqa
-          ? `state.stuPageMode='dictation_qa';state.activeDictQaId='${a.id}';renderStudent();`
-          : (sh ? `state.stuPageMode='shadowing';state.shadowAssignId='${a.id}';state.shadowTab='dictation';state.shadowIdx=0;renderStudent();` : `startExam('${a.id}')`));
-        const pillCls = expired ? 'bg-black/[0.06] text-[#86868B]' : (dqa ? 'bg-emerald-500/10 text-emerald-700' : (sh ? 'bg-purple-500/10 text-purple-700' : 'bg-[#0071E3]/10 text-[#0071E3]'));
-        const pillTxt = expired ? 'Đã hết hạn' : (dqa ? 'Nghe chép & Trả lời' : (sh ? 'Shadowing' : 'Làm bài'));
+        const att = getAttInfo(a);
+        const lockedOut = !expired && !dqa && !sh && att.exhausted;
+        const onGo = expired
+          ? `showToast('Bài tập này đã quá hạn đóng!')`
+          : (dqa
+            ? `state.stuPageMode='dictation_qa';state.activeDictQaId='${a.id}';renderStudent();`
+            : (sh
+              ? `state.stuPageMode='shadowing';state.shadowAssignId='${a.id}';state.shadowTab='dictation';state.shadowIdx=0;renderStudent();`
+              : (lockedOut ? `reviewSubmittedExam('${a.id}')` : `startExam('${a.id}')`)));
+        const pillCls = expired
+          ? 'bg-black/[0.06] text-[#86868B]'
+          : (lockedOut
+            ? 'bg-amber-500/15 text-amber-800'
+            : (dqa ? 'bg-emerald-500/10 text-emerald-700' : (sh ? 'bg-purple-500/10 text-purple-700' : 'bg-[#0071E3]/10 text-[#0071E3]')));
+        const pillTxt = expired
+          ? 'Đã hết hạn'
+          : (lockedOut
+            ? 'Đã hết lượt (Xem lại)'
+            : (dqa ? 'Nghe chép & Trả lời' : (sh ? 'Shadowing' : 'Làm bài')));
+        const attLabel = dqa
+          ? '1 lượt nộp'
+          : (att.maxAttempts === 0 ? 'Tự do' : `${att.usedAttempts}/${att.maxAttempts} lượt`);
         return `
           <button type="button" onclick="${onGo}" class="w-full text-left py-3 px-3.5 rounded-2xl bg-[#F5F5F7]/70 ${expired ? 'opacity-65' : 'hover:bg-[#0071E3]/[0.07] active:scale-[0.99]'} transition flex items-center justify-between gap-3 min-h-[54px]">
             <div class="min-w-0">
@@ -3776,7 +3826,7 @@ function renderStudent() {
                 <span class="text-xs font-semibold text-[#0071E3] tabular-nums shrink-0">Bài ${idx + 1}:</span>
                 <span class="font-semibold text-[14px] text-[#1D1D1F] truncate">${a.title}</span>
               </div>
-              <div class="text-[11px] text-[#86868B] mt-0.5 tabular-nums">Hạn: ${a.due} · ${dqa ? '1 lượt nộp' : '0/3 lượt'}</div>
+              <div class="text-[11px] text-[#86868B] mt-0.5 tabular-nums">Hạn: ${a.due || a.closeAt || 'Không giới hạn'} · ${attLabel}</div>
             </div>
             <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${pillCls}">${pillTxt}</span>
           </button>
@@ -4224,7 +4274,14 @@ function renderStudent() {
             <button type="button" onclick="state.examFilter='all';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='all'?'bg-slate-900 text-white':'bg-slate-100 text-slate-700'}">Tất cả</button>
             <button type="button" onclick="state.examFilter='right';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='right'?'bg-emerald-600 text-white':'bg-slate-100 text-slate-700'}">Đúng</button>
             <button type="button" onclick="state.examFilter='wrong';renderStudent();" class="px-3 py-1.5 rounded ${state.examFilter==='wrong'?'bg-rose-600 text-white':'bg-slate-100 text-slate-700'}">Sai</button>
-            <button type="button" onclick="startExam();" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>
+            ${(() => {
+              const curA = ASSIGNMENTS.find(x => String(x.id) === String(state.examAssignId || state.assignId));
+              const maxA = curA && curA.attempts !== undefined && curA.attempts !== null ? Number(curA.attempts) : (curA && curA.maxAttempts !== undefined ? Number(curA.maxAttempts) : 3);
+              const sSubs = (state.currentStudent && Array.isArray(state.currentStudent.subs) && state.currentStudent.subs.length) ? state.currentStudent.subs : (Array.isArray(SUBMISSIONS) ? SUBMISSIONS.filter(sb => !state.currentStudent || String(sb.studentId) === String(state.currentStudent.id)) : []);
+              const usedA = curA ? sSubs.filter(sb => sb && (String(sb.assignmentId) === String(curA.id) || (curA.title && sb.title === curA.title))).reduce((sum, sb) => sum + Math.max(1, Number(sb.attemptsCount || 1)), 0) : 0;
+              const hideRetry = maxA > 0 && usedA >= maxA;
+              return hideRetry ? '' : '<button type="button" onclick="startExam();" class="px-3 py-1.5 rounded bg-blue-600 text-white font-medium">Làm lại</button>';
+            })()}
           </div>
         </div>
       ` : ''}
@@ -4526,7 +4583,38 @@ function getActiveExamQuestions() {
   const a = ASSIGNMENTS.find(x => String(x.id) === String(state.examAssignId || state.assignId));
   if (a) return Array.isArray(a.questions) ? a.questions : []; return EXAM_QUESTIONS;
 }
+function reviewSubmittedExam(assignId) {
+  const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
+  if (assignId) state.examAssignId = assignId;
+  const sSubs = (state.currentStudent && Array.isArray(state.currentStudent.subs) && state.currentStudent.subs.length)
+    ? state.currentStudent.subs
+    : (Array.isArray(SUBMISSIONS) ? SUBMISSIONS.filter(sb => !state.currentStudent || String(sb.studentId) === String(state.currentStudent.id)) : []);
+  const latest = a ? sSubs.find(sb => sb && (String(sb.assignmentId) === String(a.id) || (a.title && sb.title === a.title))) : null;
+  clearInterval(state.examTimerRef);
+  state.stuPageMode = 'exam';
+  state.examSubmitted = true;
+  state.examAiGrading = false;
+  state.examFilter = 'all';
+  state.examSectionIdx = 0;
+  state.examAnswers = latest && latest.answers ? { ...latest.answers } : {};
+  state.examWritingAi = latest && latest.writingAi ? { ...latest.writingAi } : {};
+  renderStudent();
+}
+
 function startExam(assignId) {
+  const targetId = assignId || state.examAssignId || state.assignId;
+  const a = ASSIGNMENTS.find(x => String(x.id) === String(targetId));
+  if (a) {
+    const maxA = (a.attempts !== undefined && a.attempts !== null) ? Number(a.attempts) : ((a.maxAttempts !== undefined && a.maxAttempts !== null) ? Number(a.maxAttempts) : 3);
+    const sSubs = (state.currentStudent && Array.isArray(state.currentStudent.subs) && state.currentStudent.subs.length)
+      ? state.currentStudent.subs
+      : (Array.isArray(SUBMISSIONS) ? SUBMISSIONS.filter(sb => !state.currentStudent || String(sb.studentId) === String(state.currentStudent.id)) : []);
+    const usedA = sSubs.filter(sb => sb && (String(sb.assignmentId) === String(a.id) || (a.title && sb.title === a.title))).reduce((sum, sb) => sum + Math.max(1, Number(sb.attemptsCount || 1)), 0);
+    if (maxA > 0 && usedA >= maxA) {
+      reviewSubmittedExam(a.id);
+      return;
+    }
+  }
   if (assignId) state.examAssignId = assignId;
   state.stuPageMode = 'exam'; state.examAnswers = {}; state.examSubmitted = false; state.examWritingAi = {}; state.examAiGrading = false; state.examFilter = 'all'; state.examSeconds = 0; state.examSectionIdx = 0;
   clearInterval(state.examTimerRef);
@@ -5737,6 +5825,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796283586"></script>
+<script type="module" src="./app-backend.js?v=1796284443"></script>
 </body>
 </html>
