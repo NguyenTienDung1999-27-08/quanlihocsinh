@@ -56,9 +56,11 @@ function clearSessionCache() {
   try { localStorage.removeItem(AGY_SESSION_CACHE_KEY); } catch (_) {}
 }
 
+let _firestoreDataReady = false;
+
 function saveSessionCache() {
   try {
-    if (!window.state?.userRole || !window.state?.userEmail) return;
+    if (!_firestoreDataReady || !window.state?.userRole || !window.state?.userEmail) return;
     const payload = {
       ts: Date.now(),
       user: {
@@ -75,6 +77,7 @@ function saveSessionCache() {
         ASSIGNMENTS: window.ASSIGNMENTS || [],
         VOCAB_GAMES: window.VOCAB_GAMES || [],
         STUDENTS: window.STUDENTS || [],
+        PENDING_STUDENTS: window.PENDING_STUDENTS || [],
         SUBMISSIONS: window.SUBMISSIONS || [],
         ATTENDANCE_LOGS: window.ATTENDANCE_LOGS || [],
         vocabMusicUrl: window.APP_SETTINGS?.vocabMusicUrl || ''
@@ -98,6 +101,7 @@ function restoreSessionFromCache() {
     if (Array.isArray(d.ASSIGNMENTS)) replaceArr(window.ASSIGNMENTS, d.ASSIGNMENTS);
     if (Array.isArray(d.VOCAB_GAMES)) replaceArr(window.VOCAB_GAMES, d.VOCAB_GAMES);
     if (Array.isArray(d.STUDENTS)) replaceArr(window.STUDENTS, d.STUDENTS);
+    if (Array.isArray(d.PENDING_STUDENTS)) replaceArr(window.PENDING_STUDENTS, d.PENDING_STUDENTS);
     if (Array.isArray(d.SUBMISSIONS)) replaceArr(window.SUBMISSIONS, d.SUBMISSIONS);
     if (Array.isArray(d.ATTENDANCE_LOGS)) {
       ATTENDANCE_DOCS = d.ATTENDANCE_LOGS;
@@ -491,6 +495,7 @@ async function resolveUserSession(user) {
         window.state.selectedLevelId = window.LEVELS[0].id;
       }
       recomputeDerivedStats();
+      _firestoreDataReady = true;
       saveSessionCache();
       showLoggedInShell('teacher');
 
@@ -513,6 +518,7 @@ async function resolveUserSession(user) {
           _pendInit = true;
           _seenPendingIds = new Set((list || []).map(x => String(x.id || x.email || '')));
           replaceArr(window.PENDING_STUDENTS, list);
+          saveSessionCache();
           if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher();
         },
         onAssignments: (list) => { replaceArr(window.ASSIGNMENTS, list); recomputeDerivedStats(); saveSessionCache(); if (window.state.userRole !== 'student' && !window.state.previewStudent) window.renderTeacher(); },
@@ -557,6 +563,7 @@ async function resolveUserSession(user) {
       recomputeDerivedStats();
       const me = window.STUDENTS.find(x => String(x.id) === String(stu.id));
       if (me) window.state.currentStudent = me;
+      _firestoreDataReady = true;
       saveSessionCache();
 
       unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
@@ -822,6 +829,7 @@ window.submitJoinClassRequest = async function () {
 };
 
 window.logout = async function () {
+  _firestoreDataReady = false;
   clearSessionCache();
   cleanupRealtimeListeners();
   try { await logoutUser(); } catch (_) {}
@@ -1609,6 +1617,7 @@ window.approvePending = async function (pid) {
     window.PENDING_STUDENTS.splice(idx, 1);
     window.STUDENTS.unshift({ id: newId, ...stuObj, done: '0/0', avg: 0, tier: 'chualam', present: 0, absent: 0, todayAtt: 'present', flagNote: '', subs: [] });
     recomputeDerivedStats();
+    saveSessionCache();
     window.renderTeacher();
     window.showToast('Đã duyệt ' + p.name + ' vào ' + clsExists.name + '!');
   } catch (err) {
@@ -1623,6 +1632,7 @@ window.rejectPending = async function (pid) {
   try {
     await deletePendingStudent(p.email || pid);
     window.PENDING_STUDENTS.splice(idx, 1);
+    saveSessionCache();
     window.renderTeacher();
     window.showToast('Đã từ chối yêu cầu của ' + p.name);
   } catch (err) {
