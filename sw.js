@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tieng-anh-co-van-v1796357186';
+const CACHE_NAME = 'tieng-anh-co-van-v1796358406';
 const APP_SHELL = [
   './',
   './index.html',
