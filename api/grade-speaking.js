@@ -137,11 +137,11 @@ module.exports = async function handler(req, res) {
     }
     const cleanMime = (mimeType || 'audio/webm').split(';')[0].trim();
 
-    // BƯỚC 1 (Nghe mù - Blind Transcription): CHỈ gửi audio, TUYỆT ĐỐI KHÔNG gửi câu hỏi hay bài mẫu
+    // BƯỚC 1 (Nghe mù - Blind Transcription): chép trung thực 100% những gì người nói phát ra
     const blindPrompt = [
-      'Listen to this audio carefully and transcribe verbatim ONLY the exact English words clearly spoken by the speaker.',
-      'Do NOT guess, invent, extrapolate, or autocomplete any words.',
-      'If the audio is silent, only background noise, unintelligible, gibberish, not English, or contains fewer than 2 clear English words, output EXACTLY: [UNCLEAR]'
+      'Listen to this audio carefully and transcribe verbatim 100% of whatever the speaker actually says (including Vietnamese words like "alo alo", filler words, incomplete phrases, or nonsense).',
+      'Do NOT guess, invent, extrapolate, or autocorrect words.',
+      'ONLY if the audio is completely silent with zero human speech, output EXACTLY: [SILENCE]'
     ].join(' ');
 
     const step1Data = await callGemini(key, {
@@ -155,48 +155,59 @@ module.exports = async function handler(req, res) {
       ],
       generationConfig: {
         temperature: 0.0,
-        maxOutputTokens: 200
+        maxOutputTokens: 250
       }
     });
 
     const rawTranscript = String(step1Data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-    const enWords = rawTranscript.replace(/[^a-zA-Z0-9'\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
 
-    if (!rawTranscript || /\[UNCLEAR\]/i.test(rawTranscript) || enWords.length < 2) {
-      const unclearFb = [
-        '• Ý & Nội dung: Không nghe rõ câu trả lời hoặc câu nói quá ngắn/chưa đúng câu.',
-        '• Ngữ pháp: Chưa đánh giá được do chưa có câu trả lời rõ ràng.',
-        '• Phát âm & Ngữ điệu: Cần nói to, rõ ràng hơn và trả lời thành câu tiếng Anh hoàn chỉnh.',
-        '• Gợi ý nói hay hơn: (Hãy thu âm lại câu trả lời rõ ràng hơn)'
+    if (!rawTranscript || /\[SILENCE\]/i.test(rawTranscript)) {
+      const silenceFb = [
+        '• Ý & Nội dung: Không ghi nhận được tiếng nói trong đoạn thu âm (im lặng hoàn toàn).',
+        '• Phát âm & Độ trôi chảy: Chưa có dữ liệu giọng nói để đánh giá.',
+        '• Ngữ pháp & Từ vựng: Chưa đánh giá được.',
+        '• Gợi ý nói hay hơn: Hãy kiểm tra Micro và thu âm lại câu trả lời bằng tiếng Anh.'
       ].join('\n');
       return res.status(200).json({
         score: '0.0',
-        transcript: 'Không nghe rõ / Nói chưa đúng câu',
-        contentFeedback: 'Không nghe rõ câu trả lời hoặc câu nói quá ngắn/chưa đúng câu.',
-        grammarFeedback: 'Chưa đánh giá được do chưa có câu trả lời rõ ràng.',
-        pronunciationFeedback: 'Cần nói to, rõ ràng hơn và trả lời thành câu tiếng Anh hoàn chỉnh.',
+        transcript: '(Im lặng / Không có tiếng nói)',
+        contentFeedback: 'Không ghi nhận được tiếng nói trong đoạn thu âm (im lặng hoàn toàn).',
+        pronunciationFeedback: 'Chưa có dữ liệu giọng nói để đánh giá.',
+        grammarFeedback: 'Chưa đánh giá được.',
         betterSentence: '',
-        feedback: unclearFb
+        feedback: silenceFb
       });
     }
 
-    // BƯỚC 2 (Chấm điểm khắt khe): gửi chữ Bước 1 + câu hỏi + Full Sub Audio
+    // BƯỚC 2 (Chấm sâu): gửi cả Audio + bản gỡ băng + câu hỏi + nội dung bài nghe
     const gradePrompt = [
-      'Bạn là giáo viên tiếng Anh chấm bài nói khắt khe cho học sinh Việt Nam.',
-      `Full Sub Audio: ${transcriptContext || '(Không có)'}`,
+      'Bạn là giáo viên tiếng Anh chấm bài nói chuyên sâu, khắt khe cho học sinh Việt Nam.',
+      `Nội dung bài nghe (Full Sub Audio): ${transcriptContext || '(Không có)'}`,
       `Câu hỏi: ${question || '(Không có)'}`,
       `Bản gỡ băng học sinh nói: "${rawTranscript}"`,
       '',
       'Quy tắc chấm điểm khắt khe (thang 0 đến 10):',
-      '- Nếu học sinh nói sai ý, lạc đề, vô nghĩa hoặc lặp lại nguyên văn câu hỏi thì chấm TỐI ĐA 2.0/10.',
-      '- Nếu trả lời đúng ý chính nhưng sai nhẹ ngữ pháp/từ vựng thì cho 7.0–8.5 và chỉ ra lỗi cụ thể.',
-      '- Trả lời đúng, tự nhiên, ngữ pháp chuẩn cho 8.5–10.0.',
+      '- Nếu nói tiếng Việt (VD "alo alo"), nói lạc đề, vô nghĩa hoặc lặp lại nguyên văn câu hỏi: chấm TỐI ĐA 1.0–2.0/10.',
+      '- Nếu trả lời đúng ý nhưng phát âm sai/mất âm cuối hoặc sai ngữ pháp: chấm 6.5–8.5 và chỉ rõ từng từ/lỗi cụ thể.',
+      '- Trả lời đúng ý bài nghe, phát âm chuẩn, trôi chảy, ngữ pháp tốt: 8.5–10.0.',
       '',
-      'Trả về JSON thuần đúng 5 trường: score, contentFeedback, grammarFeedback, pronunciationFeedback, betterSentence.'
+      'Trả về JSON thuần đúng 5 trường:',
+      '- score: điểm số (0 đến 10)',
+      '- contentFeedback: (1) Ý & Nội dung — đối chiếu câu trả lời với nội dung bài nghe',
+      '- pronunciationFeedback: (2) Phát âm & Độ trôi chảy — nghe trực tiếp audio và chỉ rõ từng từ phát âm sai, thiếu âm cuối hoặc ngập ngừng nếu có',
+      '- grammarFeedback: (3) Ngữ pháp & Từ vựng — chỉ rõ lỗi sai ngữ pháp/từ vựng cụ thể',
+      '- betterSentence: (4) Gợi ý nói hay hơn — viết 1-2 câu tiếng Anh mẫu tự nhiên, chuẩn xác'
     ].join('\n');
 
     const step2Data = await callGemini(key, {
-      contents: [{ parts: [{ text: gradePrompt }] }],
+      contents: [
+        {
+          parts: [
+            { inlineData: { mimeType: cleanMime, data: cleanBase64 } },
+            { text: gradePrompt }
+          ]
+        }
+      ],
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: {

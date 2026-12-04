@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796352440" />
+  <link rel="manifest" href="./manifest.json?v=1796354789" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -874,9 +874,10 @@ function renderTeacher() {
 
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="apple-seg inline-flex gap-1 overflow-x-auto max-w-full">
-            ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => `
-              <button type="button" onclick="state.libTab='${tp}';renderTeacher();" class="apple-seg-btn px-3.5 py-2 text-xs whitespace-nowrap ${libTab===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${tp === 'Đấu trường Từ vựng' ? 'Trò chơi' : tp}</button>
-            `).join('')}
+            ${['Trắc nghiệm', 'Nghe & Shadowing', 'Nghe chép & Trả lời', 'Đấu trường Từ vựng'].map(tp => {
+              const lbl = tp === 'Trắc nghiệm' ? 'Trắc nghiệm &amp; Tự luận' : (tp === 'Nghe & Shadowing' ? 'Nghe' : (tp === 'Đấu trường Từ vựng' ? 'Trò chơi' : tp));
+              return `<button type="button" onclick="state.libTab='${tp}';state.libHighlightKey=null;renderTeacher();" class="apple-seg-btn px-3.5 py-2 text-xs whitespace-nowrap ${libTab===tp?'active font-semibold':'text-[#6E6E73] font-medium'}">${lbl}</button>`;
+            }).join('')}
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -929,8 +930,9 @@ function renderTeacher() {
                   const openDateCls = openDateVal ? 'bg-transparent text-slate-700' : 'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium';
                   const closeDateCls = closeDateVal ? 'bg-transparent text-slate-700' : 'bg-rose-50 ring-1 ring-inset ring-rose-400 text-rose-600 font-medium';
                   const updFn = `updateLibRowField('${rk}', ${r._isNew}, ${!!r._isVg}`;
+                  const isHi = state.libHighlightKey && state.libHighlightKey === rk;
                   return `
-                    <tr class="odd:bg-white even:bg-slate-50/60 hover:bg-blue-50/40 align-middle">
+                    <tr id="librow-${rk}" class="${isHi ? 'bg-amber-50 ring-2 ring-inset ring-amber-400' : 'odd:bg-white even:bg-slate-50/60 hover:bg-blue-50/40'} align-middle">
                       <td class="border border-slate-200 px-2 py-1.5 text-center">
                         <input type="checkbox" class="accent-[#0071E3]" ${state.libSelectedIds[rk]?'checked':''} onchange="state.libSelectedIds['${rk}']=this.checked;renderTeacher();" />
                       </td>
@@ -1411,7 +1413,7 @@ function renderTeacher() {
                   ` : ''}
                 </div>
                 <div class="hover-actions flex items-center gap-1 shrink-0 pt-0.5">
-                  <button type="button" onclick="openAssignmentPage('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
+                  <button type="button" onclick="editAssignmentInLibrary('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[11px] font-medium text-[#1D1D1F]">Sửa</button>
                   <button type="button" onclick="deleteAssignment('${a.id}')" class="px-2.5 py-1 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/15 text-[11px] font-medium text-[#FF3B30]">Xóa</button>
                 </div>
               </div>`;
@@ -1428,11 +1430,11 @@ function renderTeacher() {
                 ${open ? `
                   <div class="border-t border-black/[0.05] px-5 py-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div class="space-y-1">
-                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Điền từ</div>
+                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Trắc nghiệm &amp; Tự luận</div>
                       ${quizItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : quizItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
                     </div>
                     <div class="space-y-1">
-                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe &amp; Shadowing</div>
+                      <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">Nghe</div>
                       ${shadowItems.length === 0 ? '<div class="px-3 py-2 text-xs text-[#86868B]">Trống</div>' : shadowItems.map((a, idx) => renderAssignRow(a, idx)).join('')}
                     </div>
                     <div class="space-y-1">
@@ -2095,6 +2097,28 @@ function saveAssignmentEdits(assignId) {
   state.assignEditMode = false;
   showToast('Đã lưu thay đổi bài tập!');
   renderTeacher();
+}
+
+function editAssignmentInLibrary(assignId) {
+  const a = ASSIGNMENTS.find(x => String(x.id) === String(assignId));
+  if (!a) return;
+  const t = a.type || 'Trắc nghiệm';
+  let targetTab = 'Trắc nghiệm';
+  if (t === 'Nghe chép & Trả lời' || t === 'dictation_qa') targetTab = 'Nghe chép & Trả lời';
+  else if (t === 'Nghe & Shadowing' || t === 'shadowing') targetTab = 'Nghe & Shadowing';
+  state.page = 'overview';
+  state.topTab = 'library';
+  state.libTab = targetTab;
+  state.libLevelFilter = 'ALL';
+  state.libClassFilter = 'ALL';
+  state.libStatusFilter = 'ALL';
+  state.libSearch = '';
+  state.libHighlightKey = 'as_' + String(a.id);
+  renderTeacher();
+  setTimeout(() => {
+    const row = document.getElementById('librow-as_' + String(a.id));
+    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
 }
 
 function copyStuGmail(email) {
@@ -3863,7 +3887,7 @@ function renderStudent() {
           ? 'Đã hết hạn'
           : (lockedOut
             ? 'Đã hết lượt (Xem lại)'
-            : (dqa ? 'Nghe chép & Trả lời' : (sh ? 'Shadowing' : 'Làm bài')));
+            : (dqa ? 'Nghe chép & Trả lời' : (sh ? 'Nghe' : 'Làm bài')));
         const attLabel = dqa
           ? '1 lượt nộp'
           : (att.maxAttempts === 0 ? 'Tự do' : `${att.usedAttempts}/${att.maxAttempts} lượt`);
@@ -3940,9 +3964,9 @@ function renderStudent() {
           <h1 class="text-xl sm:text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Bài tập của tôi</h1>
           <div class="apple-seg grid grid-cols-4 sm:inline-flex gap-1 w-full sm:w-auto">
             <button type="button" onclick="state.stuAssignFilter='all';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='all'?'active font-semibold':'text-[#6E6E73] font-medium'}">Tất cả</button>
-            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm</button>
-            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Shadowing</button>
-            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép</button>
+            <button type="button" onclick="state.stuAssignFilter='quiz';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='quiz'?'active font-semibold':'text-[#6E6E73] font-medium'}">Trắc nghiệm &amp; Tự luận</button>
+            <button type="button" onclick="state.stuAssignFilter='shadow';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='shadow'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe</button>
+            <button type="button" onclick="state.stuAssignFilter='dictqa';renderStudent();" class="apple-seg-btn px-1.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs text-center whitespace-nowrap ${stuFilter==='dictqa'?'active font-semibold':'text-[#6E6E73] font-medium'}">Nghe chép &amp; Trả lời</button>
           </div>
         </div>
         <div class="space-y-4">
@@ -3975,11 +3999,11 @@ function renderStudent() {
                       ${stuFilter === 'all' ? `
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                           <div class="space-y-2">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Điền từ</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Trắc nghiệm &amp; Tự luận</div>
                             ${qList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : qList.map((a, i) => renderStuItem(a, i)).join('')}
                           </div>
                           <div class="space-y-2">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe &amp; Shadowing</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-[#86868B] px-1">Nghe</div>
                             ${shList.length === 0 ? '<div class="text-xs text-[#86868B] px-1">Trống</div>' : shList.map((a, i) => renderStuItem(a, i)).join('')}
                           </div>
                           <div class="space-y-2">
@@ -4403,7 +4427,8 @@ function renderStudent() {
     const grades = state.speakingGrades[spAssignId] || {};
     const dictVal = state.dictQaTexts[spAssignId] || '';
     const refTranscript = dqAssign.transcriptText || "";
-    const dictDiff = isLocked ? compareWords(refTranscript, dictVal) : null;
+    const hasTypedDict = dictVal.trim().length > 0;
+    const dictDiff = (isLocked && hasTypedDict) ? compareWords(refTranscript, dictVal) : null;
     const dqAudioSrc = dqAssign.audioDataUrl || dqAssign.audioUrl || '';
 
     root.innerHTML = `
@@ -4440,13 +4465,15 @@ function renderStudent() {
             ${dictDiff ? `<span class="px-2.5 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-xs font-semibold tabular-nums">${dictDiff.matched}/${dictDiff.total} từ (${dictDiff.pct}%)</span>` : ''}
           </div>
           <textarea rows="4" ${isLocked ? 'disabled' : ''} oninput="state.dictQaTexts['${spAssignId}']=this.value;" placeholder="Chép lại những gì bạn nghe được..." class="w-full p-3.5 rounded-2xl bg-[#F5F5F7] focus:bg-white border border-transparent focus:border-[#0071E3] text-sm focus:outline-none transition">${dictVal}</textarea>
-          ${dictDiff ? `
+          ${isLocked ? (dictDiff ? `
             <div class="rounded-2xl bg-[#F5F5F7] p-3.5 text-xs space-y-1.5">
               <div class="font-semibold text-[#1D1D1F]">So khớp chính tả:</div>
               <div>${renderWordDiffHtml(dictDiff)}</div>
               <div class="pt-1 text-[#86868B]">Đáp án chuẩn: <span class="text-[#1D1D1F]">${refTranscript}</span></div>
             </div>
-          ` : ''}
+          ` : `
+            <div class="rounded-2xl bg-[#F5F5F7] px-3.5 py-2.5 text-xs text-[#6E6E73]">Bạn chưa chép bài (0/${compareWords(refTranscript, '').total} từ)</div>
+          `) : ''}
         </div>
 
         <div class="space-y-3">
@@ -4469,8 +4496,14 @@ function renderStudent() {
                     ${isRecNow ? `
                       <button type="button" onclick="stopSpeakingQARecord()" class="px-4 py-2 rounded-full bg-[#FF3B30] text-white text-xs font-semibold flex items-center gap-2 min-h-[42px]">
                         <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-                        <span>Dừng (<span id="recTimer_${spAssignId}_${idx}" class="tabular-nums">00:00</span> / 01:00)</span>
+                        <span>Dừng (<span id="recTimer_${spAssignId}_${idx}" class="tabular-nums">01:00</span>)</span>
                       </button>
+                      <div class="flex items-center gap-2 px-3 py-2 rounded-full bg-[#F5F5F7] border border-black/[0.06]">
+                        <span class="text-[11px] font-medium text-[#6E6E73]">Mic</span>
+                        <div class="w-24 h-2 rounded-full bg-slate-200 overflow-hidden">
+                          <div id="recMeter_${spAssignId}_${idx}" class="h-full bg-emerald-500 transition-all duration-75" style="width:0%"></div>
+                        </div>
+                      </div>
                     ` : `
                       <button type="button" onclick="startSpeakingQARecord('${spAssignId}', ${idx})" class="px-4 py-2 rounded-full ${rec ? 'bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#1D1D1F]' : 'bg-[#0071E3] hover:bg-[#0077ED] text-white'} text-xs font-semibold min-h-[42px] transition">
                         ${rec ? '↻ Ghi âm lại' : '🎙 Bắt đầu ghi âm (1:00)'}
@@ -4553,37 +4586,17 @@ function renderStudent() {
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;renderStudent();" class="px-4 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">Check</button>
             <button type="button" onclick="state.dictationChecked[${cur.id}]=true;state.dictationInputs[${cur.id}]=activeLines[state.shadowIdx].en;renderStudent();" class="px-4 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">Skip</button>
-            ${state.speechListening ? `
-              <button type="button" onclick="stopSpeechShadowing()" class="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white border border-rose-600 shadow-sm text-xs font-semibold inline-flex items-center gap-1.5">
-                <span class="animate-pulse">🔴</span>
-                <span>Đang ghi âm... <span id="shadowRecTimer" class="tabular-nums">${String(Math.floor((state.shadowRecSeconds||0)/60)).padStart(2,'0')}:${String((state.shadowRecSeconds||0)%60).padStart(2,'0')}</span> (Bấm để dừng)</span>
-              </button>
-            ` : `
-              <button type="button" onclick="startSpeechShadowing(${cur.id}, '${cur.en.replace(/'/g, "\\'")}')" class="px-3.5 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium">${state.speechUploading === cur.id ? 'Đang xử lý...' : '🎙 Thu âm đọc theo'}</button>
-            `}
             <button type="button" onclick="submitShadowingWork()" class="ml-auto px-4 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">Nộp bài</button>
           </div>
-          ${(state.speechAudioUrls?.[cur.id] || state.speechLocalUrls?.[cur.id]) ? `<audio controls src="${state.speechAudioUrls?.[cur.id] || state.speechLocalUrls?.[cur.id]}" class="w-full h-8"></audio>` : ''}
 
-          ${(dChecked || state.speechResults[cur.id]) ? (() => {
-            const dDiff = dChecked ? compareWords(cur.en, dVal) : null;
-            const sDiff = state.speechResults[cur.id] || null;
-            const sTxt = state.speechInputs[cur.id] || '';
+          ${dChecked ? (() => {
+            const dDiff = compareWords(cur.en, dVal);
             return `
               <div class="p-3.5 rounded-md bg-slate-50 border border-slate-200 text-xs space-y-2.5">
-                ${dDiff ? `
-                  <div>
-                    <div class="font-semibold text-slate-800 mb-1">Kết quả gõ (Dictation): ${dDiff.matched}/${dDiff.total} từ (${dDiff.pct}%)</div>
-                    <div>${renderWordDiffHtml(dDiff)}</div>
-                  </div>
-                ` : ''}
-                ${sDiff ? `
-                  <div class="${dDiff ? 'pt-2 border-t border-slate-200' : ''}">
-                    <div class="font-semibold text-slate-800 mb-1">Kết quả đọc (Speech): ${sDiff.matched}/${sDiff.total} từ (${sDiff.pct}%)</div>
-                    <div class="text-slate-600 mb-1">Bạn đã đọc: "${sTxt}"</div>
-                    <div>${renderWordDiffHtml(sDiff)}</div>
-                  </div>
-                ` : ''}
+                <div>
+                  <div class="font-semibold text-slate-800 mb-1">Kết quả gõ (Dictation): ${dDiff.matched}/${dDiff.total} từ (${dDiff.pct}%)</div>
+                  <div>${renderWordDiffHtml(dDiff)}</div>
+                </div>
                 <div class="pt-1 text-slate-500">Đáp án chuẩn: <strong class="text-slate-800">${cur.en}</strong></div>
               </div>
             `;
@@ -4725,7 +4738,7 @@ function compareWords(expected, actual) {
   };
 }
 
-let _qaMediaRec = null, _qaChunks = [], _qaTimerRef = null, _qaSec = 0, _qaTarget = null;
+let _qaMediaRec = null, _qaChunks = [], _qaTimerRef = null, _qaSec = 0, _qaTarget = null, _qaAudioCtx = null, _qaMeterRaf = null;
 async function startSpeakingQARecord(assignId, qIdx) {
   if (state.speakingSubmitted && state.speakingSubmitted[assignId]) return;
   if (_qaMediaRec && _qaMediaRec.state === 'recording') stopSpeakingQARecord();
@@ -4738,6 +4751,8 @@ async function startSpeakingQARecord(assignId, qIdx) {
     _qaMediaRec = new MediaRecorder(stream);
     _qaMediaRec.ondataavailable = e => { if (e.data && e.data.size > 0) _qaChunks.push(e.data); };
     _qaMediaRec.onstop = () => {
+      cancelAnimationFrame(_qaMeterRaf); _qaMeterRaf = null;
+      if (_qaAudioCtx) { try { _qaAudioCtx.close(); } catch (_) {} _qaAudioCtx = null; }
       stream.getTracks().forEach(t => t.stop());
       const blob = new Blob(_qaChunks, { type: _qaMediaRec.mimeType || 'audio/webm' });
       const url = URL.createObjectURL(blob);
@@ -4751,11 +4766,38 @@ async function startSpeakingQARecord(assignId, qIdx) {
     };
     _qaMediaRec.start();
     renderStudent();
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        _qaAudioCtx = new AC();
+        const src = _qaAudioCtx.createMediaStreamSource(stream);
+        const analyser = _qaAudioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        const drawMeter = () => {
+          if (!_qaMediaRec || _qaMediaRec.state !== 'recording') return;
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / data.length);
+          const pct = Math.min(100, Math.round(rms * 280));
+          const mEl = document.getElementById('recMeter_' + assignId + '_' + qIdx);
+          if (mEl) mEl.style.width = pct + '%';
+          _qaMeterRaf = requestAnimationFrame(drawMeter);
+        };
+        _qaMeterRaf = requestAnimationFrame(drawMeter);
+      }
+    } catch (_) {}
     clearInterval(_qaTimerRef);
     _qaTimerRef = setInterval(() => {
       _qaSec++;
+      const rem = Math.max(0, 60 - _qaSec);
       const el = document.getElementById('recTimer_' + assignId + '_' + qIdx);
-      if (el) el.textContent = String(Math.floor(_qaSec / 60)).padStart(2, '0') + ':' + String(_qaSec % 60).padStart(2, '0');
+      if (el) el.textContent = String(Math.floor(rem / 60)).padStart(2, '0') + ':' + String(rem % 60).padStart(2, '0');
       if (_qaSec >= 60) stopSpeakingQARecord();
     }, 1000);
   } catch (e) {
@@ -4764,6 +4806,8 @@ async function startSpeakingQARecord(assignId, qIdx) {
 }
 function stopSpeakingQARecord() {
   clearInterval(_qaTimerRef);
+  cancelAnimationFrame(_qaMeterRaf); _qaMeterRaf = null;
+  if (_qaAudioCtx) { try { _qaAudioCtx.close(); } catch (_) {} _qaAudioCtx = null; }
   if (_qaMediaRec && _qaMediaRec.state === 'recording') _qaMediaRec.stop();
 }
 function submitSpeakingQA(assignId, qLen) {
@@ -5876,6 +5920,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796352440"></script>
+<script type="module" src="./app-backend.js?v=1796354789"></script>
 </body>
 </html>
