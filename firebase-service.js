@@ -353,7 +353,8 @@ export async function loadStudentPortalData(student) {
     submissionsSnap,
     vocabGamesSnap,
     settingsSnap,
-    vocabConfigSnap
+    vocabConfigSnap,
+    brandingSnap
   ] = await Promise.all([
     classId ? safeRun('class', getDoc(doc(db, 'classes', classId)), null) : Promise.resolve(null),
     classId ? safeRun('classmates', getDocs(query(collection(db, 'students'), where('classId', '==', classId))), null) : Promise.resolve(null),
@@ -361,7 +362,8 @@ export async function loadStudentPortalData(student) {
     cleanEmail ? safeRun('submissions', getDocs(query(collection(db, 'submissions'), where('studentEmail', '==', cleanEmail))), null) : Promise.resolve(null),
     classId ? safeRun('vocab_games', getDocs(query(collection(db, 'vocab_games'), where('classId', '==', classId))), null) : Promise.resolve(null),
     safeRun('settings', getDoc(doc(db, 'settings', 'general')), null),
-    safeRun('vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null)
+    safeRun('vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null),
+    safeRun('settings_branding', getDoc(doc(db, 'settings', 'branding')), null)
   ]);
 
   return {
