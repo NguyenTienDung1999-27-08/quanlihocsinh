@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0B162C" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json?v=1796354789" />
+  <link rel="manifest" href="./manifest.json?v=1796357186" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -83,9 +83,14 @@
 
   <div id="authBootOverlay" class="hidden fixed inset-0 z-[100] bg-[#F5F5F7] flex items-center justify-center"><div class="text-sm font-medium text-[#86868B]">Đang khôi phục phiên đăng nhập...</div></div>
   <div id="loginView" class="min-h-screen bg-[#F5F5F7] flex items-center justify-center p-4">
-    <div class="apple-card max-w-md w-full p-9">
-      <div class="mb-6">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-1">Hệ thống Đào tạo</div>
+    <div class="apple-card max-w-[510px] w-full overflow-hidden">
+      <div class="bg-white border-b border-black/[0.05]">
+        <img id="loginBannerImg" src="./assets/banner-covan.jpg" alt="Tiếng Anh cô Vân" class="w-full h-auto object-contain" />
+      </div>
+      <div class="p-6 sm:p-8">
+      <div class="mb-5 text-center">
+        <img id="loginAvatarImg" src="./assets/avatar-covan.jpg" alt="Cô Vân" class="w-[68px] h-[68px] rounded-full object-cover object-top border-2 border-white shadow-md mx-auto mb-3" />
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-blue-600 mb-0.5">Hệ thống Đào tạo</div>
         <h1 class="text-xl font-semibold text-slate-900 tracking-tight">Tiếng Anh cô Vân</h1>
         <p class="text-xs text-slate-500 mt-1">Đăng nhập bằng Gmail để vào cổng Giáo viên hoặc Học viên</p>
       </div>
@@ -139,6 +144,7 @@
 
 
     </div>
+    </div>
   </div>
   <script>
     try {
@@ -151,10 +157,13 @@
 
   <div id="appShell" class="hidden min-h-screen flex w-full bg-[#F5F5F7]">
     <aside id="appSidebar" class="hidden md:flex w-60 shrink-0 bg-white/80 backdrop-blur-xl border-r border-black/[0.06] text-[#424245] flex-col fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 transition-all duration-200 select-none">
-      <div class="px-4 h-14 border-b border-black/[0.05] flex items-center justify-between">
-        <div id="sidebarBrand" class="min-w-0">
-          <div class="text-sm font-semibold text-[#1D1D1F] tracking-[-0.02em] truncate">Tiếng Anh cô Vân</div>
-          <div id="sidebarSubRole" class="text-[11px] text-[#86868B] truncate">Admin Portal</div>
+      <div class="px-3.5 h-14 border-b border-black/[0.05] flex items-center justify-between gap-2">
+        <div id="sidebarBrand" class="flex items-center gap-2.5 min-w-0">
+          <img id="sidebarAvatarImg" src="./assets/avatar-covan.jpg" alt="Cô Vân" class="w-10 h-10 rounded-full object-cover object-top border border-black/[0.08] shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-[#1D1D1F] tracking-[-0.02em] truncate">Tiếng Anh cô Vân</div>
+            <div id="sidebarSubRole" class="text-[11px] text-[#86868B] truncate">Admin Portal</div>
+          </div>
         </div>
         <button type="button" onclick="toggleSidebar()" title="Thu gọn / Mở rộng menu" class="w-7 h-7 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-[#424245] flex items-center justify-center text-xs transition shrink-0">
           <span id="sidebarToggleIcon">‹</span>
@@ -338,6 +347,19 @@ function formatScheduleShort(iso) {
   if (isNaN(d.getTime())) return iso;
   const pad = n => String(n).padStart(2, '0');
   return pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+var DEFAULT_BRAND_AVATAR = './assets/avatar-covan.jpg';
+var DEFAULT_BRAND_BANNER = './assets/banner-covan.jpg';
+var APP_SETTINGS = window.APP_SETTINGS || { vocabMusicUrl: '', brandAvatarUrl: '', brandBannerUrl: '', showStudentBanner: true };
+window.APP_SETTINGS = APP_SETTINGS;
+function getBrandAvatarUrl() { return (APP_SETTINGS && APP_SETTINGS.brandAvatarUrl) ? APP_SETTINGS.brandAvatarUrl : DEFAULT_BRAND_AVATAR; }
+function getBrandBannerUrl() { return (APP_SETTINGS && APP_SETTINGS.brandBannerUrl) ? APP_SETTINGS.brandBannerUrl : DEFAULT_BRAND_BANNER; }
+function applyBrandingUI() {
+  const av = getBrandAvatarUrl();
+  const bn = getBrandBannerUrl();
+  const a1 = document.getElementById('loginAvatarImg'); if (a1 && a1.getAttribute('src') !== av) a1.src = av;
+  const a2 = document.getElementById('sidebarAvatarImg'); if (a2 && a2.getAttribute('src') !== av) a2.src = av;
+  const b1 = document.getElementById('loginBannerImg'); if (b1 && b1.getAttribute('src') !== bn) b1.src = bn;
 }
 var VOCAB_GAMES = [];
 var SUBMISSIONS = window.SUBMISSIONS || [];
@@ -587,16 +609,19 @@ function renderTeacher() {
         { id: 'games', label: 'Trò chơi', icon: NAV_ICONS.award }
       ]
     },
-    ...(isAdm ? [{
+    {
       group: 'Hệ thống',
-      items: [{ id: 'settings', label: 'Phân quyền Gmail', icon: NAV_ICONS.sliders }]
-    }] : [])
+      items: [
+        ...(isAdm ? [{ id: 'settings', label: 'Phân quyền Gmail', icon: NAV_ICONS.sliders }] : []),
+        { id: 'branding', label: 'Giao diện & Ảnh', icon: NAV_ICONS.layers }
+      ]
+    }
   ];
   renderSidebarNav(navGroups, state.page === 'overview' ? state.topTab : 'overview', 'setTeacherNav');
 
   const bc = document.getElementById('topBreadcrumb');
   if (state.page === 'overview') {
-    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập chung', games: 'Trò chơi', settings: 'Phân quyền Gmail' };
+    const labels = { overview: 'Level & Lớp học', monitor: 'Giám sát các lớp', pending: 'Học viên & Duyệt lớp', library: 'Kho bài tập chung', games: 'Trò chơi', settings: 'Phân quyền Gmail', branding: 'Giao diện & Ảnh' };
     bc.innerHTML = `<span class="font-medium text-slate-900">${labels[state.topTab] || 'Tổng quan'}</span>`;
   }
 
@@ -1213,6 +1238,59 @@ function renderTeacher() {
                 </div>
               `;
             }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.page === 'overview' && state.topTab === 'branding') {
+    const curAvatar = typeof getBrandAvatarUrl === 'function' ? getBrandAvatarUrl() : './assets/avatar-covan.jpg';
+    const curBanner = typeof getBrandBannerUrl === 'function' ? getBrandBannerUrl() : './assets/banner-covan.jpg';
+    const showBanner = typeof APP_SETTINGS === 'undefined' || APP_SETTINGS.showStudentBanner !== false;
+    root.innerHTML = `
+      <div class="panel-enter space-y-6 max-w-4xl">
+        <div>
+          <h1 class="text-2xl font-bold text-[#1D1D1F] tracking-[-0.025em]">Giao diện &amp; Ảnh</h1>
+          <p class="text-xs text-[#6E6E73] mt-1">Thay đổi ảnh đại diện và ảnh bìa trung tâm đồng bộ trực tiếp cho cả Giáo viên và Học viên.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="apple-card p-5 space-y-4">
+            <div class="text-sm font-semibold text-[#1D1D1F]">Ảnh đại diện cô giáo (Logo)</div>
+            <div class="flex items-center gap-4">
+              <img src="${escapeHtml(curAvatar)}" alt="Ảnh đại diện" class="w-20 h-20 rounded-full object-cover object-top border border-black/[0.08] shadow-sm shrink-0 bg-slate-50" />
+              <div class="text-xs text-[#6E6E73] space-y-1">
+                <div>Hiển thị ở Sidebar góc trái và màn hình Đăng nhập.</div>
+                <div>Hỗ trợ định dạng: .jpg, .png, .webp</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <label class="cursor-pointer px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden" onchange="if(typeof uploadBrandImage==='function')uploadBrandImage('avatar', this)" />
+                <span>Import ảnh từ máy</span>
+              </label>
+              <button type="button" onclick="if(typeof resetBrandImage==='function')resetBrandImage('avatar')" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition">Khôi phục mặc định</button>
+            </div>
+          </div>
+
+          <div class="apple-card p-5 space-y-4">
+            <div class="text-sm font-semibold text-[#1D1D1F]">Ảnh bìa trung tâm (Banner)</div>
+            <div class="rounded-xl bg-[#F5F5F7] border border-black/[0.06] p-2 flex justify-center">
+              <img src="${escapeHtml(curBanner)}" alt="Ảnh bìa" class="w-full max-h-40 object-contain rounded-lg" />
+            </div>
+            <label class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#F5F5F7] text-xs font-medium text-[#1D1D1F] cursor-pointer">
+              <span>Hiển thị ảnh bìa ở trang Học viên</span>
+              <input type="checkbox" ${showBanner ? 'checked' : ''} onchange="if(typeof toggleStudentBannerDisplay==='function')toggleStudentBannerDisplay(this.checked)" class="w-4 h-4 accent-[#0071E3]" />
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="cursor-pointer px-4 py-2 rounded-full bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition">
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="hidden" onchange="if(typeof uploadBrandImage==='function')uploadBrandImage('banner', this)" />
+                <span>Import ảnh từ máy</span>
+              </label>
+              <button type="button" onclick="if(typeof resetBrandImage==='function')resetBrandImage('banner')" class="px-4 py-2 rounded-full bg-[#F2F2F7] hover:bg-[#E5E5EA] text-xs font-semibold text-[#1D1D1F] transition">Khôi phục mặc định</button>
+            </div>
           </div>
         </div>
       </div>
@@ -3821,6 +3899,7 @@ function renderStudent() {
   const mobMenu = document.getElementById('mobileMenuBtn');
   if (mobMenu) mobMenu.classList.add('hidden');
   if (state.stuPageMode === 'home') {
+    if (state.speakingSampleKey) stopSampleSpeak();
     if (topHdr) { topHdr.classList.remove('hidden', 'md:flex'); topHdr.classList.add('flex'); }
     document.getElementById('appSidebar').style.display='';document.getElementById('appSidebar').classList.add('hidden');
     const labels = { tasks: 'Bài tập của tôi', scores: 'Lịch sử & Điểm số', rank: 'Bảng xếp hạng' };
@@ -3906,6 +3985,11 @@ function renderStudent() {
       };
 
       root.innerHTML = `
+        ${(typeof APP_SETTINGS === 'undefined' || APP_SETTINGS.showStudentBanner !== false) ? `
+          <div class="mb-5 bg-white rounded-2xl border border-black/[0.06] shadow-sm overflow-hidden p-2 flex justify-center">
+            <img src="${typeof getBrandBannerUrl === 'function' ? getBrandBannerUrl() : './assets/banner-covan.jpg'}" alt="Tiếng Anh cô Vân" class="w-full max-h-[140px] sm:max-h-[168px] object-contain rounded-xl" />
+          </div>
+        ` : ''}
         ${(() => {
           const openGames = VOCAB_GAMES.filter(vg => vg.published !== false && vg.status === 'open' && isItemOpened(vg) && !isItemClosed(vg) && (!state.stuClassId || vg.classId === state.stuClassId));
           if (openGames.length === 0) return '';
@@ -4262,7 +4346,12 @@ function renderStudent() {
                 <div class="font-bold text-[#0EA5E9]">Nhận xét AI (${aiRes.score}/10)</div>
                 ${aiRes.contentFeedback ? `<div><strong>Ý &amp; Cấu trúc câu:</strong> ${aiRes.contentFeedback}</div>` : ''}
                 ${aiRes.grammarFeedback ? `<div><strong>Ngữ pháp &amp; Chính tả:</strong> ${aiRes.grammarFeedback}</div>` : ''}
-                ${aiRes.betterSentence ? `<div class="text-emerald-700"><strong>Gợi ý viết hay hơn:</strong> ${aiRes.betterSentence}</div>` : ''}
+                ${aiRes.betterSentence ? `
+                  <div class="flex flex-wrap items-center gap-2 pt-0.5 text-emerald-700">
+                    <span><strong>Gợi ý viết hay hơn:</strong> ${aiRes.betterSentence}</span>
+                    <button type="button" onclick="toggleSampleSpeak('wr_${q.id}', '${encodeURIComponent(aiRes.betterSentence)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${state.speakingSampleKey==='wr_'+q.id ? 'bg-rose-600 text-white' : 'bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50'}">${state.speakingSampleKey==='wr_'+q.id ? '⏹ Dừng nghe' : '🔊 Nghe mẫu'}</button>
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
           ` : q.type === 'fill' ? `
@@ -4519,7 +4608,12 @@ function renderStudent() {
                         ${gr.contentFeedback ? `<div><strong class="text-[#1D1D1F]">• Ý & Nội dung:</strong> ${gr.contentFeedback}</div>` : ''}
                         ${gr.grammarFeedback ? `<div><strong class="text-[#1D1D1F]">• Ngữ pháp:</strong> ${gr.grammarFeedback}</div>` : ''}
                         ${gr.pronunciationFeedback ? `<div><strong class="text-[#1D1D1F]">• Phát âm & Nối âm:</strong> ${gr.pronunciationFeedback}</div>` : ''}
-                        ${gr.betterSentence ? `<div class="pt-1 text-[#0071E3]"><strong>• Gợi ý nói hay hơn:</strong> ${gr.betterSentence}</div>` : ''}
+                        ${gr.betterSentence ? `
+                          <div class="pt-1 flex flex-wrap items-center gap-2 text-[#0071E3]">
+                            <span><strong>• Gợi ý nói hay hơn:</strong> ${gr.betterSentence}</span>
+                            <button type="button" onclick="toggleSampleSpeak('qa_${spAssignId}_${idx}', '${encodeURIComponent(gr.betterSentence)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${state.speakingSampleKey==='qa_'+spAssignId+'_'+idx ? 'bg-rose-600 text-white' : 'bg-white border border-[#0071E3]/30 text-[#0071E3] hover:bg-[#0071E3]/10'}">${state.speakingSampleKey==='qa_'+spAssignId+'_'+idx ? '⏹ Dừng nghe' : '🔊 Nghe mẫu'}</button>
+                          </div>
+                        ` : ''}
                       </div>
                     ` : `<div class="text-[#424245] whitespace-pre-line leading-relaxed"><strong class="text-[#0071E3]">Nhận xét:</strong> ${gr.feedback}</div>`}
                   </div>
@@ -4912,6 +5006,39 @@ function playShadowSentence(fallbackText) {
     return;
   }
   speakText(fallbackText, state.shadowRate || 1);
+}
+
+function stopSampleSpeak() {
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  state.speakingSampleKey = null;
+}
+
+function toggleSampleSpeak(key, encodedText) {
+  if (!('speechSynthesis' in window)) {
+    showToast('Trình duyệt không hỗ trợ đọc giọng mẫu.');
+    return;
+  }
+  if (state.speakingSampleKey === key) {
+    stopSampleSpeak();
+    renderStudent();
+    return;
+  }
+  const text = decodeURIComponent(encodedText || '').trim();
+  if (!text) return;
+  try {
+    document.querySelectorAll('audio').forEach(au => { try { au.pause(); } catch (_) {} });
+  } catch (_) {}
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 0.95;
+  state.speakingSampleKey = key;
+  u.onend = () => { if (state.speakingSampleKey === key) { state.speakingSampleKey = null; renderStudent(); } };
+  u.onerror = () => { if (state.speakingSampleKey === key) { state.speakingSampleKey = null; renderStudent(); } };
+  window.speechSynthesis.speak(u);
+  renderStudent();
 }
 
 function speakText(text, rate = 1.0) {
@@ -5920,6 +6047,6 @@ document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (
 </script>
 
 <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script type="module" src="./app-backend.js?v=1796354789"></script>
+<script type="module" src="./app-backend.js?v=1796357186"></script>
 </body>
 </html>

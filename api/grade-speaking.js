@@ -53,7 +53,8 @@ module.exports = async function handler(req, res) {
           '• Ngữ pháp & Chính tả: Chưa có dữ liệu để chấm.',
           '• Gợi ý viết hay hơn: Hãy viết câu trả lời hoàn chỉnh bằng tiếng Anh.'
         ].join('\n');
-        return res.status(200).json({
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.status(200).json({
           score: '0.0',
           contentFeedback: 'Học viên bỏ trống câu trả lời.',
           grammarFeedback: 'Chưa có dữ liệu để chấm.',
@@ -70,6 +71,8 @@ module.exports = async function handler(req, res) {
         'Hãy chấm ngắn gọn, rõ ràng (thang 0 đến 10):',
         '- Nếu lạc đề, vô nghĩa hoặc chép lại nguyên văn đề bài: tối đa 2.0/10.',
         '- Chỉ rõ lỗi sai ngữ pháp và chính tả nếu có.',
+        '- BẮT BUỘC viết toàn bộ nhận xét (contentFeedback, grammarFeedback) bằng tiếng Việt có dấu chuẩn, đầy đủ dấu thanh (tuyệt đối KHÔNG viết tiếng Việt không dấu).',
+        '- Riêng trường betterSentence (Gợi ý viết hay hơn): CHỈ trả về 1–2 câu tiếng Anh mẫu tự nhiên, KHÔNG kèm giải thích hay chữ tiếng Việt nào.',
         'Trả về JSON thuần đúng 4 trường: score, contentFeedback (Ý & Cấu trúc câu), grammarFeedback (Ngữ pháp & Chính tả), betterSentence (Gợi ý viết hay hơn).'
       ].filter(Boolean).join('\n');
 
@@ -117,6 +120,7 @@ module.exports = async function handler(req, res) {
         betterSentence ? `• Gợi ý viết hay hơn: ${betterSentence}` : ''
       ].filter(Boolean).join('\n');
 
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.status(200).json({
         score: wScore,
         contentFeedback,
@@ -168,6 +172,7 @@ module.exports = async function handler(req, res) {
         '• Ngữ pháp & Từ vựng: Chưa đánh giá được.',
         '• Gợi ý nói hay hơn: Hãy kiểm tra Micro và thu âm lại câu trả lời bằng tiếng Anh.'
       ].join('\n');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.status(200).json({
         score: '0.0',
         transcript: '(Im lặng / Không có tiếng nói)',
@@ -190,6 +195,8 @@ module.exports = async function handler(req, res) {
       '- Nếu nói tiếng Việt (VD "alo alo"), nói lạc đề, vô nghĩa hoặc lặp lại nguyên văn câu hỏi: chấm TỐI ĐA 1.0–2.0/10.',
       '- Nếu trả lời đúng ý nhưng phát âm sai/mất âm cuối hoặc sai ngữ pháp: chấm 6.5–8.5 và chỉ rõ từng từ/lỗi cụ thể.',
       '- Trả lời đúng ý bài nghe, phát âm chuẩn, trôi chảy, ngữ pháp tốt: 8.5–10.0.',
+      '- BẮT BUỘC viết toàn bộ các trường nhận xét (contentFeedback, pronunciationFeedback, grammarFeedback) bằng tiếng Việt có dấu chuẩn, đầy đủ dấu thanh (tuyệt đối KHÔNG viết không dấu).',
+      '- Riêng trường betterSentence: CHỈ trả về 1–2 câu tiếng Anh mẫu tự nhiên, đúng ngữ cảnh (KHÔNG chêm chữ hay giải thích tiếng Việt vào đây).',
       '',
       'Trả về JSON thuần đúng 5 trường:',
       '- score: điểm số (0 đến 10)',
@@ -257,6 +264,7 @@ module.exports = async function handler(req, res) {
       betterSentence ? `• Gợi ý nói hay hơn: ${betterSentence}` : ''
     ].filter(Boolean).join('\n');
 
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.status(200).json({
       score,
       transcript: rawTranscript,

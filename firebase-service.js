@@ -248,10 +248,14 @@ export async function loadClassesList() {
 }
 
 export async function loadPublicBootstrap() {
-  const result = { settings: null, classes: [] };
+  const result = { settings: null, branding: null, classes: [] };
   try {
     const sSnap = await getDoc(doc(db, 'settings', 'general'));
     if (sSnap.exists()) result.settings = sSnap.data();
+  } catch (_) {}
+  try {
+    const bSnap = await getDoc(doc(db, 'settings', 'branding'));
+    if (bSnap.exists()) result.branding = bSnap.data();
   } catch (_) {}
   try {
     const cSnap = await getDocs(collection(db, 'classes'));
@@ -282,7 +286,8 @@ export async function loadTeacherPortalData() {
     librarySnap,
     vocabGamesSnap,
     settingsSnap,
-    vocabConfigSnap
+    vocabConfigSnap,
+    brandingSnap
   ] = await Promise.all([
     safeRun('levels', getDocs(collection(db, 'levels')), null),
     safeRun('classes', getDocs(collection(db, 'classes')), null),
@@ -295,7 +300,8 @@ export async function loadTeacherPortalData() {
     safeRun('shared_library', getDocs(collection(db, 'shared_library')), null),
     safeRun('vocab_games', getDocs(collection(db, 'vocab_games')), null),
     safeRun('settings_general', getDoc(doc(db, 'settings', 'general')), null),
-    safeRun('settings_vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null)
+    safeRun('settings_vocab_config', getDoc(doc(db, 'settings', 'vocab_config')), null),
+    safeRun('settings_branding', getDoc(doc(db, 'settings', 'branding')), null)
   ]);
 
   const staffPermissions = staffSnap ? staffSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [];
@@ -321,7 +327,8 @@ export async function loadTeacherPortalData() {
     sharedLibrary: librarySnap ? librarySnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     vocabGames: vocabGamesSnap ? vocabGamesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : null,
-    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {}
+    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {},
+    branding: brandingSnap && brandingSnap.exists() ? brandingSnap.data() : {}
   };
 }
 
@@ -364,7 +371,8 @@ export async function loadStudentPortalData(student) {
     submissions: submissionsSnap ? submissionsSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     vocabGames: vocabGamesSnap ? vocabGamesSnap.docs.map(d => ({ id: d.id, ...d.data() })) : [],
     settings: settingsSnap && settingsSnap.exists() ? settingsSnap.data() : null,
-    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {}
+    vocabConfig: vocabConfigSnap && vocabConfigSnap.exists() ? vocabConfigSnap.data() : {},
+    branding: brandingSnap && brandingSnap.exists() ? brandingSnap.data() : {}
   };
 }
 
@@ -553,6 +561,35 @@ export async function uploadAudioToCloudinary(fileOrBlob, filename = 'audio.webm
     console.error('Cloudinary upload error:', err);
     throw err;
   }
+}
+
+export async function uploadImageToCloudinary(fileOrBlob, filename = 'brand.jpg') {
+  const formData = new FormData();
+  formData.append('file', fileOrBlob, filename);
+  formData.append('upload_preset', 'pc6wylma');
+  formData.append('folder', 'tienganhcovan');
+  const res = await fetch('https://api.cloudinary.com/v1_1/glou1rhf/image/upload', {
+    method: 'POST',
+    body: formData
+  });
+  const data = await res.json();
+  if (!res.ok || !data.secure_url) {
+    throw new Error(data?.error?.message || 'Upload ảnh lên Cloudinary thất bại.');
+  }
+  return data.secure_url;
+}
+
+export async function saveBrandingConfig(data) {
+  await setDoc(doc(db, 'settings', 'branding'), {
+    ...data,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+}
+
+export function subscribeBrandingConfig(cb) {
+  return onSnapshot(doc(db, 'settings', 'branding'), (snap) => {
+    cb(snap.exists() ? snap.data() : {});
+  }, (err) => { console.warn('subscribeBrandingConfig:', err); cb({}); });
 }
 
 export async function saveVocabConfig(data) {

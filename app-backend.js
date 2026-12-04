@@ -36,6 +36,9 @@ import {
   saveSubmission,
   saveAttendance,
   uploadAudioToCloudinary,
+  uploadImageToCloudinary,
+  saveBrandingConfig,
+  subscribeBrandingConfig,
   saveVocabConfig,
   subscribeVocabConfig,
   saveVocabGame,
@@ -45,6 +48,27 @@ import {
 } from './firebase-service.js';
 
 const AGY_SESSION_CACHE_KEY = 'tacv_session_cache_v1';
+const AGY_BRAND_CACHE_KEY = 'tacv_brand_cache_v1';
+
+function applyBrandingData(b) {
+  if (!b || typeof b !== 'object') return;
+  if (b.brandAvatarUrl !== undefined) window.APP_SETTINGS.brandAvatarUrl = b.brandAvatarUrl || '';
+  if (b.brandBannerUrl !== undefined) window.APP_SETTINGS.brandBannerUrl = b.brandBannerUrl || '';
+  if (b.showStudentBanner !== undefined) window.APP_SETTINGS.showStudentBanner = b.showStudentBanner !== false;
+  if (typeof window.applyBrandingUI === 'function') window.applyBrandingUI();
+  try {
+    localStorage.setItem(AGY_BRAND_CACHE_KEY, JSON.stringify({
+      brandAvatarUrl: window.APP_SETTINGS.brandAvatarUrl || '',
+      brandBannerUrl: window.APP_SETTINGS.brandBannerUrl || '',
+      showStudentBanner: window.APP_SETTINGS.showStudentBanner !== false
+    }));
+  } catch (_) {}
+}
+
+try {
+  const _rawBr = localStorage.getItem(AGY_BRAND_CACHE_KEY);
+  if (_rawBr) applyBrandingData(JSON.parse(_rawBr));
+} catch (_) {}
 
 const replaceArr = (arr, next) => {
   if (!Array.isArray(arr)) return;
@@ -140,6 +164,7 @@ let unsubscribeStudentPortal = null;
 let unsubscribeTeacherAll = null;
 let unsubscribeVocabLive = null;
 let unsubscribeVocabConfig = null;
+let unsubscribeBranding = null;
 let currentAuthUser = null;
 let ATTENDANCE_DOCS = [];
 window.ATTENDANCE_LOGS = window.ATTENDANCE_LOGS || [];
@@ -155,6 +180,7 @@ function cleanupRealtimeListeners() {
   if (unsubscribeTeacherAll) { try { unsubscribeTeacherAll(); } catch (_) {} unsubscribeTeacherAll = null; }
   if (unsubscribeVocabLive) { try { unsubscribeVocabLive(); } catch (_) {} unsubscribeVocabLive = null; }
   if (unsubscribeVocabConfig) { try { unsubscribeVocabConfig(); } catch (_) {} unsubscribeVocabConfig = null; }
+  if (unsubscribeBranding) { try { unsubscribeBranding(); } catch (_) {} unsubscribeBranding = null; }
 }
 
 function renderTeacherBell() {
@@ -456,6 +482,7 @@ async function resolveUserSession(user) {
     document.getElementById('loginView')?.classList.remove('hidden');
     try {
       const boot = await loadPublicBootstrap();
+      if (boot.branding) applyBrandingData(boot.branding);
       if (boot.classes?.length) replaceArr(window.CLASSES, boot.classes);
       renderRegisterClassOptions();
     } catch (_) {}
@@ -489,6 +516,9 @@ async function resolveUserSession(user) {
       if (data.vocabConfig && typeof data.vocabConfig === 'object') {
         window.APP_SETTINGS.vocabMusicUrl = data.vocabConfig.vocabMusicUrl || '';
       }
+      if (data.branding && typeof data.branding === 'object') {
+        applyBrandingData(data.branding);
+      }
       ATTENDANCE_DOCS = data.attendance || [];
       replaceArr(window.ATTENDANCE_LOGS, data.attendance || []);
       if (window.LEVELS.length && !window.LEVELS.some(l => l.id === window.state.selectedLevelId)) {
@@ -498,6 +528,14 @@ async function resolveUserSession(user) {
       _firestoreDataReady = true;
       saveSessionCache();
       showLoggedInShell('teacher');
+
+      unsubscribeBranding = subscribeBrandingConfig((br) => {
+        applyBrandingData(br || {});
+        saveSessionCache();
+        if (window.state.userRole !== 'student' && !window.state.previewStudent && window.state.topTab === 'branding') {
+          window.renderTeacher();
+        }
+      });
 
       const subSig = (s) => `${s.id}::${s.attemptsCount || 1}::${s.score || ''}::${s.createdAt?.seconds || ''}`;
       let _seenSubIds = new Set(window.SUBMISSIONS.map(subSig));
@@ -568,6 +606,12 @@ async function resolveUserSession(user) {
 
       unsubscribeVocabConfig = subscribeVocabConfig((cfg) => {
         window.APP_SETTINGS.vocabMusicUrl = (cfg && cfg.vocabMusicUrl) || '';
+      });
+
+      unsubscribeBranding = subscribeBrandingConfig((br) => {
+        applyBrandingData(br || {});
+        saveSessionCache();
+        if (window.state.stuPageMode === 'home') window.renderStudent();
       });
 
       unsubscribeStudentPortal = subscribeStudentPortalCollections({
@@ -2391,5 +2435,74 @@ window.saveClassAttendance = async function (clsId) {
     window.showToast('Đã lưu điểm danh ngày ' + dateStr);
   } catch (err) {
     window.showToast('Lỗi lưu điểm danh: ' + (err.message || err.code || err));
+  }
+};
+
+async function compressBrandImageIfNeeded(file, maxW = 1400) {
+  if (!file || file.size <= 650 * 1024) return file;
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxW / Math.max(1, img.width));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
+window.uploadBrandImage = async function (kind, input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type) && !/\.(jpe?g|png|webp)$/i.test(file.name || '')) {
+    window.showToast('Chỉ hỗ trợ file ảnh .jpg, .png hoặc .webp!');
+    return;
+  }
+  window.showToast('Đang tải ảnh lên Cloudinary...');
+  try {
+    const payload = await compressBrandImageIfNeeded(file, kind === 'avatar' ? 600 : 1400);
+    const url = await uploadImageToCloudinary(payload, file.name || (kind + '.jpg'));
+    const patch = kind === 'avatar' ? { brandAvatarUrl: url } : { brandBannerUrl: url };
+    applyBrandingData(patch);
+    await saveBrandingConfig(patch);
+    saveSessionCache();
+    window.renderTeacher();
+    window.showToast('Đã cập nhật ảnh thành công!');
+  } catch (err) {
+    window.showToast('Lỗi upload ảnh: ' + (err.message || err));
+  } finally {
+    if (input) input.value = '';
+  }
+};
+
+window.resetBrandImage = async function (kind) {
+  const patch = kind === 'avatar' ? { brandAvatarUrl: '' } : { brandBannerUrl: '' };
+  applyBrandingData(patch);
+  try {
+    await saveBrandingConfig(patch);
+    saveSessionCache();
+    window.renderTeacher();
+    window.showToast('Đã khôi phục ảnh mặc định!');
+  } catch (err) {
+    window.showToast('Lỗi khôi phục ảnh: ' + (err.message || err));
+  }
+};
+
+window.toggleStudentBannerDisplay = async function (checked) {
+  const patch = { showStudentBanner: !!checked };
+  applyBrandingData(patch);
+  try {
+    await saveBrandingConfig(patch);
+    saveSessionCache();
+    window.showToast(checked ? 'Đã bật ảnh bìa ở trang Học viên!' : 'Đã ẩn ảnh bìa ở trang Học viên!');
+  } catch (err) {
+    window.showToast('Lỗi lưu cài đặt ảnh bìa: ' + (err.message || err));
   }
 };
